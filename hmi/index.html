@@ -2,7 +2,7 @@
 <meta name="hfe-workspace" content="/workspace/">
 <style>
 /* Layout: screens and widget palette on the left, the screen being built in the middle, inspector (widget, variables,
-   displays, problems) on the right; top bar with file actions, edit or run, the Workspace Visualisation link and the theme.
+   displays, problems) on the right; top bar with file actions, edit or run, the Proxima link and the theme.
    Same design tokens as the SysML v2 Editor. The HMI screen itself keeps its own display colours in both themes. */
 :root{
   --bg:#e9ecef; --chrome:#dfe3e7; --area:#d5dade; --header:#eef0f3; --panel:#ffffff; --panel-2:#f4f6f8;
@@ -181,8 +181,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     <input type="file" id="file" accept=".json,application/json" hidden>
     <input type="file" id="imgfile" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" hidden>
     <span class="spacer"></span>
-    <span class="pill" id="ws-pill" title="Workspace Visualisation in another tab of this site"><i></i><span id="ws-text">Workspace not open</span></span>
-    <button class="tb primary" id="ws-show" title="Show this HMI on its displays in Workspace Visualisation"><svg class="i"><use href="#i-cube"/></svg>Show in 3D</button>
+    <span class="pill" id="ws-pill" title="Proxima in another tab of this site"><i></i><span id="ws-text">Proxima not open</span></span>
+    <button class="tb primary" id="ws-show" title="Show this HMI on its displays in Proxima"><svg class="i"><use href="#i-cube"/></svg>Show in 3D</button>
     <button class="tb" id="theme" title="Light or dark theme" aria-label="Light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
     <button class="tb" id="help" title="Help: widgets, logic and linking" aria-label="Help"><svg class="i"><use href="#i-help"/></svg></button>
   </header>
@@ -216,7 +216,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       <div class="tp probs" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Edit</span><span class="sp"></span><span id="sb-build">Build d9d3405ecc83</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Edit</span><span class="sp"></span><span id="sb-build">Build 6454ce500021</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -225,7 +225,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     <h2 id="pre-t">Presets</h2>
     <p>Ready-made screens to start from or take apart. Flight and radar screens follow common, public display conventions in HFE Lab's own design; they are not copies of any manufacturer's displays. Maps are made up, not real places.</p>
     <div id="pre-list"></div>
-    <label style="display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--muted)"><input type="checkbox" id="pre-assign" checked> Also put the screens on their suggested displays in Workspace Visualisation</label>
+    <label style="display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--muted)"><input type="checkbox" id="pre-assign" checked> Also put the screens on their suggested displays in Proxima</label>
     <div style="text-align:right;margin-top:10px"><button class="btn" id="pre-close">Close</button></div>
   </div>
 </div>
@@ -233,7 +233,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 <div class="modal" id="about" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="about-t">
     <h2 id="about-t">HMI Builder</h2>
-    <p>Build the screens of a human-machine interface from widgets, give them simple logic, then show them live on the displays of a workstation in Workspace Visualisation, where they can be pressed and judged at the real size, distance and angle. Everything runs in this page: nothing is sent anywhere.</p>
+    <p>Build the screens of a human-machine interface from widgets, give them simple logic, then show them live on the displays of a workstation in Proxima, where they can be pressed and judged at the real size, distance and angle. Everything runs in this page: nothing is sent anywhere.</p>
     <h3>Building</h3>
     <p>Add widgets from the left, drag them to move, and drag a corner to resize (they snap to an 8 px grid; hold <kbd>Alt</kbd> to place freely). Each screen has a size in pixels; set it to the display's shape on the <b>Displays</b> tab. <b>Run</b> lets you use the screen as an operator would.</p>
     <p>A design made in Figma or another tool can come in as a picture: <b>Import mock-up</b> adds it as the screen's background, and <b>Hotspot</b> widgets over it make it clickable, so a static design becomes a working prototype.</p>
@@ -247,8 +247,8 @@ link = 8; ack = false     set variables (set link = 8 also works)
 toggle satcom             switch an on or off variable
 hdg = (hdg + 10) % 360    values can be expressions</pre>
     <p>Text can show variables: <code>MODE {mode}</code>, <code>{alt:0} ft</code>.</p>
-    <h3>Linking to Workspace Visualisation</h3>
-    <p>On the <b>Displays</b> tab, choose the environment, seat and display that each screen appears on. <b>Show in 3D</b> opens Workspace Visualisation there. While both are open in tabs of this site, changes appear in 3D as you make them, and presses on the 3D displays change the same variables here. Air-gapped, save the file and use <b>File, Load HMI prototype</b> in Workspace Visualisation.</p>
+    <h3>Linking to Proxima</h3>
+    <p>On the <b>Displays</b> tab, choose the environment, seat and display that each screen appears on. <b>Show in 3D</b> opens Proxima there. While both are open in tabs of this site, changes appear in 3D as you make them, and presses on the 3D displays change the same variables here. Air-gapped, save the file and use <b>File, Load HMI prototype</b> in Proxima.</p>
     <p>The <b>Displays</b> tab also measures the screen on its display: the height of each piece of text in millimetres and minutes of arc at the viewing distance, and the size of each touch target. Checks of these against standards (legibility, gloved touch targets, contrast) and timed scenarios are planned.</p>
     <h3>Keys</h3>
     <p><kbd>Delete</kbd> remove · arrows nudge (<kbd>Shift</kbd> for 8 px) · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>Esc</kbd> deselect</p>
@@ -260,7 +260,7 @@ hdg = (hdg + 10) % 360    values can be expressions</pre>
 <script>
 /* ---------------- HMI prototypes: model, logic, drawing and measurement (HMI-01 to HMI-05) ----------------
    An HMI prototype is plain JSON (format 'hfe-lab/hmi'): screens made of widgets, variables, simple logic, and the
-   displays in Workspace Visualisation each screen is shown on. The same code draws a screen in the HMI Builder and on a
+   displays in Proxima each screen is shown on. The same code draws a screen in the HMI Builder and on a
    display in the 3D workspace, so what is assessed in 3D is exactly what was built. No dependencies: it runs in the
    browser and is unit-tested in Node (tests/hmi.test.js).
 
@@ -269,7 +269,7 @@ hdg = (hdg + 10) % 360    values can be expressions</pre>
        vars:     [{ name, type: 'number' | 'bool' | 'text', init, unit? }]
        screens:  [{ id, name, w, h, bg, widgets: [...] }]          w and h are design pixels
        start:    screen id shown first
-       displays: [{ env, role, node, screen }]                     where screens appear in Workspace Visualisation
+       displays: [{ env, role, node, screen }]                     where screens appear in Proxima
        scenarios: []                                                reserved for timed scenario playback (HMI-07) }
 
    Widgets: { id, type, x, y, w, h, visibleWhen?, ...type properties (TYPES below) }. A mock-up drawn elsewhere (a PNG or
@@ -1783,7 +1783,7 @@ const HFE_ENV = (() => {
   /* ---------------- drawing and solid shape of a fixture ----------------
      object(THREE, f, mat, opts): a THREE object for fixture f in its parent's frame, using mat(name) for materials
      (display faces ask for 'display' and their bezels for 'frame'). opts.RoundedBox: the RoundedBoxGeometry class, for
-     boxes with round set. Used by Workspace Visualisation and the landing page, so both draw the same geometry.
+     boxes with round set. Used by Proxima and the landing page, so both draw the same geometry.
      prismSdf(f): the signed distance (mm, negative inside) of a prism fixture in its own frame, for collision. */
   const R_ = d => d * Math.PI / 180;
   function shapeFrom(THREE, pts, flipU) { const s = new THREE.Shape(); pts.forEach(([u, v], i) => (i ? s.lineTo : s.moveTo).call(s, flipU ? -u : u, v)); return s; }
@@ -1869,7 +1869,7 @@ const HFE_ENV = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
-const BUILD = 'd9d3405ecc83';
+const BUILD = '6454ce500021';
 const H = HFE_HMI;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -2199,7 +2199,7 @@ const fmt1 = v => (v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1));
 function renderDisplays() {
   $('#c-d').textContent = B.doc.displays.length;
   const envOpts = sel => ENVS.map(e => `<option value="${e.id}"${e.id === sel ? ' selected' : ''}>${esc(e.name)}</option>`).join('');
-  $('#p-d').innerHTML = `<p class="muted" style="margin-top:0">Choose the displays in Workspace Visualisation that show each screen. ${LIVE.displays ? `Sizes and viewing distances come live from the open workspace (${esc(LIVE.envName)}).` : 'Sizes come from the environment templates; open the workspace for its live sizes and viewing distances.'}</p>
+  $('#p-d').innerHTML = `<p class="muted" style="margin-top:0">Choose the displays in Proxima that show each screen. ${LIVE.displays ? `Sizes and viewing distances come live from the open workspace (${esc(LIVE.envName)}).` : 'Sizes come from the environment templates; open the workspace for its live sizes and viewing distances.'}</p>
   ${B.doc.displays.map((x, i) => {
     const E = HFE_ENV.get(x.env), roles = E ? E.roles || [] : [], D = displaysFor(x.env, x.role), d = D.list.find(q => q.node === x.node);
     return `<div class="dcard" data-i="${i}"><div class="form">
@@ -2265,7 +2265,7 @@ function renderProblems() {
 }
 $('#p-p').addEventListener('click', e => { const r = e.target.closest('[data-p]'); if (!r) return; const p = PROBS[+r.dataset.p]; if (p.screen) { B.screen = p.screen; B.sel = p.widget || null; changed(true); tab('w'); } });
 
-/* ---------------- Workspace Visualisation link ----------------
+/* ---------------- Proxima link ----------------
    Same-origin pages talk over a BroadcastChannel ('hfe-lab', shared with the SysML v2 Editor):
      here → workspace  { type: 'hmi', doc, vars }        the prototype (after every change) and its variables
                        { type: 'hmi-vars', vars, from }   variables after a press here
@@ -2302,7 +2302,7 @@ function showIn3D(x) {
     chan.postMessage({ type: 'hmi-show', env: x.env, role: x.role, node: x.node, label: H.screenOf(B.doc, x.screen).name });
     let w = null; try { w = window.open('', 'hfe-workspace'); } catch { /* blocked */ }
     try { if (w && w.location.href === 'about:blank') w.location = url; } catch { /* the workspace is already there */ }
-    if (w) w.focus(); toast('Showing it in Workspace Visualisation'); return;
+    if (w) w.focus(); toast('Showing it in Proxima'); return;
   }
   const w = window.open(url, 'hfe-workspace');
   if (!w) toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + url);

@@ -2,7 +2,7 @@
 <meta name="hfe-workspace" content="/workspace/">
 <style>
 /* Layout: text editor left, live diagram right, inspector (element, traceability, problems) below; top bar with file
-   actions, the Workspace Visualisation link status and the theme. Same design tokens as Workspace Visualisation. */
+   actions, the Proxima link status and the theme. Same design tokens as Proxima. */
 :root{
   --bg:#e9ecef; --chrome:#dfe3e7; --area:#ffffff; --header:#eef0f3; --panel:#ffffff; --panel-2:#f4f6f8;
   --field:#ffffff; --field-hover:#f0f3f6; --ink:#1c2530; --muted:#5b6672; --faint:#8a949e; --rule:#dde1e6; --rule-strong:#c4ccd5;
@@ -185,8 +185,8 @@ th{color:var(--muted);font-weight:600;position:sticky;top:-10px;background:var(-
     <input type="file" id="file" accept=".sysml,.txt,text/plain" hidden>
     <input type="file" id="resfile" accept=".json,application/json" hidden>
     <span class="spacer"></span>
-    <button class="pill" id="ws-pill" title="Results from Workspace Visualisation"><i></i><span id="ws-text">No Workspace results</span></button>
-    <button class="tb" id="ws-open" title="Open Workspace Visualisation"><svg class="i"><use href="#i-cube"/></svg>Workspace</button>
+    <button class="pill" id="ws-pill" title="Results from Proxima"><i></i><span id="ws-text">No Proxima results</span></button>
+    <button class="tb" id="ws-open" title="Open Proxima"><svg class="i"><use href="#i-cube"/></svg>Proxima</button>
     <button class="tb" id="theme" title="Light or dark theme" aria-label="Light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
     <button class="tb" id="help" title="Help and supported syntax" aria-label="Help"><svg class="i"><use href="#i-help"/></svg></button>
   </header>
@@ -234,7 +234,7 @@ th{color:var(--muted);font-weight:600;position:sticky;top:-10px;background:var(-
     <div class="tp" id="p-tr" role="tabpanel" hidden></div>
     <div class="tp probs" id="p-pr" role="tabpanel" hidden></div>
   </section>
-  <footer class="status"><span id="sb-pos">Ln 1, Col 1</span><span id="sb-n"></span><span id="sb-d"></span><span class="sp"></span><span id="sb-build">Build a5cfe43c834c</span></footer>
+  <footer class="status"><span id="sb-pos">Ln 1, Col 1</span><span id="sb-n"></span><span id="sb-d"></span><span class="sp"></span><span id="sb-build">Build 14bbac8c05e1</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -242,7 +242,7 @@ th{color:var(--muted);font-weight:600;position:sticky;top:-10px;background:var(-
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="about-t">
     <h2 id="about-t">SysML v2 Editor</h2>
     <p>Write a model in the SysML v2 textual notation on the left; the diagrams on the right are drawn from it as you type. Click a box to find its text; move the cursor in the text to find its box. Everything runs in this page: nothing is sent anywhere.</p>
-    <h3>Linking the model to Workspace Visualisation</h3>
+    <h3>Linking the model to Proxima</h3>
     <p>Two metadata definitions in the built-in <code>HFE</code> library tie the model to the 3D workspace:</p>
 <pre>part tactical : Display {
     @HFE::WorkspaceLink { env = "gcs-container"; role = "pilot"; node = "ws.scr.0"; }
@@ -251,7 +251,7 @@ verification viewingCheck {
     @HFE::Evidence { check = "viewDist#0"; env = "gcs-container"; role = "pilot"; }
     objective { verify tacticalViewing; }
 }</pre>
-    <p><b>Show in 3D</b> on a linked element opens Workspace Visualisation in that environment and seat, with the object highlighted. While Workspace Visualisation is open in another tab of this site, its check results arrive here live and become each requirement's evidence (within limits, marginal or outside limits). You can also load results saved from it with <b>Save results</b>. Results only count for the environment and seat they were made in.</p>
+    <p><b>Show in 3D</b> on a linked element opens Proxima in that environment and seat, with the object highlighted. While Proxima is open in another tab of this site, its check results arrive here live and become each requirement's evidence (within limits, marginal or outside limits). You can also load results saved from it with <b>Save results</b>. Results only count for the environment and seat they were made in.</p>
     <h3>Supported notation</h3>
     <p>Packages and imports; definitions and usages of part, item, attribute, port, interface, connection, flow, requirement, constraint, action, state, verification, use case, enum and metadata; typing, specialisation, subsetting and redefinition; multiplicity; conjugated ports; connect, bind, flow and allocate; requirement subject, require constraints, satisfy and verify; entry, then, accept and transition in states. Values are kept as text. Anything else is skipped with a warning, and the rest of the model still works.</p>
     <h3>Keys</h3>
@@ -282,7 +282,7 @@ verification viewingCheck {
    HFE-Lab trace links are ordinary SysML v2 metadata, defined in the built-in library package HFE (LIBRARY below):
      @HFE::WorkspaceLink { env = "gcs-container"; role = "pilot"; node = "ws.scr.0"; }   ties an element to a 3D object
      @HFE::Evidence { check = "viewDist"; env = "gcs-container"; role = "pilot"; }      ties a requirement or a
-         verification to a Workspace Visualisation check, whose live result becomes verification evidence
+         verification to a Proxima check, whose live result becomes verification evidence
 
    API (global HFE_SYSML; module.exports in Node):
      parse(text, opt)           -> model { roots, all, diags, byId, lib }   opt.context = { envs, checks, nodes } for link checks
@@ -692,8 +692,8 @@ standard library package VerificationCases {
   enum def VerdictKind { enum pass; enum fail; enum inconclusive; enum error; }
 }
 library package HFE {
-  doc /* HFE-Lab trace links. WorkspaceLink ties a model element to an object in Workspace Visualisation;
-     Evidence ties a requirement or verification case to a Workspace Visualisation check, whose result is shown
+  doc /* HFE-Lab trace links. WorkspaceLink ties a model element to an object in Proxima;
+     Evidence ties a requirement or verification case to a Proxima check, whose result is shown
      as verification evidence. */
   metadata def WorkspaceLink {
     attribute env : ScalarValues::String;   doc /* environment id, for example gcs-container */
@@ -827,12 +827,12 @@ library package HFE {
     const C = ctx || {};
     if (f.env && C.envs) {
       const E = C.envs[f.env];
-      if (!E) warnAt(at('env'), `No environment '${f.env}' in Workspace Visualisation. Known: ${Object.keys(C.envs).join(', ')}`, 'warning');
+      if (!E) warnAt(at('env'), `No environment '${f.env}' in Proxima. Known: ${Object.keys(C.envs).join(', ')}`, 'warning');
       else if (f.role && E.roles && !E.roles.includes(f.role)) warnAt(at('role'), `'${f.env}' has no role '${f.role}'. Roles: ${E.roles.join(', ')}`, 'warning');
     }
-    if (!link && f.check && C.checks && !C.checks.includes(String(f.check).split('#')[0])) warnAt(at('check'), `No Workspace Visualisation check '${f.check}'`, 'warning');
+    if (!link && f.check && C.checks && !C.checks.includes(String(f.check).split('#')[0])) warnAt(at('check'), `No Proxima check '${f.check}'`, 'warning');
     if (link && f.node && !/^(man|ws|env|zones|cad|ann)(\.|$)/.test(f.node)) warnAt(at('node'), `'${f.node}' is not a scene node id (they start man., ws., env., zones. or cad.)`, 'warning');
-    if (link && f.node && C.nodes && C.nodes.env === (f.env || C.nodes.env) && !C.nodes.ids.includes(f.node)) warnAt(at('node'), `The open Workspace Visualisation has no object '${f.node}'`, 'warning');
+    if (link && f.node && C.nodes && C.nodes.env === (f.env || C.nodes.env) && !C.nodes.ids.includes(f.node)) warnAt(at('node'), `The open Proxima has no object '${f.node}'`, 'warning');
   }
   const KIND_WORD = el => (el.kind === 'usecase' ? 'use case' : el.kind === 'enumLiteral' ? 'enumeration value' : el.kind) + (el.def ? ' def' : '');
 
@@ -1004,7 +1004,7 @@ library package HFE {
   /* ---------- traceability: requirements, what satisfies them, links to the 3D workspace, and evidence ---------- */
   const RANK = { bad: 3, warn: 2, ok: 1 };
   function rowsFor(results, check, env, role) {
-    if (!results || !results.rows) return { rows: [], why: 'No results from Workspace Visualisation yet' };
+    if (!results || !results.rows) return { rows: [], why: 'No results from Proxima yet' };
     if (env && results.env && env !== results.env) return { rows: [], why: `The results are for ${results.env}, not ${env}` };
     if (role && results.role && role !== results.role) return { rows: [], why: `The results are for the ${results.role} seat, not ${role}` };
     const c = String(check);
@@ -1255,7 +1255,7 @@ const HFE_DIAGRAM = (() => {
         s += `<text class="${l.cls}" x="${tx}" y="${cy + l.h - 4}"${centre ? ' text-anchor="middle"' : ''}>${esc(l.t)}</text>`;
         cy += l.h;
       }
-      if (n.links) s += `<g class="lnk" transform="translate(${x + o.width - 20} ${y + 4})"><title>Linked to Workspace Visualisation</title><rect width="15" height="13" rx="2"/><path d="M3.5 9.5l3-3 2 2 3-4"/></g>`;
+      if (n.links) s += `<g class="lnk" transform="translate(${x + o.width - 20} ${y + 4})"><title>Linked to Proxima</title><rect width="15" height="13" rx="2"/><path d="M3.5 9.5l3-3 2 2 3-4"/></g>`;
       if (n.status && n.status !== 'none') s += `<g class="badge st-${n.status}" transform="translate(${x + 4} ${y + 4})"><title>${esc(STATUS_WORD[n.status] || n.status)}</title><rect width="14" height="14" rx="7"/><text x="7" y="10.5" text-anchor="middle">${GLYPH[n.status] || ''}</text></g>`;
       for (const p of (o.ports || [])) {
         const P = n.ports.find(q => q.id === p.id) || {};
@@ -1859,7 +1859,7 @@ const HFE_ENV = (() => {
   /* ---------------- drawing and solid shape of a fixture ----------------
      object(THREE, f, mat, opts): a THREE object for fixture f in its parent's frame, using mat(name) for materials
      (display faces ask for 'display' and their bezels for 'frame'). opts.RoundedBox: the RoundedBoxGeometry class, for
-     boxes with round set. Used by Workspace Visualisation and the landing page, so both draw the same geometry.
+     boxes with round set. Used by Proxima and the landing page, so both draw the same geometry.
      prismSdf(f): the signed distance (mm, negative inside) of a prism fixture in its own frame, for collision. */
   const R_ = d => d * Math.PI / 180;
   function shapeFrom(THREE, pts, flipU) { const s = new THREE.Shape(); pts.forEach(([u, v], i) => (i ? s.lineTo : s.moveTo).call(s, flipU ? -u : u, v)); return s; }
@@ -1946,8 +1946,8 @@ const HFE_ENV = (() => {
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
 const HFE_CHECKS = [{"id": "viewDist", "group": "Vision", "name": "Viewing distance, eye to screen centre", "unit": "mm"}, {"id": "losCentre", "group": "Vision", "name": "Line of sight to screen centre, below horizontal", "unit": "°"}, {"id": "gazeH", "group": "Vision", "name": "Horizontal gaze angle to screen centre (+ right)", "unit": "°"}, {"id": "topVsEye", "group": "Vision", "name": "Top of screen relative to eye height", "unit": "mm"}, {"id": "losNormal", "group": "Vision", "name": "Line of sight off the screen normal", "unit": "°"}, {"id": "arrayEdge", "group": "Vision", "name": "Outermost screen edge, horizontal angle", "unit": "°"}, {"id": "headIncl", "group": "Head and neck", "name": "Head inclination, forward of upright", "unit": "°"}, {"id": "neckFlex", "group": "Head and neck", "name": "Neck flexion relative to trunk", "unit": "°"}, {"id": "elbow", "group": "Upper limb", "name": "Elbow angle, included", "unit": "°"}, {"id": "shFlex", "group": "Upper limb", "name": "Shoulder flexion", "unit": "°"}, {"id": "shAbd", "group": "Upper limb", "name": "Shoulder abduction", "unit": "°"}, {"id": "wrist", "group": "Upper limb", "name": "Wrist extension, implied (− is flexion)", "unit": "°"}, {"id": "homeVsElbow", "group": "Upper limb", "name": "Home row relative to seated elbow height", "unit": "mm"}, {"id": "reach", "group": "Upper limb", "name": "Reach shortfall to the hand’s device", "unit": "mm"}, {"id": "recline", "group": "Trunk and seat", "name": "Trunk recline, hip–shoulder line from vertical", "unit": "°"}, {"id": "hip", "group": "Trunk and seat", "name": "Trunk–thigh angle", "unit": "°"}, {"id": "seatDepth", "group": "Trunk and seat", "name": "Clearance between seat front and back of knee", "unit": "mm"}, {"id": "seatWidth", "group": "Trunk and seat", "name": "Seat width minus hip breadth", "unit": "mm"}, {"id": "abdomen", "group": "Trunk and seat", "name": "Abdomen to desk edge", "unit": "mm"}, {"id": "armrest", "group": "Trunk and seat", "name": "Armrest height relative to elbow rest height", "unit": "mm"}, {"id": "knee", "group": "Lower limb", "name": "Knee angle, included", "unit": "°"}, {"id": "seatPop", "group": "Lower limb", "name": "Seat height relative to popliteal height + shoe + footrest", "unit": "mm"}, {"id": "thigh", "group": "Lower limb", "name": "Thigh clearance under desk", "unit": "mm"}, {"id": "legroom", "group": "Lower limb", "name": "Knee clearance to legroom limit", "unit": "mm"}, {"id": "seatRange", "group": "Furniture", "name": "Seat height outside the chair’s adjustment range", "unit": "mm"}, {"id": "deskRange", "group": "Furniture", "name": "Desk height outside its adjustment range", "unit": "mm"}, {"id": "headrest", "group": "Furniture", "name": "Headrest centre relative to the back of the head", "unit": "mm"}, {"id": "depthRange", "group": "Furniture", "name": "Seat depth outside the chair’s adjustment range", "unit": "mm"}, {"id": "lumbarRange", "group": "Furniture", "name": "Backrest lumbar support height outside the chair’s range", "unit": "mm"}, {"id": "armRange", "group": "Furniture", "name": "Armrest height outside the chair’s adjustment range", "unit": "mm"}, {"id": "rom", "group": "Joint range of motion", "name": "Smallest margin to a joint’s range-of-motion limit", "unit": "°"}, {"id": "rula", "group": "Posture scores", "name": "RULA grand score (action level 1 at 1–2, 2 at 3–4)", "unit": ""}, {"id": "reba", "group": "Posture scores", "name": "REBA score (negligible or low risk at 1–3, medium at 4–7)", "unit": ""}, {"id": "clearDesk", "group": "Clearance", "name": "Clearance, body to desk", "unit": "mm"}, {"id": "clearScreens", "group": "Clearance", "name": "Clearance, body to screens", "unit": "mm"}, {"id": "clearObjects", "group": "Clearance", "name": "Clearance, body to desk objects", "unit": "mm"}, {"id": "clearChair", "group": "Clearance", "name": "Clearance, body to armrests", "unit": "mm"}, {"id": "clearEnv", "group": "Clearance", "name": "Clearance, body to environment", "unit": "mm"}, {"id": "clearSelf", "group": "Clearance", "name": "Self-contact, body to body", "unit": "mm"}, {"id": "clearExact", "group": "Clearance", "name": "Clearance, body surface to geometry (exact)", "unit": "mm"}];
-const EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualisation, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualisation with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
-const BUILD = 'a5cfe43c834c';
+const EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Proxima, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Proxima with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
+const BUILD = '14bbac8c05e1';
 const ELK_URL = 'https://cdn.jsdelivr.net/npm/elkjs@0.11.1/lib/elk.bundled.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -1955,11 +1955,11 @@ const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g,
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };
 let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').textContent = ''; }, 4000); }
 
-/* ---------------- context: environments, checks and scene nodes from Workspace Visualisation ---------------- */
+/* ---------------- context: environments, checks and scene nodes from Proxima ---------------- */
 const CTX = {
   envs: Object.fromEntries(HFE_ENV.list.filter(e => HFE_ENV.loadable(e)).map(e => [e.id, { name: e.name, roles: e.roles.map(r => r.id) }])),
   checks: HFE_CHECKS.map(c => c.id), checkInfo: HFE_CHECKS,
-  nodes: null,   // { env, role, ids } from an open Workspace Visualisation
+  nodes: null,   // { env, role, ids } from an open Proxima
   nodesFor(env) {
     if (CTX.nodes && (!env || CTX.nodes.env === env)) return CTX.nodes.list;
     // without a live workspace: the objects every environment has, and the screens and desk items its template sets
@@ -2259,7 +2259,7 @@ function linkButtons(links) {
 }
 function renderInspector() {
   const P = $('#p-el'), m = ST.model, el = m && m.byId[ST.sel];
-  if (!el) { P.innerHTML = '<p class="muted">Click a box in the diagram or put the cursor in the text to see an element here: its type, features, links to Workspace Visualisation and, for a requirement, its trace and evidence.</p>'; return; }
+  if (!el) { P.innerHTML = '<p class="muted">Click a box in the diagram or put the cursor in the text to see an element here: its type, features, links to Proxima and, for a requirement, its trace and evidence.</p>'; return; }
   let h = `<h3>${esc(word(el))} ${esc(HFE_SYSML.label(el))}</h3><dl class="kv">`;
   if (el.qn) h += `<dt>Qualified name</dt><dd>${esc(el.qn)}</dd>`;
   if (el.typeRefs && el.typeRefs.length) h += `<dt>Defined by</dt><dd>${el.typeRefs.map(elLink).join(', ')}</dd>`;
@@ -2274,7 +2274,7 @@ function renderInspector() {
   h += '</dl>';
   if (el.doc) h += `<p class="doc">${esc(el.doc)}</p>`;
   const links = HFE_SYSML.workspaceLinks(m, el);
-  if (links.length) h += `<h3>Workspace Visualisation</h3>${linkButtons(links)}`;
+  if (links.length) h += `<h3>Proxima</h3>${linkButtons(links)}`;
   const tr = ST.trace && ST.trace.find(r => r.el === el.id);
   if (tr) h += traceBlock(tr);
   const sats = (ST.trace || []).filter(r => r.satisfiedBy.some(s => s.el === el.id));
@@ -2298,13 +2298,13 @@ function traceBlock(tr) {
   return h;
 }
 function resultsLine() {
-  const R = ST.results; if (!R) return 'No results from Workspace Visualisation yet. Open it from a linked element, or load saved results.';
+  const R = ST.results; if (!R) return 'No results from Proxima yet. Open it from a linked element, or load saved results.';
   return `Results: ${R.envName || R.env}${R.role ? ', ' + R.role : ''}; ${R.subject || ''}; ${R.stamp || ('build ' + (R.build || '?'))}; ${ST.live ? 'live' : 'saved ' + (R.at || '').slice(0, 16).replace('T', ' ') + ' UTC'}`;
 }
 function renderTrace() {
   ST.trace = HFE_SYSML.trace(ST.model, ST.results);
   const T = ST.trace, P = $('#p-tr'); $('#c-tr').textContent = T.length;
-  if (!T.length) { P.innerHTML = '<p class="muted">No requirements yet. Add requirement defs and requirements, satisfy them with parts, and verify them with verification cases. Put <code>@HFE::Evidence { check = "…"; }</code> on a verification to use a Workspace Visualisation check as its evidence.</p>'; return; }
+  if (!T.length) { P.innerHTML = '<p class="muted">No requirements yet. Add requirement defs and requirements, satisfy them with parts, and verify them with verification cases. Put <code>@HFE::Evidence { check = "…"; }</code> on a verification to use a Proxima check as its evidence.</p>'; return; }
   const n = k => T.filter(r => r.status === k).length;
   let h = `<div class="chips" style="margin-bottom:8px"><span class="chip">${T.length} requirements</span><span class="chip">${T.filter(r => r.satisfiedBy.length).length} satisfied by an element</span><span class="chip">${T.filter(r => r.evidence.length).length} with evidence</span>${['ok', 'warn', 'bad', 'pending'].map(k => n(k) ? stBadge(k).replace('</span>', ` ${n(k)}</span>`).replace(/ (Within limits|Marginal|Outside limits|No result yet) /, ' $1: ') : '').join(' ')}</div>`;
   h += `<p class="muted" style="margin:0 0 8px">${esc(resultsLine())}</p>`;
@@ -2327,7 +2327,7 @@ document.addEventListener('click', e => {
   const w = e.target.closest('[data-ws]'); if (w) showIn3D(JSON.parse(w.dataset.ws));
 });
 
-/* ---------------- Workspace Visualisation link ---------------- */
+/* ---------------- Proxima link ---------------- */
 // Same-origin pages talk over a BroadcastChannel: the workspace publishes its check results and scene objects after every
 // update, and takes focus requests. The last results are also kept in localStorage so a later visit sees them.
 const WS_URL = (document.querySelector('meta[name="hfe-workspace"]') || {}).content || 'https://hfe-lab.dev/workspace/';
@@ -2338,7 +2338,7 @@ function setResults(R, how) {
   if (R.nodes) CTX.nodes = { env: R.env, role: R.role, ids: R.nodes.map(n => n.id), list: R.nodes };
   const pill = $('#ws-pill'); pill.className = 'pill ' + (how === 'live' ? 'live' : 'stored');
   $('#ws-text').textContent = `${how === 'live' ? 'Live' : how === 'file' ? 'Loaded' : 'Last'}: ${R.envName || R.env}${R.role ? ' · ' + R.role : ''} · ${R.rows.length} checks`;
-  pill.title = resultsLine() + '\nClick to load results saved from Workspace Visualisation.';
+  pill.title = resultsLine() + '\nClick to load results saved from Proxima.';
   if (ST.model) { renderTrace(); renderInspector(); if (ST.view === 'requirements') drawView(); }
   return true;
 }
@@ -2358,7 +2358,7 @@ function showIn3D(l) {
     chan.postMessage({ type: 'focus', env: l.env, role: l.role, node: l.node, label: l.label });
     let w = null; try { w = window.open('', 'hfe-workspace'); } catch { /* blocked */ }
     try { if (w && w.location.href === 'about:blank') w.location = url; } catch { /* other origin: already the workspace */ }
-    if (w) w.focus(); toast(`Showing ${l.label || l.node} in Workspace Visualisation`); return;
+    if (w) w.focus(); toast(`Showing ${l.label || l.node} in Proxima`); return;
   }
   const w = window.open(url, 'hfe-workspace');
   if (!w) toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + url);
@@ -2368,7 +2368,7 @@ $('#ws-pill').onclick = () => $('#resfile').click();
 $('#resfile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const j = JSON.parse(await f.text()); if (!setResults(j.results || j, 'file')) throw new Error('no rows'); toast('Loaded results from ' + f.name); }
-  catch { toast('That file is not a results file saved from Workspace Visualisation.'); }
+  catch { toast('That file is not a results file saved from Proxima.'); }
 };
 
 /* ---------------- files ---------------- */
