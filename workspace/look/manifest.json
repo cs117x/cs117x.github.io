@@ -1,0 +1,99 @@
+{
+ "licence": "CC0 1.0",
+ "source": "Poly Haven (polyhaven.com)",
+ "hdri": {
+  "id": "studio_small_08",
+  "name": "Studio Small 08",
+  "authors": [
+   "Sergej Majboroda"
+  ],
+  "page": "https://polyhaven.com/a/studio_small_08",
+  "file": "studio_small_08_1k.hdr",
+  "bytes": 1508872,
+  "sha256": "f6a989f89432eb4eee3191364a9c1ceed195c4ec3544173a3c04fd96cb91d0ba",
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_08_1k.hdr"
+ },
+ "textures": {
+  "floor": {
+   "id": "rubber_tiles",
+   "name": "Rubber Tiles",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "page": "https://polyhaven.com/a/rubber_tiles",
+   "normal": {
+    "file": "rubber_tiles_nor_gl_1k.jpg",
+    "bytes": 477716,
+    "sha256": "9d030b6b52c039af437e5bd58590bf0b8abfbead85c02567211a341d292e5aa5",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_nor_gl_1k.jpg"
+   },
+   "rough": {
+    "file": "rubber_tiles_rough_1k.jpg",
+    "bytes": 590975,
+    "sha256": "a5b1f7f48bcb1d7d4d6ac87e19a0566a58b097e29292704649c46da60dc207a4",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_rough_1k.jpg"
+   }
+  },
+  "wall": {
+   "id": "painted_plaster_wall",
+   "name": "Painted Plaster Wall",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "page": "https://polyhaven.com/a/painted_plaster_wall",
+   "normal": {
+    "file": "painted_plaster_wall_nor_gl_1k.jpg",
+    "bytes": 900461,
+    "sha256": "8eb01647d126eb5341e2c325821ad48c8ca11349dbef53447c95422c5d91cc9d",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg"
+   },
+   "rough": {
+    "file": "painted_plaster_wall_rough_1k.jpg",
+    "bytes": 354762,
+    "sha256": "e0564c297b22ab1cf4ef02a82157b84ce3b92eb4fd49d9c64b7256a8b300af82",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_rough_1k.jpg"
+   }
+  },
+  "fabric": {
+   "id": "denim_fabric",
+   "name": "Denim Fabric",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "page": "https://polyhaven.com/a/denim_fabric",
+   "normal": {
+    "file": "denim_fabric_nor_gl_1k.jpg",
+    "bytes": 474669,
+    "sha256": "de0e9c5ed5cce7dacd50a67be16c6d8b8dc036907638e3702729c2f60296094e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/denim_fabric/denim_fabric_nor_gl_1k.jpg"
+   },
+   "rough": {
+    "file": "denim_fabric_rough_1k.jpg",
+    "bytes": 467773,
+    "sha256": "51b971b7e83d733d88940be2a417c6ce8ea3a82c27a7cb3525f4bacc97aad2b7",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/denim_fabric/denim_fabric_rough_1k.jpg"
+   }
+  },
+  "desk": {
+   "id": "wood_table_001",
+   "name": "Wood Table 001",
+   "authors": [
+    "Dimitrios Savva",
+    "Rico Cilliers"
+   ],
+   "page": "https://polyhaven.com/a/wood_table_001",
+   "normal": {
+    "file": "wood_table_001_nor_gl_1k.jpg",
+    "bytes": 51927,
+    "sha256": "9bf7ddf5721e225c20290f1772ae37f9bdfd49658f6d458259eb794e2149d3cf",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_table_001/wood_table_001_nor_gl_1k.jpg"
+   },
+   "rough": {
+    "file": "wood_table_001_rough_1k.jpg",
+    "bytes": 237261,
+    "sha256": "a2ca9ae89dfe7b8e2e5e92f0aa43467845417de8a50205b5852ef0d57c7624f9",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_table_001/wood_table_001_rough_1k.jpg"
+   }
+  }
+ }
+}

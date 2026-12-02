@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="swf-models" content="models/"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f5a8a"><title>Workspace Visualisation</title><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="swf-models" content="models/"><meta name="hfe-look" content="look/"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f5a8a"><title>Workspace Visualisation</title><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: Blender-style workspace with a CAD ribbon. Menu bar; ribbon of grouped, labelled tools (Fit model, Layout, Inspect,
@@ -5741,7 +5741,58 @@ let grid = null;
 /* ---- realistic lighting: studio image-based light, filmic (ACES) tone mapping, soft sun shadows and ambient occlusion (GTAO).
    Appearance only: no result reads it, and it stays out of the project file and the inputs hash. Plain stays the default,
    because flat even light reads geometry best and is what the drawings and tests use. */
-const LOOK3D = { on: false, libs: null, env: null, composer: null, cam: null, catcher: null };
+const LOOK3D = { on: false, libs: null, env: null, composer: null, cam: null, catcher: null, assets: null, loaded: null, mats: null };
+/* CC0 light and surface textures from Poly Haven (assets/look, manifest.json), served beside the site page only: the site
+   build carries <meta name="hfe-look">. Other copies (claude.ai artifact, offline file) keep the built-in studio light and
+   untextured surfaces. The textures add surface relief (normal) and sheen (roughness) and keep the theme's colours. */
+const LOOK_DIR = (document.querySelector('meta[name="hfe-look"]') || {}).content || '';
+// which tool materials take which texture, and the size of one texture tile on the object in mm
+const LOOK_ROLES = { floor: { mats: ['envFloor'], tile: 1200, ns: 0.8 }, wall: { mats: ['envWall', 'envWallBack', 'envWall2', 'envConsole', 'envRack', 'envDoor'], tile: 1800, ns: 0.6 },
+  fabric: { mats: ['chair', 'ckSeat'], tile: 250, ns: 0.7 }, desk: { mats: ['desk'], tile: 1600, ns: 0.4 } };
+function loadLookAssets() {
+  if (!LOOK_DIR) return Promise.resolve(null);
+  if (!LOOK3D.assets) LOOK3D.assets = (async () => {
+    const man = await (await fetch(LOOK_DIR + 'manifest.json')).json();
+    const { RGBELoader } = await import('three/addons/loaders/RGBELoader.js');
+    const hdr = await new RGBELoader().loadAsync(LOOK_DIR + man.hdri.file);
+    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(hdr).texture; pm.dispose(); hdr.dispose();
+    const tl = new THREE.TextureLoader(), ld = f => tl.loadAsync(LOOK_DIR + f.file).then(x => { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; return x; });
+    const tex = {};
+    for (const [role, t] of Object.entries(man.textures)) tex[role] = { normal: await ld(t.normal), rough: await ld(t.rough) };
+    LOOK3D.loaded = { env, tex, man }; LOOK3D.mats = null;
+    if (LOOK3D.on) { scene.environment = env; requestRender(); }
+    return LOOK3D.loaded;
+  })().catch(() => null);
+  return LOOK3D.assets;
+}
+// put the textures on the role materials, or take them off; again whenever the theme rebuilds the materials
+function applyLookMaps(on) {
+  const L = LOOK3D.loaded; if (!L) return;
+  for (const [role, R] of Object.entries(LOOK_ROLES)) {
+    const t = L.tex[role]; if (!t) continue;
+    for (const k of R.mats) {
+      const m = MATS[k]; if (!m || !m.isMeshStandardMaterial) continue;
+      m.normalMap = on ? t.normal : null; m.roughnessMap = on ? t.rough : null; m.normalScale.set(R.ns, R.ns); m.needsUpdate = true;
+    }
+  }
+  LOOK3D.mats = on ? MATS : null;
+}
+// texture coordinates for a textured mesh: a box projection of its own vertices at world scale, so a tile is the same size
+// on every object and shared geometry needs only one set
+const _ws = new V3();
+function lookUV(o, tile) {
+  const g = o.geometry, P = g && g.attributes.position, N = g && g.attributes.normal; if (!P || !N) return;
+  o.getWorldScale(_ws);
+  const key = `${tile}|${_ws.x.toFixed(3)}|${_ws.y.toFixed(3)}|${_ws.z.toFixed(3)}`;
+  if (g.userData.lookUV === key) return;
+  const uv = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i) * _ws.x / tile, y = P.getY(i) * _ws.y / tile, z = P.getZ(i) * _ws.z / tile;
+    const ax = Math.abs(N.getX(i)), ay = Math.abs(N.getY(i)), az = Math.abs(N.getZ(i));
+    if (ax >= ay && ax >= az) { uv[2 * i] = z; uv[2 * i + 1] = y; } else if (ay >= az) { uv[2 * i] = x; uv[2 * i + 1] = z; } else { uv[2 * i] = x; uv[2 * i + 1] = y; }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.userData.lookUV = key;
+}
 async function setRealistic(on) {
   on = !!on;
   if (on && !LOOK3D.libs) {
@@ -5754,6 +5805,7 @@ async function setRealistic(on) {
   try { localStorage.setItem('hfe-render', on ? 'realistic' : 'plain'); } catch { /* private window or preview */ }
   $$('[id^="r-"]').forEach(b => b.setAttribute('aria-pressed', String(b.id === (on ? 'r-real' : 'r-plain'))));
   LOOK3D.on = on;
+  if (on) loadLookAssets();
   if (on && !LOOK3D.env) { const pm = new THREE.PMREMGenerator(renderer); LOOK3D.env = pm.fromScene(new LOOK3D.libs.RoomEnvironment(renderer), 0.04).texture; pm.dispose(); }
   if (on && !LOOK3D.catcher) {
     // shadow catcher: the floor shadow where an environment has no floor of its own (just below y = 0, so real floors win)
@@ -5763,7 +5815,8 @@ async function setRealistic(on) {
     sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 3; sun.shadow.radius = 4;
   }
   if (LOOK3D.catcher) LOOK3D.catcher.visible = on;
-  scene.environment = on ? LOOK3D.env : null;
+  scene.environment = on ? (LOOK3D.loaded ? LOOK3D.loaded.env : LOOK3D.env) : null;
+  applyLookMaps(on);
   renderer.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = on ? 0.85 : 1;
   renderer.shadowMap.enabled = on; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = on;
   hemi.intensity = on ? 0.5 : 1.25; sun.intensity = on ? 2.1 : 1.35; fill.intensity = on ? 0.3 : 0.45;
@@ -5775,12 +5828,15 @@ async function setRealistic(on) {
 // ambient occlusion pass draws without the per-material clipping planes and would shade the cut-away parts.
 function prepShadows() {
   const shell = new Set([MATS.envWall, MATS.envWallBack, MATS.envDoor, MATS.envGlass, MATS.glass, MATS.ghost]);
+  if (LOOK3D.loaded && LOOK3D.mats !== MATS) applyLookMaps(true);
+  const tiles = new Map(); if (LOOK3D.loaded) for (const R of Object.values(LOOK_ROLES)) for (const k of R.mats) if (MATS[k]) tiles.set(MATS[k], R.tile);
   let clipped = false;
   for (const g of Object.values(groups)) g.traverse(o => {
     if (!o.isMesh) return;
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     const solid = !!m && !m.transparent && !m.isMeshBasicMaterial && !m.isShadowMaterial;
     o.receiveShadow = solid; o.castShadow = solid && !shell.has(m);
+    if (tiles.has(m)) lookUV(o, tiles.get(m));
     if (solid && m.clippingPlanes && m.clippingPlanes.length && o.visible) clipped = true;
   });
   return clipped;
@@ -8101,7 +8157,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualisation', build: 'ad203b2215d5' };
+const TOOL = { name: 'HFE Lab Workspace Visualisation', build: '7d98adacf99f' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated';
 function subjectText() {
