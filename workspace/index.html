@@ -616,6 +616,10 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
             <button id="m-wire" aria-pressed="false">Wire</button>
             <button id="m-links" aria-pressed="false" title="See-through body with the link-segment skeleton and joint centres">Links</button>
           </div>
+          <div class="seg" role="group" aria-label="Lighting">
+            <button id="r-plain" aria-pressed="true" title="Plain lighting: flat and even, best for reading geometry">Plain</button>
+            <button id="r-real" aria-pressed="false" title="Realistic lighting: studio light, soft shadows and ambient occlusion. Appearance only; no result changes.">Realistic</button>
+          </div>
           <button class="btn" id="open-cfg" title="Screens and desk objects">Edit layout</button>
           <button class="btn icon" id="exp-png" title="Save view as PNG" aria-label="Save view as PNG"><svg class="i"><use href="#i-camera"/></svg></button>
         </div>
@@ -5730,10 +5734,99 @@ const persp = new THREE.PerspectiveCamera(30, 1, 10, 40000);
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -20000, 40000);
 let cam = ortho, controls;
 const TARGET = new V3(-60, 690, 0);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a949c, 1.25));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8a949c, 1.25); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.35); sun.position.set(1800, 3200, 2600); scene.add(sun);
 const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-2500, 1200, -1500); scene.add(fill);
 let grid = null;
+/* ---- realistic lighting: studio image-based light, filmic (ACES) tone mapping, soft sun shadows and ambient occlusion (GTAO).
+   Appearance only: no result reads it, and it stays out of the project file and the inputs hash. Plain stays the default,
+   because flat even light reads geometry best and is what the drawings and tests use. */
+const LOOK3D = { on: false, libs: null, env: null, composer: null, cam: null, catcher: null };
+async function setRealistic(on) {
+  on = !!on;
+  if (on && !LOOK3D.libs) {
+    try {
+      const [re, ec, rp, gt, op] = await Promise.all([import('three/addons/environments/RoomEnvironment.js'), import('three/addons/postprocessing/EffectComposer.js'),
+        import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/GTAOPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
+      LOOK3D.libs = { RoomEnvironment: re.RoomEnvironment, EffectComposer: ec.EffectComposer, RenderPass: rp.RenderPass, GTAOPass: gt.GTAOPass, OutputPass: op.OutputPass };
+    } catch { on = false; if (typeof toast === 'function') toast('Realistic lighting could not load here.'); }
+  }
+  try { localStorage.setItem('hfe-render', on ? 'realistic' : 'plain'); } catch { /* private window or preview */ }
+  $$('[id^="r-"]').forEach(b => b.setAttribute('aria-pressed', String(b.id === (on ? 'r-real' : 'r-plain'))));
+  LOOK3D.on = on;
+  if (on && !LOOK3D.env) { const pm = new THREE.PMREMGenerator(renderer); LOOK3D.env = pm.fromScene(new LOOK3D.libs.RoomEnvironment(renderer), 0.04).texture; pm.dispose(); }
+  if (on && !LOOK3D.catcher) {
+    // shadow catcher: the floor shadow where an environment has no floor of its own (just below y = 0, so real floors win)
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(10000, 10000), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    c.rotation.x = -Math.PI / 2; c.position.y = -0.5; c.receiveShadow = true; c.renderOrder = -1; scene.add(c); LOOK3D.catcher = c;
+    scene.add(sun.target);
+    sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 3; sun.shadow.radius = 4;
+  }
+  if (LOOK3D.catcher) LOOK3D.catcher.visible = on;
+  scene.environment = on ? LOOK3D.env : null;
+  renderer.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = on ? 0.85 : 1;
+  renderer.shadowMap.enabled = on; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = on;
+  hemi.intensity = on ? 0.5 : 1.25; sun.intensity = on ? 2.1 : 1.35; fill.intensity = on ? 0.3 : 0.45;
+  scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
+  requestRender();
+}
+// which meshes cast and take shadows: opaque, lit surfaces only. Environment shells (walls, doors, glass) take shadows but
+// cast none, so the sun reaches into a cutaway room. Returns true when a section plane cuts an opaque surface, since the
+// ambient occlusion pass draws without the per-material clipping planes and would shade the cut-away parts.
+function prepShadows() {
+  const shell = new Set([MATS.envWall, MATS.envWallBack, MATS.envDoor, MATS.envGlass, MATS.glass, MATS.ghost]);
+  let clipped = false;
+  for (const g of Object.values(groups)) g.traverse(o => {
+    if (!o.isMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    const solid = !!m && !m.transparent && !m.isMeshBasicMaterial && !m.isShadowMaterial;
+    o.receiveShadow = solid; o.castShadow = solid && !shell.has(m);
+    if (solid && m.clippingPlanes && m.clippingPlanes.length && o.visible) clipped = true;
+  });
+  return clipped;
+}
+// fit the sun's shadow camera round the manikin, workstation and environment, keeping the sun's direction
+const _sb = new THREE.Box3(), _bb = new THREE.Box3(), _sc = new V3(), _sd = new V3(1800, 3200, 2600).normalize();
+function fitShadow() {
+  _sb.makeEmpty();
+  for (const k of ['body', 'ws', 'env', 'cad']) if (groups[k].visible) { _bb.setFromObject(groups[k]); if (!_bb.isEmpty()) _sb.union(_bb); }
+  if (_sb.isEmpty()) return;
+  _sb.getCenter(_sc); const r = Math.max(500, _sb.getSize(new V3()).length() / 2);
+  sun.target.position.copy(_sc); sun.position.copy(_sc).addScaledVector(_sd, r * 2);
+  if (LOOK3D.catcher) {
+    // only where the environment brings no floor of its own (the desk workstation); under a room the roof's shadow would show
+    let floor = false; groups.env.traverse(o => { if (o.isMesh) floor = true; });
+    LOOK3D.catcher.visible = !floor; LOOK3D.catcher.position.set(_sc.x, -0.5, _sc.z); LOOK3D.catcher.scale.setScalar(r * 3 / 10000);
+  }
+  const sc = sun.shadow.camera; sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = r * 0.5; sc.far = r * 3.5; sc.updateProjectionMatrix();
+}
+function composerFor() {
+  if (LOOK3D.composer && LOOK3D.cam === cam) return LOOK3D.composer;
+  if (LOOK3D.composer) { LOOK3D.composer.passes.forEach(p => p.dispose && p.dispose()); LOOK3D.composer.renderTarget1.dispose(); LOOK3D.composer.renderTarget2.dispose(); }
+  const L = LOOK3D.libs, w = stage.clientWidth || 1, h = stage.clientHeight || 1, pr = renderer.getPixelRatio();
+  const c = new L.EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 }));
+  c.addPass(new L.RenderPass(scene, cam));
+  const ao = new L.GTAOPass(scene, cam, w * pr, h * pr);
+  // mm; a thin thickness keeps thin parts (screen bezels) from haloing the wall behind them
+  ao.updateGtaoMaterial({ radius: 200, distanceExponent: 1.5, thickness: 10, distanceFallOff: 0.3, scale: 1 });
+  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+  ao.blendIntensity = 0.9;
+  // leave see-through surfaces (reach zones, ghosts, glass, the shadow catcher) out of the occlusion buffers
+  const base = ao.overrideVisibility.bind(ao);
+  ao.overrideVisibility = function () {
+    base();
+    this.scene.traverse(o => { if (o.isMesh && o.visible) { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m && (m.transparent || m.isShadowMaterial || m.isMeshBasicMaterial)) o.visible = false; } });
+  };
+  c.addPass(ao); c.addPass(new L.OutputPass());
+  c.setSize(w, h);
+  LOOK3D.composer = c; LOOK3D.cam = cam; return c;
+}
+// one frame of the 3D view, in the lighting chosen
+function renderFrame() {
+  if (!LOOK3D.on) { renderer.render(scene, cam); return; }
+  const clipped = prepShadows(); fitShadow();
+  if (clipped) renderer.render(scene, cam); else composerFor().render();
+}
 const groups = { body: new THREE.Group(), ws: new THREE.Group(), zones: new THREE.Group(), ann: new THREE.Group(), env: new THREE.Group(), cad: new THREE.Group() };
 Object.values(groups).forEach(g => scene.add(g));
 let labelsForExport = [];
@@ -7369,11 +7462,11 @@ function setProj(p) {
   resize(); placeCams(dir, target); makeControls(); controls.target.copy(target); cam.lookAt(target); controls.update(); requestRender();
 }
 let pending = false;
-function renderNow() { if (window.secBeforeRender) window.secBeforeRender(); renderer.render(scene, cam); labelRenderer.render(scene, cam); renderCube(); }
+function renderNow() { if (window.secBeforeRender) window.secBeforeRender(); renderFrame(); labelRenderer.render(scene, cam); renderCube(); }
 function requestRender() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; renderNow(); }); }
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h); labelRenderer.setSize(w, h);
+  renderer.setSize(w, h); labelRenderer.setSize(w, h); if (LOOK3D.composer) LOOK3D.composer.setSize(w, h);
   persp.aspect = w / h; persp.updateProjectionMatrix(); frameOrtho(); requestRender();
 }
 new ResizeObserver(resize).observe(stage);
@@ -7903,6 +7996,8 @@ function bind() {
   $('#v-right').onclick = () => setView('right'); $('#v-front').onclick = () => setView('front'); $('#v-top').onclick = () => setView('top'); $('#v-iso').onclick = () => setView('iso');
   $('#th-light').onclick = () => setTheme('light'); $('#th-dark').onclick = () => setTheme('dark');
   $('#p-ortho').onclick = () => setProj('ortho'); $('#p-persp').onclick = () => setProj('persp');
+  $('#r-plain').onclick = () => setRealistic(false); $('#r-real').onclick = () => setRealistic(true);
+  try { if (localStorage.getItem('hfe-render') === 'realistic') setRealistic(true); } catch { /* storage blocked */ }
   for (const m of ['solid', 'wire', 'links']) $('#m-' + m).onclick = () => { S.mk = m; $$('[id^="m-"]').forEach(b => b.setAttribute('aria-pressed', b.id === 'm-' + m)); update(); };
   $('#show-ann').onchange = e => { S.ann = e.target.checked; update(); };
   $('#show-ws').onchange = e => { S.showWs = e.target.checked; update(); };
@@ -8006,7 +8101,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualisation', build: '7dd8a9d549b7' };
+const TOOL = { name: 'HFE Lab Workspace Visualisation', build: 'ad203b2215d5' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated';
 function subjectText() {
@@ -8053,7 +8148,7 @@ function pngLabels() {
   return [...labelsForExport.filter(L => !L.node || nodeVisible(L.node)), ...meas];
 }
 async function exportPNG() {
-  renderer.render(scene, cam);
+  renderFrame();
   const src = renderer.domElement, w = src.width, h = src.height, pr = w / stage.clientWidth;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d');
   ctx.drawImage(src, 0, 0);
