@@ -8991,7 +8991,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Proxima', build: '3d85f6ea066c' };
+const TOOL = { name: 'HFE Lab Proxima', build: 'aa3c2fae7fda' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -10080,8 +10080,10 @@ var SEC = null, MEAS = null;
 
 /* ---------------- exact clearance, clash and clearance maps (ENV-03, ENV-10, MAN-04 reporting, SCN-07) ----------------
    Runs inside the tool's module, after the scene is built. Measures the drawn body surface (skin, clothing and shoes, as
-   triangles) against the triangles of the desk, screens, environment and imported CAD models (GLB), using bounding volume
-   hierarchies from three-mesh-bvh (loaded on first use, pinned in the import map, inlined in the offline build).
+   triangles) against the triangles of the desk, screens, environment and imported CAD models (GLB, STEP or IGES), using
+   bounding volume hierarchies from three-mesh-bvh (loaded on first use, pinned in the import map, inlined in the offline build).
+   STEP and IGES are read by occt-import-js (Open CASCADE compiled to WebAssembly, LGPL-2.1; loaded on first use, in a
+   worker where the page allows one) and tessellated to a stated chordal tolerance, so the result can be quoted.
 
    - Clearance is the exact smallest triangle-to-triangle distance. When the surfaces intersect it is a clash, and the
      value is minus the depth of the deepest body vertex inside the geometry (an estimate: at least the true depth's
@@ -10093,12 +10095,15 @@ var SEC = null, MEAS = null;
      capsule checks. Each CAD model can leave them out too.
    - Each body vertex is named after the nearest solver capsule (core/solver.js), which names the closest part.
    - The map shades the body and the geometry by distance, in bands tied to the limits of the clearance check.
-   Population runs (core/population.js) still use the capsule checks: they don't build a scene.
+   Population runs (core/population.js) don't build a scene, so they don't measure the body surface. When exact clearance
+   is on, they add one row per imported model: the solver's capsules against the model's triangles (XC.popRows).
    State lives here, not in S, so saved setups are unchanged. Declared with var so update() can test it. */
 var XC = null;
 (() => {
   const MAPMAX = 150;                       // mm: the map shades up to this distance; beyond it the surface keeps its colour
   const EX_PARTS = /^(hand|forearm)/;       // parts left out against surfaces they rest on
+  // STEP and IGES tessellation: largest chordal deviation (mm) and angular deflection (radians)
+  const TOLS = { coarse: { mm: 5, ang: 0.8, label: 'Coarse (5 mm)' }, normal: { mm: 1, ang: 0.5, label: 'Normal (1 mm)' }, fine: { mm: 0.2, ang: 0.25, label: 'Fine (0.2 mm)' } };
   XC = { on: false, map: false, lib: null, loading: null, cad: [], res: null, ms: 0, seq: 0, group: groups.cad, lines: null };
   let BVH = null;                           // the three-mesh-bvh module
 
@@ -10126,9 +10131,10 @@ var XC = null;
     <div class="xc-key" id="xc-key"></div>
     <ul class="tp-list xc-res" id="xc-res"></ul>
     <p class="tp-help" id="xc-help"></p>
-    <div class="tp-row"><b style="flex:1">Imported geometry</b><button class="btn small" id="xc-imp" title="Import a CAD model as GLB (glTF binary)">Import GLB…</button><input type="file" id="xc-file" accept=".glb,model/gltf-binary" multiple hidden></div>
+    <div class="tp-row"><b style="flex:1">Imported geometry</b><button class="btn small" id="xc-imp" title="Import a CAD model: STEP, IGES or GLB (glTF binary)">Import CAD…</button><input type="file" id="xc-file" accept=".step,.stp,.iges,.igs,.glb,model/gltf-binary" multiple hidden></div>
+    <div class="tp-row"><span class="lb" style="flex:1">STEP and IGES detail</span><select id="xc-tol" aria-label="Tessellation tolerance for STEP and IGES" title="Largest gap between the faceted surface and the true CAD surface (chordal deviation)">${Object.entries(TOLS).map(([k, t]) => `<option value="${k}"${k === 'normal' ? ' selected' : ''}>${t.label}</option>`).join('')}</select></div>
     <div id="xc-cads"></div>
-    <p class="tp-help">Export CAD as GLB (from STEP via FreeCAD, Blender or your CAD tool). Place it in the tool's frame: Y up, +X forward, origin at the seat front edge on the floor, on the chair centreline. Models stay in this browser.</p>
+    <p class="tp-help">STEP (AP203, AP214, AP242) and IGES are read here in the browser, in millimetres, with their colours; GLB is read as metres unless it looks like millimetres. Place a model in the tool's frame: Y up, +X forward, origin at the seat front edge on the floor, on the chair centreline (most CAD is Z up, so STEP and IGES start with Z up ticked). Models stay in this browser.</p>
   </div>`;
   $('.tpanels').append(panel);
   const vpKey = document.createElement('div'); vpKey.className = 'xc-key vp'; vpKey.hidden = true; vpKey.setAttribute('aria-label', 'Clearance map key'); stage.append(vpKey);
@@ -10375,10 +10381,11 @@ var XC = null;
       // one drawn mesh holding the whole geometry (an imported model), or each source mesh's range
       const ranges = tg.drawn ? [{ mesh: tg.drawn, v0: 0, nv: n }] : tg.parts;
       for (const pt of ranges) {
-        const g = pt.mesh.geometry, base = (pt.mesh.userData.xcBase || pt.mesh.material).color || new THREE.Color(0x999999), out = new Float32Array(3 * pt.nv);
+        const g = pt.mesh.geometry, base = (pt.mesh.userData.xcBase || pt.mesh.material).color || new THREE.Color(0x999999), out = new Float32Array(3 * pt.nv), own = pt.mesh.userData.baseCol;
         for (let i = 0; i < pt.nv; i++) {
           const k = pt.v0 + i;
-          if (cols[3 * k] < 0) { out[3 * i] = base.r; out[3 * i + 1] = base.g; out[3 * i + 2] = base.b; } else { out[3 * i] = cols[3 * k]; out[3 * i + 1] = cols[3 * k + 1]; out[3 * i + 2] = cols[3 * k + 2]; }
+          if (cols[3 * k] < 0 && own) { out[3 * i] = own[3 * k]; out[3 * i + 1] = own[3 * k + 1]; out[3 * i + 2] = own[3 * k + 2]; }
+          else if (cols[3 * k] < 0) { out[3 * i] = base.r; out[3 * i + 1] = base.g; out[3 * i + 2] = base.b; } else { out[3 * i] = cols[3 * k]; out[3 * i + 1] = cols[3 * k + 1]; out[3 * i + 2] = cols[3 * k + 2]; }
         }
         g.setAttribute('color', new THREE.BufferAttribute(out, 3));
         if (!pt.mesh.userData.xcBase) pt.mesh.userData.xcBase = pt.mesh.material;
@@ -10386,13 +10393,18 @@ var XC = null;
       }
     }
   }
-  function unpaintCad() { for (const c of XC.cad) if (c.mesh && c.mesh.userData.xcBase) { c.mesh.material = cadMat(); delete c.mesh.userData.xcBase; } }
+  function unpaintCad() {
+    for (const c of XC.cad) if (c.mesh && c.mesh.userData.xcBase) {
+      const own = c.mesh.userData.baseCol; if (own) c.mesh.geometry.setAttribute('color', new THREE.BufferAttribute(own.slice(), 3));
+      c.mesh.material = cadMat(!!own); delete c.mesh.userData.xcBase;
+    }
+  }
 
   /* ---------- results into the checks, lines and the panel ---------- */
   function noteOf(r) {
     const nm = HFE_SOLVER.partName(r.part || '');
     const how = 'Exact triangle-to-triangle distance from the drawn body (with clothing and shoes) to the geometry, using bounding volume hierarchies.';
-    const ex = r.handsOk ? ' Hands and forearms excluded, as they rest on or hold it.' : '';
+    const ex = (r.handsOk ? ' Hands and forearms excluded, as they rest on or hold it.' : '') + (r.tg && r.tg.info ? ' ' + cadInfo(r.tg.info) : '');
     if (r.hit) return `Clash: ${r.clash.length ? r.clash.map(HFE_SOLVER.partName).join(', ') : nm} inside the ${r.label}. The value is the depth of the deepest body vertex inside it (at least 1 mm when the surfaces only cross). ${how}${ex}`;
     return `Closest: ${nm}. ${how}${ex} Green margin as for thigh clearance.`;
   }
@@ -10432,9 +10444,14 @@ var XC = null;
     renderPanel(); return rows;
   };
 
-  /* ---------- imported CAD (GLB) ---------- */
+  /* ---------- imported CAD (GLB, STEP, IGES) ---------- */
   const CADM = new Map();
-  function cadMat() { const k = MATS.envConsole; let m = CADM.get(k); if (!m) { m = new THREE.MeshStandardMaterial({ color: col('--env-console'), roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide }); CADM.set(k, m); } return m; }
+  // the CAD material; `vc` gives the vertex-colour version used for models that carry their own colours (STEP, IGES)
+  function cadMat(vc = false) {
+    const k = MATS.envConsole.uuid + (vc ? ':vc' : ''); let m = CADM.get(k);
+    if (!m) { m = new THREE.MeshStandardMaterial({ color: vc ? 0xffffff : col('--env-console'), vertexColors: vc, roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide }); CADM.set(k, m); }
+    return m;
+  }
   const UNITS = { m: 1000, mm: 1, cm: 10, in: 25.4 };
   // the source meshes baked into the model's own frame: glTF node transforms, units, and Z up turned to Y up
   function bakeCad(c) {
@@ -10442,9 +10459,22 @@ var XC = null;
     if (c.zUp) S0.premultiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
     const T = merge(c.src.map(g => ({ geo: g, m: S0 })));
     T.geo.computeVertexNormals();
+    T.info = c.info || null;
     c.target = T; c.tris = T.geo.index.count / 3;
     if (c.mesh) { c.root.remove(c.mesh); c.mesh.geometry.dispose(); }
-    c.mesh = new THREE.Mesh(T.geo, cadMat()); c.mesh.userData.node = 'cad.' + c.id; c.mesh.userData.keepGeo = true; c.mesh.userData.layer = 'CAD';
+    // colours carried by the file: one per source mesh, spread to the vertices of its triangles (split vertices included)
+    let baseCol = null;
+    if (c.cols && c.cols.some(Boolean)) {
+      const P = T.geo.attributes.position, I = T.geo.index.array, def = col('--env-console'), byGeo = new Map(c.src.map((g, i) => [g, c.cols[i]]));
+      baseCol = new Float32Array(3 * P.count);
+      for (let t = 0; t < I.length / 3; t++) {
+        const k = byGeo.get(T.parts[T.triSrc[t]].g) || def;
+        for (let j = 0; j < 3; j++) { const v = I[3 * t + j]; baseCol[3 * v] = k.r; baseCol[3 * v + 1] = k.g; baseCol[3 * v + 2] = k.b; }
+      }
+      T.geo.setAttribute('color', new THREE.BufferAttribute(baseCol.slice(), 3));
+    }
+    c.mesh = new THREE.Mesh(T.geo, cadMat(!!baseCol)); c.mesh.userData.node = 'cad.' + c.id; c.mesh.userData.keepGeo = true; c.mesh.userData.layer = 'CAD';
+    if (baseCol) c.mesh.userData.baseCol = baseCol;
     T.drawn = c.mesh;   // one drawn mesh; the source meshes are ranges of it (each keeps its own closed or open test)
     c.root.add(c.mesh);
   }
@@ -10460,18 +10490,108 @@ var XC = null;
   }
   // guess units from the size: glTF is metres by definition, but CAD exports are often in mm
   function guessUnits(src) { const b = new THREE.Box3(); src.forEach(g => { g.computeBoundingBox(); b.union(g.boundingBox); }); const s = b.getSize(new V3()), m = Math.max(s.x, s.y, s.z); return m < 50 ? 'm' : 'mm'; }
-  async function addCad(name, src, place = {}, buf = null) {
+
+  /* STEP and IGES through occt-import-js: Open CASCADE reads the B-rep and tessellates it to the chosen tolerance, in mm.
+     The library is fetched on first use (the offline build carries it inline, the WebAssembly gzipped) and runs in a
+     worker, so a large assembly doesn't freeze the page; where a worker can't start (a strict page policy), on the page. */
+  const OCCT = { js: 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/occt-import-js.js', wasm: 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/occt-import-js.wasm' };
+  const CAD_KIND = n => /\.(step|stp)$/i.test(n) ? 'step' : /\.(iges|igs)$/i.test(n) ? 'iges' : 'glb';
+  let occtBin = null, occtWorker = null, occtMain = null;
+  function occtWasm() {
+    if (!occtBin) occtBin = (async () => {
+      const r = await fetch(OCCT.wasm); if (!r.ok) throw new Error('the STEP reader could not be fetched');
+      const body = OCCT.wasm.startsWith('data:application/gzip') ? r.body.pipeThrough(new DecompressionStream('gzip')) : r.body;
+      return new Uint8Array(await new Response(body).arrayBuffer());
+    })().catch(e => { occtBin = null; throw e; });
+    return occtBin;
+  }
+  // run by the worker or the page: read the file and return plain arrays (transferable), one entry per part and colour
+  function occtRead(occt, kind, bytes, tol) {
+    const params = { linearUnit: 'millimeter', linearDeflectionType: 'absolute_value', linearDeflection: tol.mm, angularDeflection: tol.ang };
+    const r = kind === 'iges' ? occt.ReadIgesFile(bytes, params) : occt.ReadStepFile(bytes, params);
+    if (!r || !r.success) throw new Error('Open CASCADE could not read it (is it a valid ' + kind.toUpperCase() + ' file?)');
+    const out = [];
+    for (const m of r.meshes) {
+      const P = m.attributes.position.array, I = m.index.array, nt = I.length / 3, faceCol = new Array(nt).fill(m.color || null);
+      for (const f of m.brep_faces || []) if (f.color) for (let t = f.first; t <= f.last && t < nt; t++) faceCol[t] = f.color;
+      // group the triangles by colour, each group with its own compact vertex list
+      const groups = new Map();
+      for (let t = 0; t < nt; t++) { const k = faceCol[t] ? faceCol[t].join(',') : ''; let g = groups.get(k); if (!g) groups.set(k, g = { c: faceCol[t], tris: [] }); g.tris.push(t); }
+      for (const g of groups.values()) {
+        const map = new Map(), p = [], ix = new Uint32Array(3 * g.tris.length);
+        g.tris.forEach((t, j) => { for (let e = 0; e < 3; e++) { const v = I[3 * t + e]; let w = map.get(v); if (w == null) { map.set(v, w = p.length / 3); p.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); } ix[3 * j + e] = w; } });
+        out.push({ name: m.name || '', c: g.c, p: Float32Array.from(p), i: ix });
+      }
+    }
+    if (!out.length) throw new Error('No solids or surfaces in that file.');
+    return out;
+  }
+  function occtOnPage(kind, bytes, tol) {
+    if (!occtMain) occtMain = (async () => {
+      const wasm = await occtWasm();
+      if (!window.occtimportjs) await new Promise((res, rej) => { const el = document.createElement('script'); el.src = OCCT.js; el.onload = res; el.onerror = () => rej(new Error('the STEP reader could not be loaded')); document.head.append(el); });
+      return window.occtimportjs({ wasmBinary: wasm });
+    })().catch(e => { occtMain = null; throw e; });
+    return occtMain.then(occt => occtRead(occt, kind, bytes, tol));
+  }
+  function occtInWorker(kind, bytes, tol) {
+    return occtWasm().then(wasm => new Promise((res, rej) => {
+      if (!occtWorker) {
+        const code = `let occt = null; const occtRead = ${occtRead.toString()};
+self.onmessage = async e => { const { js, wasm, kind, bytes, tol } = e.data;
+  try { if (!occt) { importScripts(js); occt = await occtimportjs({ wasmBinary: wasm }); }
+    const out = occtRead(occt, kind, bytes, tol); self.postMessage({ out }, out.flatMap(m => [m.p.buffer, m.i.buffer])); }
+  catch (err) { self.postMessage({ error: String((err && err.message) || err), boot: !occt }); } };`;
+        try { occtWorker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))); }
+        catch (e) { rej(Object.assign(new Error(e.message), { boot: true })); return; }
+      }
+      const w = occtWorker;
+      w.onmessage = e => e.data.error ? rej(Object.assign(new Error(e.data.error), { boot: e.data.boot })) : res(e.data.out);
+      w.onerror = e => { e.preventDefault(); rej(Object.assign(new Error('worker failed'), { boot: true })); };
+      w.postMessage({ js: new URL(OCCT.js, document.baseURI).href, wasm: wasm.slice(), kind, bytes, tol });
+    }));
+  }
+  let occtNoWorker = false, occtQueue = Promise.resolve();
+  // read a STEP or IGES file: [{ name, c: [r, g, b] or null, p: Float32Array (mm), i: Uint32Array }]
+  function readOcct(kind, buf, tol) {
+    const job = occtQueue.then(async () => {
+      if (!occtNoWorker) {
+        try { const out = await occtInWorker(kind, new Uint8Array(buf.slice(0)), tol); XC.occt = 'worker'; return out; }
+        catch (e) { if (!e.boot) throw e; occtNoWorker = true; if (occtWorker) { occtWorker.terminate(); occtWorker = null; } }
+      }
+      const out = await occtOnPage(kind, new Uint8Array(buf.slice(0)), tol); XC.occt = 'page'; return out;
+    });
+    occtQueue = job.catch(() => {});
+    return job;
+  }
+  // stored parts (from readOcct) to geometries and colours
+  function partsToSrc(parts) {
+    const src = [], cols = [];
+    for (const m of parts) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.p, 3)); g.setIndex(new THREE.BufferAttribute(m.i, 1));
+      src.push(g); cols.push(m.c ? new THREE.Color().setRGB(m.c[0], m.c[1], m.c[2], THREE.SRGBColorSpace) : null);
+    }
+    return { src, cols };
+  }
+  const cadInfo = f => `Imported ${f.format}${f.tol != null ? `, tessellated by Open CASCADE to ${f.tol} mm chordal deviation (measured clearance may read up to that much high on curved faces)` : ''}${f.parts ? `, ${f.parts} part${f.parts === 1 ? '' : 's'}` : ''}.`;
+
+  async function addCad(name, src, place = {}, buf = null, extra = {}) {
     await ensureLib();
     const id = place.id || ('c' + (++XC.seq) + Date.now().toString(36).slice(-4));
-    const c = { id, name, src, units: place.units || guessUnits(src), zUp: !!place.zUp, x: place.x || 0, y: place.y || 0, z: place.z || 0, yaw: place.yaw || 0, include: place.include !== false, handsOk: !!place.handsOk, root: new THREE.Group() };
+    const c = { id, name, src, cols: extra.cols || null, info: extra.info || null, units: place.units || guessUnits(src), zUp: !!place.zUp, x: place.x || 0, y: place.y || 0, z: place.z || 0, yaw: place.yaw || 0, include: place.include !== false, handsOk: !!place.handsOk, root: new THREE.Group() };
     c.root.userData.node = 'cad.' + id; groups.cad.add(c.root);
     bakeCad(c); placeCad(c); XC.cad.push(c);
     if (buf) { c.buf = buf; saveCad(c); }
+    if (extra.parts) { c.parts = extra.parts; saveCad(c); }
     XC.on = true; update();
     return c;
   }
   const placeOf = c => ({ id: c.id, units: c.units, zUp: c.zUp, x: c.x, y: c.y, z: c.z, yaw: c.yaw, include: c.include, handsOk: c.handsOk });
-  function saveCad(c) { if (c.buf) IDB.put('cad:' + c.id, { cad: true, name: c.name, buf: c.buf, place: placeOf(c) }); }
+  // GLB keeps its file; STEP and IGES keep their tessellation, so a reload doesn't read the B-rep again
+  function saveCad(c) {
+    if (c.buf) IDB.put('cad:' + c.id, { cad: true, name: c.name, buf: c.buf, place: placeOf(c) });
+    else if (c.parts) IDB.put('cad:' + c.id, { cad: true, fmt: 'mesh', name: c.name, parts: c.parts, info: c.info, place: placeOf(c) });
+  }
   function removeCad(c) {
     XC.cad = XC.cad.filter(x => x !== c); groups.cad.remove(c.root); c.mesh.geometry.dispose(); IDB.del('cad:' + c.id); update();
   }
@@ -10479,21 +10599,77 @@ var XC = null;
   XC.restore = async () => {
     const keys = (await IDB.keys()) || [];
     for (const k of keys.filter(k => String(k).startsWith('cad:'))) {
-      try { const v = await IDB.get(k); const src = await parseGlb(v.buf.slice(0)); const c = await addCad(v.name, src, v.place); c.buf = v.buf; } catch { /* ignore a bad stored file */ }
+      try {
+        const v = await IDB.get(k);
+        if (v.fmt === 'mesh') { const { src, cols } = partsToSrc(v.parts); await addCad(v.name, src, v.place, null, { cols, info: v.info, parts: v.parts }); }
+        else { const src = await parseGlb(v.buf.slice(0)); const c = await addCad(v.name, src, v.place); c.buf = v.buf; }
+      } catch { /* ignore a bad stored file */ }
     }
   };
   async function importFiles(files) {
+    const tol = TOLS[$('#xc-tol').value] || TOLS.normal;
     for (const f of files) {
-      try { const buf = await f.arrayBuffer(); const src = await parseGlb(buf.slice(0)); await addCad(f.name.replace(/\.glb$/i, ''), src, {}, buf); toast(`Imported ${f.name}`); }
-      catch (e) { toast(`Could not import ${f.name}: ${e.message}`); }
+      const kind = CAD_KIND(f.name), name = f.name.replace(/\.(glb|step|stp|iges|igs)$/i, '');
+      try {
+        const buf = await f.arrayBuffer();
+        if (kind === 'glb') { const src = await parseGlb(buf.slice(0)); await addCad(name, src, {}, buf, { info: { format: 'GLB' } }); }
+        else {
+          toast(`Reading ${f.name}…`);
+          const t0 = performance.now(), parts = await readOcct(kind, buf, tol), { src, cols } = partsToSrc(parts);
+          const info = { format: kind === 'step' ? 'STEP' : 'IGES', tol: tol.mm, parts: new Set(parts.map(m => m.name)).size, bytes: buf.byteLength, ms: Math.round(performance.now() - t0) };
+          await addCad(name, src, { units: 'mm', zUp: true }, null, { cols, info, parts });
+        }
+        toast(`Imported ${f.name}`);
+      } catch (e) { toast(`Could not import ${f.name}: ${e.message}`); }
     }
   }
+  XC.importFiles = importFiles;
+
+  /* ---------- population runs: capsules against each imported model ----------
+     Population runs build no scene, so the drawn surface can't be measured. With exact clearance on, each record's
+     solver capsules (core/solver.js) are measured against each included model's triangles: the distance from the
+     capsule's axis to the nearest triangle, less the capsule's radius there. An axis through the surface is a clash. */
+  const _seg = new THREE.Line3(), _p1 = new V3(), _p2 = new V3(), _bb = new THREE.Box3();
+  function boxGap(A, B) {
+    const dx = Math.max(0, A.min.x - B.max.x, B.min.x - A.max.x), dy = Math.max(0, A.min.y - B.max.y, B.min.y - A.max.y), dz = Math.max(0, A.min.z - B.max.z, B.min.z - A.max.z);
+    return Math.hypot(dx, dy, dz);
+  }
+  function capsuleToTarget(C, tg, inv, near) {
+    _seg.start.set(C.a[0], C.a[1], C.a[2]).applyMatrix4(inv); _seg.end.set(C.b[0], C.b[1], C.b[2]).applyMatrix4(inv);
+    _bb.makeEmpty().expandByPoint(_seg.start).expandByPoint(_seg.end);
+    const rmax = Math.max(C.ra, C.rb), L = _seg.distance() || 1;
+    let best = near;
+    tg.bvh.shapecast({
+      intersectsBounds: box => boxGap(box, _bb) - rmax < best,
+      intersectsTriangle: tri => {
+        const d = tri.closestPointToSegment(_seg, _p1, _p2), t = Math.min(1, _p2.distanceTo(_seg.start) / L), v = d - (C.ra + (C.rb - C.ra) * t);
+        if (v < best) best = v;
+        return false;
+      }
+    });
+    return best;
+  }
+  XC.popRows = (M, G) => {
+    if (!XC.on || !BVH) return [];
+    const list = XC.cad.filter(c => c.include && c.target); if (!list.length) return [];
+    const caps = HFE_SOLVER.capsules(M, postureLandmarks(M, G)), lim = S.lim.clearExact, out = [];
+    for (const c of list) {
+      if (!c.target.bvh) makeTarget(c.target);
+      c.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(c.root.matrixWorld).invert();
+      let d = Infinity, part = '';
+      for (const C of caps) { if (c.handsOk && EX_PARTS.test(C.id)) continue; const v = capsuleToTarget(C, c.target, inv, Math.min(d, 1000)); if (v < d) { d = v; part = C.id; } }
+      if (!isFinite(d)) continue;
+      out.push({ key: 'clearCad#cad.' + c.id, base: 'clearExact', group: 'Clearance', name: `Clearance, body to ${c.name} (capsules)`, status: rate(d, lim), text: unitTxt(d, 'mm'), v: d,
+        note: `${d < 0 ? 'Clash' : 'Closest'}: ${HFE_SOLVER.partName(part)}. Population runs measure the solver's capsules (not the drawn surface) against the model's triangles, rated by the exact clearance limits.${c.handsOk ? ' Hands and forearms excluded.' : ''}${c.info ? ' ' + cadInfo(c.info) : ''}` });
+    }
+    return out;
+  };
   function renderCadList() {
     const el = $('#xc-cads'); if (!el) return;
     const sig = XC.cad.map(c => [c.id, c.name, c.tris, c.units, c.zUp, c.x, c.y, c.z, c.yaw, c.include, c.handsOk].join('|')).join(';');
     if (el.dataset.sig === sig) return; el.dataset.sig = sig;
     el.innerHTML = XC.cad.map(c => `<div class="xc-cad" data-id="${c.id}">
-      <div class="nm"><b title="${esc(c.name)}">${esc(c.name)}</b><span class="tp-help">${c.tris.toLocaleString('en-GB')} triangles</span><button data-k="rm" aria-label="Remove ${esc(c.name)}" title="Remove">×</button></div>
+      <div class="nm"><b title="${esc(c.name)}">${esc(c.name)}</b><span class="tp-help" title="${esc(c.info ? cadInfo(c.info) : '')}">${c.info && c.info.format !== 'GLB' ? c.info.format + ', ' : ''}${c.tris.toLocaleString('en-GB')} triangles</span><button data-k="rm" aria-label="Remove ${esc(c.name)}" title="Remove">×</button></div>
       <div class="tp-row"><span class="lb">Units</span><select data-k="units" aria-label="File units">${Object.keys(UNITS).map(u => `<option value="${u}"${u === c.units ? ' selected' : ''}>${u === 'm' ? 'metres (glTF)' : u}</option>`).join('')}</select><label class="chk"><input type="checkbox" data-k="zUp"${c.zUp ? ' checked' : ''}> Z up</label></div>
       <div class="tp-row">${['x', 'y', 'z'].map(k => `<span class="lb" style="min-width:0">${k.toUpperCase()}</span><input type="number" step="10" data-k="${k}" value="${c[k]}" aria-label="${k.toUpperCase()} offset in mm">`).join('')}</div>
       <div class="tp-row"><span class="lb">Yaw</span><input type="number" step="5" data-k="yaw" value="${c.yaw}" aria-label="Rotation about Y in degrees"> °</div>
@@ -10980,7 +11156,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_VISION
    The Vision dialog (Analyse group). The maths is in core/vision.js; this part gathers the visible scene as triangles,
    finds the eye point and head frame of the posture on screen, draws the projected vision plot and tabulates how much of
    each display each eye sees. State is kept in VISN, not in S, so saved setups and every other output are unchanged.
-   Left out of the obscuring geometry: the head itself and what is worn on it (appearance items, eyewear), which the
+   Imported CAD models (core/clearance.js) obscure the view too. Left out of the obscuring geometry: the head itself and what is worn on it (appearance items, eyewear), which the
    visual field and the kit masks stand for, plus annotations, reach zones and see-through materials (glass). */
 const VISN = { pol: { eye: 'mid', frame: 'world', proj: 'rect', extent: 'fwd', step: 1, ipd: HFE_VISION.IPD, field: true, rot: true, masks: {} }, last: null };
 try { const v = JSON.parse(localStorage.getItem('hfe-vision') || 'null'); if (v && typeof v === 'object') Object.assign(VISN.pol, v, { masks: { ...(v.masks || {}) } }); } catch { /* storage blocked */ }
@@ -10993,6 +11169,7 @@ const VIS_CLS = {
   workstation: { label: 'Workstation', col: '#9aa5b1' },
   equipment: { label: 'Environment equipment', col: '#cbbf9a' },
   structure: { label: 'Walls, floor and structure', col: '#6d747c' },
+  cad: { label: 'Imported CAD', col: '#8f6bb3' },
   none: { label: 'Nothing within 20 m', col: '#f2f4f7' }
 };
 
@@ -11012,7 +11189,7 @@ function visGather() {
   let envDisp = 0;
   const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   const nodeOfObj = o => { for (let p = o; p; p = p.parent) if (p.userData && p.userData.node) return p.userData.node; return ''; };
-  for (const g of [groups.body, groups.ws, groups.env]) {
+  for (const g of [groups.body, groups.ws, groups.env, groups.cad]) {
     g.updateMatrixWorld(true);
     g.traverse(o => {
       if (!o.isMesh || !shown(o)) return;
@@ -11025,7 +11202,7 @@ function visGather() {
       if (face && /^ws\.scr\.\d+$/.test(node)) { key = node + '#face'; cls = 'display'; label = 'Screen ' + (+node.split('.')[2] + 1); target = true; }
       else if (face && node === 'env.fixtures') { key = 'env.disp.' + envDisp; cls = 'display'; label = 'Environment display ' + (++envDisp); target = true; }
       else if (face) { key = node + '#face'; cls = 'display'; label = 'Display, ' + node; }
-      else cls = node.startsWith('man.kit') ? 'kit' : node.startsWith('man') ? 'body' : node.startsWith('env.shell') ? 'structure' : node.startsWith('env') ? 'equipment' : 'workstation';
+      else cls = node.startsWith('man.kit') ? 'kit' : node.startsWith('man') ? 'body' : node.startsWith('env.shell') ? 'structure' : node.startsWith('env') ? 'equipment' : node.startsWith('cad.') ? 'cad' : 'workstation';
       if (!face) label = treeLabel(node);
       if (!keyIx.has(key)) { keyIx.set(key, objs.length); objs.push({ key, node, cls, label }); }
       const id = keyIx.get(key), geo = o.geometry, pos = geo.attributes.position, idx = geo.index;
@@ -13078,6 +13255,7 @@ function fitPerson(M, W0, pol) {
 function popaAssess(pol) {
   return M => {
     const W = fitPerson(M, S.ws, pol), { G, R } = solvePosture(M, W), rows = evaluate(R, W, G);
+    if (XC && XC.on) rows.push(...XC.popRows(M, G));   // imported CAD models, when exact clearance is on (core/clearance.js)
     return { rows, set: { seatH: W.seatH, footrest: W.footrest, deskH: W.deskH, armH: W.armrests ? W.armH : null, headH: (CHAIRS[W.chair] || {}).head ? W.headH : null, screenBottom: W.screens.bottom } };
   };
 }
