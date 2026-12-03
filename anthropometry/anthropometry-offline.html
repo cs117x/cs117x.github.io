@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><!-- Offline build. Bundles three.js 0.160.0 (MIT, three.js authors), jsPDF 2.5.1 (MIT, James Hall and contributors), svg2pdf.js 2.2.3 (MIT, yWorks GmbH), three-mesh-bvh 0.9.18 (MIT, Garrett Johnson) and, as separate replaceable data: URLs, occt-import-js 0.0.23 (LGPL-2.1, Viktor Kovacs; Open CASCADE Technology, LGPL-2.1 with exception; source: https://github.com/kovacsv/occt-import-js). --><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Proxima</title>
+<!doctype html><html lang="en"><head><!-- Offline build. Bundles three.js 0.160.0 (MIT, three.js authors), jsPDF 2.5.1 (MIT, James Hall and contributors), svg2pdf.js 2.2.3 (MIT, yWorks GmbH), three-mesh-bvh 0.9.18 (MIT, Garrett Johnson) and, as separate replaceable data: URLs, occt-import-js 0.0.23 (LGPL-2.1, Viktor Kovacs; Open CASCADE Technology, LGPL-2.1 with exception; source: https://github.com/kovacsv/occt-import-js). --><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Synthetic 3D</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: Blender-style workspace with a CAD ribbon. Menu bar; ribbon of grouped, labelled tools (Fit model, Layout, Inspect,
@@ -547,7 +547,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
         <button role="menuitem" data-act="keys">Mouse and keys</button>
       </div>
     </div>
-    <button class="app-title env-btn" id="env-btn" title="Change environment">Proxima · <b id="env-name">Seated desk workstation</b></button>
+    <button class="app-title env-btn" id="env-btn" title="Change environment">Synthetic 3D · <b id="env-name">Seated desk workstation</b></button>
     <span class="tb-spacer"></span>
     <div class="who" id="who"></div>
     <div class="seg" role="group" aria-label="Theme"><button id="th-light" aria-pressed="true">Light</button><button id="th-dark" aria-pressed="false">Dark</button></div>
@@ -795,7 +795,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
 
 <div class="modal" id="envlib" hidden>
   <div class="modal-card envlib-card" role="dialog" aria-modal="true" aria-labelledby="envlib-h">
-    <div class="modal-head"><h2 id="envlib-h"><span class="envlib-intro">Proxima: choose an environment</span><span class="envlib-norm">Environment library</span></h2><span class="tb-spacer"></span><button class="icon-btn" id="envlib-close" aria-label="Close">×</button></div>
+    <div class="modal-head"><h2 id="envlib-h"><span class="envlib-intro">Synthetic 3D: choose an environment</span><span class="envlib-norm">Environment library</span></h2><span class="tb-spacer"></span><button class="icon-btn" id="envlib-close" aria-label="Close">×</button></div>
     <div class="envlib-body">
       <div class="std-pick" id="std-start-row"><label for="std-start">Work to</label><select id="std-start" class="std-sel" aria-describedby="std-start-sum"></select><button class="btn std-open">Open a standard file…</button><p class="std-sum" id="std-start-sum"></p></div>
       <p>Choose where to put the manikin. Each environment is a template: geometry, seated roles, workstation defaults and the checks that apply. Loading one replaces the current workstation layout; the manikin and limits stay as they are.</p>
@@ -1947,7 +1947,7 @@ const HFE_ENV = (() => {
   /* ---------------- drawing and solid shape of a fixture ----------------
      object(THREE, f, mat, opts): a THREE object for fixture f in its parent's frame, using mat(name) for materials
      (display faces ask for 'display' and their bezels for 'frame'). opts.RoundedBox: the RoundedBoxGeometry class, for
-     boxes with round set. Used by Proxima and the landing page, so both draw the same geometry.
+     boxes with round set. Used by Synthetic 3D and the landing page, so both draw the same geometry.
      prismSdf(f): the signed distance (mm, negative inside) of a prism fixture in its own frame, for collision. */
   const R_ = d => d * Math.PI / 180;
   function shapeFrom(THREE, pts, flipU) { const s = new THREE.Shape(); pts.forEach(([u, v], i) => (i ? s.lineTo : s.moveTo).call(s, flipU ? -u : u, v)); return s; }
@@ -2315,7 +2315,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_STANDA
 
 /* ---------------- HMI prototypes: model, logic, drawing and measurement (HMI-01 to HMI-05) ----------------
    An HMI prototype is plain JSON (format 'hfe-lab/hmi'): screens made of widgets, variables, simple logic, and the
-   displays in Proxima each screen is shown on. The same code draws a screen in the HMI Builder and on a
+   displays in Synthetic 3D each screen is shown on. The same code draws a screen in the HMI Builder and on a
    display in the 3D workspace, so what is assessed in 3D is exactly what was built. No dependencies: it runs in the
    browser and is unit-tested in Node (tests/hmi.test.js).
 
@@ -2324,7 +2324,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_STANDA
        vars:     [{ name, type: 'number' | 'bool' | 'text', init, unit? }]
        screens:  [{ id, name, w, h, bg, widgets: [...] }]          w and h are design pixels
        start:    screen id shown first
-       displays: [{ env, role, node, screen }]                     where screens appear in Proxima
+       displays: [{ env, role, node, screen }]                     where screens appear in Synthetic 3D
        scenarios: []                                                reserved for timed scenario playback (HMI-07) }
 
    Widgets: { id, type, x, y, w, h, visibleWhen?, ...type properties (TYPES below) }. A mock-up drawn elsewhere (a PNG or
@@ -8991,7 +8991,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Proxima', build: 'aa3c2fae7fda' };
+const TOOL = { name: 'HFE Lab Synthetic 3D', build: 'aec7f36f1dca' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -9621,7 +9621,7 @@ async function drwPDF() {
     const el = holder.querySelector('svg');
     if (doc.svg) await doc.svg(el, { x: 0, y: 0, width: 420, height: 297 }); else await window.svg2pdf.svg2pdf(el, doc, { x: 0, y: 0, width: 420, height: 297 });
     holder.remove();
-    doc.setProperties({ title: DRW.title || 'Seated workstation fit', subject: 'Seated workstation drawing', creator: 'HFE Lab · Proxima' });
+    doc.setProperties({ title: DRW.title || 'Seated workstation fit', subject: 'Seated workstation drawing', creator: 'HFE Lab · Synthetic 3D' });
     await saveFile(`${(DRW.dwg || defaultDwg())}.pdf`, doc.output('blob'));
     $('#drw-status').textContent = `A3 landscape, scale 1:${drwLast.den}.`;
   } catch (e) { $('#drw-status').textContent = 'Could not make the PDF: ' + e.message; }
@@ -11366,7 +11366,7 @@ function visRender() {
 function visRefresh() { $('#vis-status').textContent = 'Casting rays…'; setTimeout(() => { visRun(); visRender(); }, 20); }
 function visCsv(R) {
   const V = HFE_VISION, q = s => `"${String(s).replace(/"/g, '""')}"`, lines = [];
-  lines.push('# HFE Lab Proxima, vision plot and display occlusion');
+  lines.push('# HFE Lab Synthetic 3D, vision plot and display occlusion');
   lines.push(`# Run,${R.when.toISOString()}`, `# Manikin,${q($('#who').textContent.trim())}`, `# Environment,${q(S.env || '')}`, `# Clothing and kit,${q(S.kit || 'none')}`);
   lines.push(`# Solver,${R.ef.solver}`, `# Mid-eye point (mm),${R.ef.mid.map(v => v.toFixed(1)).join(',')}`, `# Head straight ahead (az el deg),${R.fwd.map(v => v.toFixed(2)).join(',')}`, `# Interpupillary distance (mm),${R.pol.ipd}`);
   lines.push(`# Kit masks (indicative),${q(R.masks.map(m => m.name).join('; ') || 'none')}`, `# Eye rotation,${q(V.SOURCES.EYE)}`, `# Visual field,${q(V.SOURCES.FIELD)}`);
@@ -11751,7 +11751,7 @@ const HFE_SETUP = (() => {
       }
     },
     tool: {
-      short: 'Tool rule', cite: 'HFE Lab Proxima: Quick fit rules and check limits (guidance values, editable under Limits)',
+      short: 'Tool rule', cite: 'HFE Lab Synthetic 3D: Quick fit rules and check limits (guidance values, editable under Limits)',
       verified: 'tool', note: 'The tool’s own rules, stated in full where they are used. Not a standard.', clauses: {}
     }
   };
@@ -12619,7 +12619,7 @@ const HFE_SETUP = (() => {
       (mark ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : '') +
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>';
     const core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
-      `<dc:title>${wx((meta.project ? meta.project + ': ' : '') + title)}</dc:title><dc:creator>HFE Lab, Proxima</dc:creator></cp:coreProperties>`;
+      `<dc:title>${wx((meta.project ? meta.project + ': ' : '') + title)}</dc:title><dc:creator>HFE Lab, Synthetic 3D</dc:creator></cp:coreProperties>`;
     const files = [
       { name: '[Content_Types].xml', data: ct },
       { name: '_rels/.rels', data: RELS('<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>') },
@@ -12877,7 +12877,7 @@ async function sgPdf(R) {
       if (doc.svg) await doc.svg(el, { x: 0, y: 0, width: 297, height: 210 }); else await window.svg2pdf.svg2pdf(el, doc, { x: 0, y: 0, width: 297, height: 210 });
       holder.remove();
     }
-    doc.setProperties({ title: (S.project.title ? S.project.title + ': ' : '') + 'Desk workstation setup guidance', subject: 'Desk workstation setup guidance', creator: 'HFE Lab · Proxima' });
+    doc.setProperties({ title: (S.project.title ? S.project.title + ': ' : '') + 'Desk workstation setup guidance', subject: 'Desk workstation setup guidance', creator: 'HFE Lab · Synthetic 3D' });
     const blob = doc.output('blob'); SG.lastPdf = blob.size;
     await saveFile(sgName() + '.pdf', blob);
     sgRender();
@@ -13381,7 +13381,7 @@ function popaCsv(R) {
   const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`, L = [], row = a => L.push(a.map(q).join(','));
   const G = R.groups, cnt = c => !!R.settings.pol.groups[c.group];
   stampCsv(q).forEach(l => L.push(l));
-  row(['HFE Lab, Proxima: population accommodation']); row(['Environment', envNow().name + (envNow().roles.length > 1 ? ', ' + envRole(envNow()).name : '')]); row(['Run', R.when.toISOString()]);
+  row(['HFE Lab, Synthetic 3D: population accommodation']); row(['Environment', envNow().name + (envNow().roles.length > 1 ? ', ' + envRole(envNow()).name : '')]); row(['Run', R.when.toISOString()]);
   row(['Validation status', 'Not validated. Posture from geometric rules, not a validated posture-prediction model. Confidence intervals (Wilson score, 95 %) cover sampling only.']);
   for (const g of G) row(['Dataset', `${g.label}, n = ${g.n}`, g.file ? `${g.file} sha256 ${g.sha256}` : 'records loaded in this session']);
   row(['Settings digest (sha256 of workstation, limits and run settings)', R.digest || 'unavailable in this browser']);
@@ -13658,7 +13658,7 @@ function renderPmap() {
 function pmapCsv(R) {
   const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`, L = [], row = a => L.push(a.map(q).join(','));
   for (const r of [...(R.stampInfo.marking ? [[R.stampInfo.marking]] : []), ...HFE_EVIDENCE.stamp(R.stampInfo)]) row(r);
-  row(['HFE Lab, Proxima: placement map']); row(['Run', R.when.toISOString()]);
+  row(['HFE Lab, Synthetic 3D: placement map']); row(['Run', R.when.toISOString()]);
   row(['Screen placed', `Screen ${R.screen + 1}${R.nScreens > 1 && R.screen === R.primary ? ' (main)' : ''}`]);
   row(['Candidates', `${R.opt.azN * 2 + 1} ${R.opt.path === 'line' ? `sideways positions at ${R.opt.ls} mm steps along the screen's face` : `angles at ${R.opt.az}° steps`} round the design eye point (x ${fmt(R.O.x)} mm, height ${fmt(R.O.y)} mm) at the screen's viewing distance; heights from ${R.opt.hd} steps down to ${R.opt.hu} up at ${R.opt.hs} mm; ${R.opt.orient === 'face' ? 'turned to face the operator' : 'orientation as set'}`]);
   row(['Accommodated means no red result in', 'the screen’s five vision checks' + (R.opt.head ? '; head inclination, neck flexion and outermost screen edge' : '')]);
