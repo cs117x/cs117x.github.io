@@ -672,9 +672,87 @@ const BODY = (() => {
       }
     }
     const out = { R, local, limbs, fam, mix, bmi };
+    // 4. the visible skeleton (core/bones_mesh.js), on first use: each bone vertex's coordinates in its one bone's frame
+    out.bones = () => out._bones || (out._bones = boneLocals(sex, R, limbs, trunkFit, headFit, C0));
     if (FITS.size > 8) FITS.delete(FITS.keys().next().value);
     FITS.set(key, out);
     return out;
+  }
+
+  /* ---------- visible skeleton: OpenSim bone geometry carried by the manikin's bones ----------
+     Each piece of core/bones_mesh.js (pipeline/bones/build_bones.py) is one bone mesh in the standing model's frame,
+     right side only (the left is its mirror image), rigidly bound to one of the skin's bones:
+     - trunk (pelvis, sacrum, vertebrae, rib cage, cervical spine): mapped from the model's landmarks onto the link model
+       (hip-joint midpoint to C7/T1 in the sagittal plane, breadth from the hip joints to the shoulder joints), so the hip
+       sockets sit on the link model's hip joints and the spine on its hip-to-C7 line. The cervical spine is split into
+       three bands for the three neck bones;
+     - girdle (clavicle, scapula): as the trunk, carried by the shoulder bone, the glenoid on the shoulder joint;
+     - the rest (limbs, hands, digits, skull and jaw): placed on the MakeHuman rest shape by a similarity transform per sex
+       (reg, from its joint centres), then carried by the skin's limb frames scaled by link length (bones do not take the
+       girth factors), or by the head fit.
+     Bones are drawn only; no check or report reads them. */
+  const BM = typeof HFE_BONES_MESH !== 'undefined' ? HFE_BONES_MESH : null;
+  let BDEC = null;
+  function bonesDecode() {
+    if (BDEC || !BM) return BDEC;
+    BDEC = BM.pieces.map(p => {
+      const a = new Int16Array(bytes(p.pos)), v = new Float32Array(a.length); for (let i = 0; i < a.length; i++) v[i] = a[i] * BM.step;
+      return { ...p, v, t: new Uint16Array(bytes(p.tris)) };
+    });
+    return BDEC;
+  }
+  function boneLocals(sex, R, limbs, trunkFit, headFit, C0) {
+    const PC = bonesDecode(); if (!PC) return null;
+    const L = BM.land, B = decode().B, a0 = new V(...L.hipMid), b0 = new V(...L.c7), c1 = L.c1[0];
+    // trunk map: the model's hip-joint midpoint onto the origin and its C7/T1 onto C0, turned and scaled in the sagittal
+    // plane; breadth from half the hip-joint spacing (legZ) at the hips to the shoulder joints (ghZ) at C7
+    const th = Math.atan2(C0.x, C0.y) - Math.atan2(b0.x - a0.x, b0.y - a0.y), ks = Math.hypot(C0.x, C0.y) / Math.hypot(b0.x - a0.x, b0.y - a0.y);
+    const ct = Math.cos(th), st = Math.sin(th), zH = R.legZ / L.hip[2], zS = R.ghZ / L.shoulder[2], hy = b0.y - a0.y;
+    const tmap = (p, out) => { const x = p.x - a0.x, y = p.y - a0.y; return out.set(ks * (ct * x + st * y), ks * (-st * x + ct * y), p.z * (zH + (zS - zH) * smooth(y / hy))); };
+    const reg = {}; for (const [k, r] of Object.entries(BM.reg[sex])) reg[k] = { s: r[0], q: new Q(r[1], r[2], r[3], r[4]), t: new V(r[5], r[6], r[7]) };
+    const glen = tmap(new V(...L.shoulder), new V());
+    const famOf = { humerus: 'upperarm', forearm: 'forearm', radius: 'forearm', hand: 'hand', digit: 'hand', thigh: 'thigh', shank: 'shank', foot: 'foot' };
+    const out = [], p = new V(), r = new V(), a = new V(), NB = D.bones.length;   // NB, NB + 1: the left and right girdle (bonesPosed)
+    for (const pc of PC) for (const side of pc.pair ? ['L', 'R'] : ['']) {
+      const n = pc.n, loc = new Float32Array(3 * n), bone = new Uint8Array(n), m = side === 'L' ? -1 : 1, k = side || 'R';
+      const rg = reg[pc.kind === 'digit' ? pc.bone : pc.kind], fam = famOf[pc.kind], Lb = fam && limbs[k][fam];
+      const sc = Lb && (fam === 'hand' || fam === 'foot' ? Lb.s : new V(Lb.s.y, Lb.s.y, Lb.s.y));
+      for (let i = 0; i < n; i++) {
+        p.set(pc.v[3 * i], pc.v[3 * i + 1], m * pc.v[3 * i + 2]);
+        let b = pc.bone + (pc.pair && pc.kind !== 'trunk' ? side : '');
+        if (pc.kind === 'trunk') {
+          tmap(p, a);
+          if (pc.bone === 'neck') { const t = (pc.v[3 * i + 1] - b0.y) / (c1 - b0.y); b = t < 0.34 ? 'neck1' : t < 0.67 ? 'neck2' : 'neck3'; a.sub(C0); }
+        } else if (pc.kind === 'girdle') {
+          tmap(p, a).sub(r.set(glen.x, glen.y, m * glen.z)).applyQuaternion(limbs[k].upperarm.qi);
+        } else {
+          // the rest shape is symmetric: place the right-side point, then mirror it for the left
+          r.set(pc.v[3 * i], pc.v[3 * i + 1], pc.v[3 * i + 2]).multiplyScalar(rg.s).applyQuaternion(rg.q).add(rg.t); r.z *= m;
+          if (pc.kind === 'head') headFit(r, a).sub(C0);
+          else a.subVectors(r, Lb.o).applyQuaternion(Lb.qi).multiply(sc);
+        }
+        loc[3 * i] = a.x; loc[3 * i + 1] = a.y; loc[3 * i + 2] = a.z; bone[i] = pc.kind === 'girdle' ? NB + (k === 'L' ? 0 : 1) : B[b];
+      }
+      out.push({ id: pc.id + side, kind: pc.kind, loc, bone, tris: m < 0 ? flip(pc.t) : pc.t });
+    }
+    return out;
+  }
+  const flip = t => { const u = new Uint16Array(t.length); for (let i = 0; i < t.length; i += 3) { u[i] = t[i]; u[i + 1] = t[i + 2]; u[i + 2] = t[i + 1]; } return u; };
+  // the posed bones as one geometry's positions and indices (null without the bone data). The clavicle and scapula follow
+  // the solver's scapula (the trunk without it), about the shoulder joint, not the skin's shoulder blend bone, which takes
+  // half the arm's rotation and would swing the shoulder blade out of the back with the arm raised
+  function bonesPosed(F, bp, fr) {
+    const pcs = F.bones(); if (!pcs) return null;
+    bp = bp.slice(); for (const k of ['L', 'R']) bp.push({ o: bp[decode().B['upperarm' + k]].o, q: (fr['scapula' + k] || fr.trunk).q.clone().multiply(F.limbs[k].upperarm.q) });
+    let nv = 0, nt = 0; for (const pc of pcs) { nv += pc.bone.length; nt += pc.tris.length; }
+    const pos = new Float32Array(3 * nv), idx = new Uint32Array(nt), a = new V();
+    let o = 0, t = 0;
+    for (const pc of pcs) {
+      for (let i = 0; i < pc.bone.length; i++) { const b = bp[pc.bone[i]]; a.set(pc.loc[3 * i], pc.loc[3 * i + 1], pc.loc[3 * i + 2]).applyQuaternion(b.q).add(b.o).toArray(pos, 3 * (o + i)); }
+      for (let j = 0; j < pc.tris.length; j++) idx[t + j] = pc.tris[j] + o;
+      o += pc.bone.length; t += pc.tris.length;
+    }
+    return { pos, idx };
   }
 
   /* ---------- posture: world frame (origin, rotation) of every segment ---------- */
@@ -1249,7 +1327,8 @@ const BODY = (() => {
     const posA = new THREE.BufferAttribute(sk.pos, 3), nA = new THREE.BufferAttribute(nrm, 3);
     const sh = G.shoe || 0;
     // kit: the loadout's items, drawn over the skin (not in links mode, which shows the skeleton through the body)
-    const lo = KIT.loadouts[opts.kit] || KIT.loadouts.none || { items: [] }, kitIds = mode === 'links' ? [] : lo.items.filter(id => KIT.items[id]);
+    const see = mode === 'links' || mode === 'bones';   // a see-through body, with the link skeleton or the bones inside it
+    const lo = KIT.loadouts[opts.kit] || KIT.loadouts.none || { items: [] }, kitIds = see ? [] : lo.items.filter(id => KIT.items[id]);
     const worn = kitIds.filter(id => KIT.items[id].mesh ? CL.items[KIT.items[id].mesh] : (KIT.items[id].cover || []).length), skinTris = worn.length && mode !== 'wire' ? hiddenTris(worn, sex) : dec.tris;
     const look = mode === 'solid' && opts.look ? opts.look : null, skinMat = look && look.skin ? skinMaterial(look.skin) : mats.mk;
     const eyes = look && look.eyes ? eyeDirs(sex) : null;
@@ -1260,7 +1339,7 @@ const BODY = (() => {
       let T = skinTris[r];
       if (eyes && r === 'man.head') { const keep = []; for (let f = 0; f < T.length; f += 6) { if (!isEye(T, f)) for (let k = 0; k < 6; k++) keep.push(T[f + k]); } T = new Uint16Array(keep); }
       geo.setAttribute('normal', nA); geo.setIndex(new THREE.BufferAttribute(T, 1)); geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, mode === 'links' ? mats.ghost : skinMat); m.userData.part = 'skin'; m.userData.node = r; g.add(m);
+      const m = new THREE.Mesh(geo, see ? mats.ghost : skinMat); m.userData.part = 'skin'; m.userData.node = r; g.add(m);
     }
     function isEye(T, f) { return eyes.is[T[f]] && eyes.is[T[f + 1]] && eyes.is[T[f + 2]]; }
     if (eyes) {
@@ -1322,7 +1401,15 @@ const BODY = (() => {
         const geo = new THREE.BufferGeometry();
         if (mode === 'wire') { geo.setAttribute('position', new THREE.Float32BufferAttribute(P.lines, 3)); geo.applyMatrix4(m); const l = new THREE.LineSegments(geo, mats.wire); l.userData.node = 'man.foot' + k; g.add(l); continue; }
         geo.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3)); geo.setIndex(P.idx); geo.applyMatrix4(m); geo.computeVertexNormals(); geo.computeBoundingSphere();
-        const o = new THREE.Mesh(geo, mode === 'links' ? mats.ghost : part === 'sole' ? (mats.kb || mats.shoe) : shoeMat); o.userData.part = part; o.userData.node = foot ? 'man.kit.' + foot : 'man.foot' + k; g.add(o);
+        const o = new THREE.Mesh(geo, see ? mats.ghost : part === 'sole' ? (mats.kb || mats.shoe) : shoeMat); o.userData.part = part; o.userData.node = foot ? 'man.kit.' + foot : 'man.foot' + k; g.add(o);
+      }
+    }
+    if (mode === 'bones') {
+      const bn = bonesPosed(F, sk.bp, sk.fr);
+      if (bn) {
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(bn.pos, 3)); geo.setIndex(new THREE.BufferAttribute(bn.idx, 1));
+        geo.computeVertexNormals(); geo.computeBoundingSphere();
+        const m = new THREE.Mesh(geo, mats.bone || new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.7 })); m.renderOrder = 5; m.userData.part = 'bones'; m.userData.node = 'man.bones'; g.add(m);
       }
     }
     if (mode === 'links') {
@@ -1399,7 +1486,7 @@ const BODY = (() => {
      sources      public references behind the indicative geometry
      reqs         requirement IDs the template serves */
 const HFE_ENV = (() => {
-  const ALL_NOW = ['Vision', 'Head and neck', 'Upper limb', 'Trunk and seat', 'Lower limb', 'Furniture', 'Joint range of motion', 'Posture scores', 'Clearance'];
+  const ALL_NOW = ['Vision', 'Head and neck', 'Upper limb', 'Trunk and seat', 'Lower limb', 'Furniture', 'Joint range of motion', 'Posture scores', 'Strength', 'Clearance'];
   // a display given by diagonal (inches) and aspect ratio
   const disp = (size, aspect, o) => { const [a, b] = aspect.split(':').map(Number), k = size * 25.4 / Math.hypot(a, b); return { k: 'disp', w: a * k, h: b * k, ...o }; };
   const scr = (size, aspect, x, z, yaw, dy, tilt = null) => ({ size, aspect, orient: 'landscape', curve: 0, tilt, dy, x, z, yaw });
