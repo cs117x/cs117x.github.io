@@ -20,7 +20,7 @@
 <meta property="og:image:alt" content="HFE Lab, with a wireframe manikin seated on a stool">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-/* Layout: two-column holding page. Tool names, status and links left, slowly turning wireframe manikin in a fast-jet cockpit right. */
+/* Layout: two-column holding page. Tool names, status and links left, slowly turning manikin in an EOD suit with a quadruped robot beside it right. */
 :root{
   --bg:#ffffff; --ink:#1c2530; --muted:#5b6672; --faint:#8a949e; --rule:#e1e5ea; --accent:#1f5a8a; --card:#f6f8fa; --wire:#5a7691; --floor:#dfe4e9; --mk:#b7c1ca;
   --f:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;
@@ -91,10 +91,9 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
     <p class="alt"><a href="/workspace/workspace-visualisation-offline.html" download="synthetic-3d-offline.html">Download Synthetic 3D for offline use</a></p>
   </section>
   <figure class="figure">
-    <canvas id="c" role="img" aria-label="Slowly turning model of a pilot seated in a fast-jet cockpit, with the hands on the stick and throttle"></canvas>
+    <canvas id="c" role="img" aria-label="Slowly turning model of a bomb disposal operator standing in a generic EOD suit, with a full-face helmet and visor, armoured jacket and trousers, and chest and groin plates, and a four-legged robot standing beside them"></canvas>
     <div class="ctrls">
-      <label>Wearing <span class="seg" id="kit-seg" role="group" aria-label="Clothing"><button data-kit="mtp" aria-pressed="true">MTP</button><button data-kit="raf-blues" aria-pressed="false">RAF blues</button><button data-kit="none" aria-pressed="false">None</button></span></label>
-      <label>Drawn as <span class="seg" id="mode-seg" role="group" aria-label="Drawing style"><button data-mode="wire" aria-pressed="true">Wire</button><button data-mode="solid" aria-pressed="false">Surface</button></span></label>
+      <label>View <span class="seg" id="mode-seg" role="group" aria-label="View"><button data-mode="solid" aria-pressed="false">Realistic</button><button data-mode="wire" aria-pressed="true">Wireframe</button></span></label>
     </div>
     <figcaption><span id="cap"></span><span>Drag to turn.</span></figcaption>
   </figure>
@@ -135,9 +134,10 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
   </ul>
 </section>
 <footer class="foot">hfe-lab.dev</footer>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const SUBJ = {"id":13684,"dims":["stature","sittingheight","eyeheightsitting","shoulderheightsitting","cervicaleheightsitting","elbowrestheight","shoulderelbowlength","radialestylionlength","handlength","poplitealheight","kneeheightsitting","buttockkneelength","buttockpopliteallength","thighclearance","lateralmalleolusheight","footlength","footbreadthhorizontal","biacromialbreadth","bideltoidbreadth","hipbreadthsitting","buttockdepth","chestdepth","abdominalextensiondepthsitting","headlength","headbreadth","tragiontopofhead","weightkg"],"v":[1754.0,917.0,808.0,600.0,692.0,235.0,368.0,271.0,190.0,402.0,560.0,615.0,474.0,190.0,74.0,274.0,114.0,443.0,553.0,435.0,253.0,282.0,280.0,205.0,156.0,130.0,101.4]};
 /* ---------------- mesh data unpacking ----------------
    The built pages carry the generated mesh arrays packed by tools/pack_mesh.py: "~" + k + base64 of raw deflate data,
@@ -265,7 +265,16 @@ const HFE_CLOTHES = {"v":2,"nv":13524,"step":0.1,"wstep":0.0002,"items":{"shirt-
    - shoe (footwear): heel-and-sole height (mm), which becomes the shoe allowance when the loadout is chosen.
    Over a segment a loadout's thickness is that of its thickest item, except that an item marked `adds` (a layer worn
    over the others: a fleece, a smock, overwhites) adds its own thickness on top.
-   Range of motion and field of view are not changed yet. Masses and thicknesses are typical values from public
+   - rom: joint range-of-motion limits the item leaves ({ joint: { dof: [min, max] } } in degrees, joints and degrees of
+     freedom as core/solver.js ROM). A loadout keeps the tightest of its items' limits and the person's own range,
+     and the whole-body solver works within them;
+   - fov: the field-of-view mask the item imposes (a key of HFE_VISION.MASKS, core/vision.js), applied in the Vision
+     dialog while the loadout is worn;
+   - rigid: a stiff shell carried by one bone (a helmet, an armour plate), drawn by core/bodylib.js around the posed
+     skin of `fit` bones with a stand-off `gap` (mm); a helmet has a `visor` (a see-through window in front of the
+     eyes); a `plate` (an armour plate) follows the blurred front of the fitted skin between fractions y0 and y1 of its
+     height and across ±w of its half breadth, curving back by `curve` mm at the sides.
+   Masses and thicknesses are typical values from public
    descriptions, not measured in-service data; they are recorded per item in `source`. The garment models' authors
    and licences are in core/clothes_mesh.js and docs/DATA.md.
 
@@ -294,6 +303,11 @@ const HFE_KIT = (() => {
   const smock = [{ bones: '^(pelvis|spine|trunk|neck|shoulder|upperarm|forearm|buttock|thigh)', above: ['hip', -120], below: ['neck', 15] }];
   // draped overtrousers: from the waist to the boot tops
   const overtrousers = [{ bones: '^(pelvis|buttock|thigh|shank)', below: ['hip', 105], above: ['ankle', 55] }];
+  // EOD suit: olive drab cloth over armour, plates in a darker shade
+  // EOD suit: olive ripstop over armour, black armour panels, lighter webbing bands
+  const EOD = { colour: '#666a45', roughness: 0.9 }, EODBLACK = { colour: '#25282a', roughness: 0.8 }, EODBLACK2 = { colour: '#34373a', roughness: 0.9 }, EODWEB = { colour: '#878a70', roughness: 0.9 };
+  const TORSO = '^(pelvis|spine\\d|trunk|buttock[LR])$';   // the bones a suit's body is fitted round
+  const EODSRC = 'Generic bomb suit, drawn as a sized shell (jacket and trousers lofted through cross-sections of a nominal body for the size) and rigid shapes (helmet, collar, plates, pouches) from public descriptions and photographs. Masses after Gao Y. et al. (2023) Modeling of interface loads for EOD suit wearers, arXiv:2302.14028 (component weights of a commercial suit), and DTIC ADA618081 (Explosive ordnance disposal ensembles: biophysical characteristics, about 35 kg for an ensemble); helmet, plates, cooling, ranges of motion and visor field are indicative estimates, not measured.';
   const SAGE = { colour: '#66704f', roughness: 0.9 };
   // a shirt tucked into the trousers stops below their waistband (their top is about hip + 115 to 150 mm at rest)
   const tucked = [{ bones: '^(pelvis|spine|trunk|buttock|thigh)', below: ['hip', 80] }];
@@ -403,6 +417,85 @@ const HFE_KIT = (() => {
       name: 'Flying boots, black', kind: 'footwear', mesh: 'boots', bind: 'skin', massKg: 1.8, shoe: 35, segs: { shank: 9, foot: 10 },
       material: { colour: '#1f2023', roughness: 0.4 }, source: SRC,
     },
+    // explosive ordnance disposal (EOD, bomb disposal): a generic heavy bomb suit, not any one manufacturer's design.
+    // Masses follow the component weights measured on a commercial suit in Gao et al. (2023) (jacket front about 9.5 kg
+    // of which the chest plate is taken as 5.5, back pad 1.2, arms 2.8, legs 4.7) and the 35 kg order of a complete
+    // ensemble in DTIC ADA618081; helmet, groin plate and cooling are indicative. Ranges of motion and the visor field
+    // are indicative estimates from public photographs and descriptions, not measured.
+    'eod-cooling-vest': {
+      name: 'EOD cooling vest (under the suit)', kind: 'garment', massKg: 1.5, segs: { trunk: 4 }, source: EODSRC,
+      note: 'Worn under the jacket; not drawn.',
+    },
+    'eod-boots': {
+      name: 'EOD boots, black', kind: 'footwear', mesh: 'boots', bind: 'skin', massKg: 1.9, shoe: 35, segs: { shank: 9, foot: 10 },
+      material: { colour: '#1f2124', roughness: 0.55 }, source: EODSRC,
+    },
+    'eod-trousers': {
+      name: 'EOD suit trousers, armoured', kind: 'garment', shell: true, massKg: 3.9,
+      // a sized shell (see suitKit in core/bodylib.js): each leg a tube from the hip to the boot, black knee armour and
+      // two straps holding the shin guard
+      suit: { tubes: [{ sides: true, e: 2.3, ease: 38, min: 70, rings: [
+        { bone: 'thigh{s}', at: 0.9, ease: 30 }, { bone: 'thigh{s}', at: 0.72 }, { bone: 'thigh{s}', at: 0.45 }, { bone: 'thigh{s}', at: 0.22, ease: 46 },
+        { bone: 'shank{s}', at: 0.86, ease: 46 }, { bone: 'shank{s}', at: 0.6 }, { bone: 'shank{s}', at: 0.32 }, { bone: 'shank{s}', at: 0.08, ease: 44 }],
+        panels: [{ part: 'pad', from: 3, to: 4, u: [0, 80] }], bands: [{ at: 5.3, h: 34, t: 9 }, { at: 6.35, h: 34, t: 9 }] }] },
+      hide: [{ bones: '^(pelvis|spine1|spine2|buttock|thigh|shank)', below: ['hip', 210], above: ['ankle', 30] }],
+      rom: { hip: { flex: [-10, 95], abd: [-15, 30] }, knee: { flex: [0, 110] } },
+      material: EOD, partMaterials: { pad: EODBLACK, strap: EODBLACK }, source: EODSRC,
+    },
+    'eod-shin-guards': {
+      name: 'EOD shin guards, black', kind: 'armour', shell: true, massKg: 0.8, segs: { shank: 6 },
+      rigid: { sides: true, bone: 'shank{s}', fit: '^shank{s}$', gap: 64, plate: { y0: 0.06, y1: 0.72, w: 1.15, curve: 30, blur: 4 } },
+      material: EODBLACK, source: EODSRC,
+    },
+    'eod-jacket': {
+      name: 'EOD suit jacket, armoured, with back panel', kind: 'garment', shell: true, massKg: 8.0, adds: true,
+      // a sized shell: the body a boxy tube from the hips to the base of the neck with a black panel down the spine, the
+      // sleeves tubes from the shoulder to the wrist with black elbow armour
+      suit: { tubes: [
+        { e: 2.7, ease: 40, even: 0.9, evenTo: 6, rings: [
+          { bone: 'pelvis', fit: TORSO, at: 0.06 }, { bone: 'spine1', fit: TORSO }, { bone: 'spine2', fit: TORSO },
+          { bone: 'spine3', fit: TORSO }, { bone: 'spine4', fit: TORSO }, { bone: 'trunk', fit: TORSO, at: 0.35 }, { bone: 'trunk', fit: TORSO, at: 0.75 },
+          { bone: 'trunk', fit: TORSO, at: 1, ease: 26 }],
+          panels: [{ part: 'panel', from: 0.5, to: 6, u: [180, 26] }] },
+        { sides: true, e: 2.2, ease: 34, min: 62, rings: [
+          { bone: 'upperarm{s}', at: 1, ease: 44 }, { bone: 'upperarm{s}', at: 0.75 }, { bone: 'upperarm{s}', at: 0.4 }, { bone: 'upperarm{s}', at: 0.14, ease: 40, part: 'pad' },
+          { bone: 'forearm1{s}', at: 0.8, ease: 40 }, { bone: 'forearm1{s}', at: 0.3 }, { bone: 'forearm2{s}', at: 0.5 }, { bone: 'forearm2{s}', at: 0.04, ease: 28, min: 50 }] }] },
+      hide: [{ bones: '^(pelvis|spine|trunk|neck|shoulder|upperarm|forearm|buttock|thigh)', above: ['hip', -215], below: ['neck', 40] }],
+      rom: { shoulder: { flex: [-40, 130], abd: [-20, 95] }, elbow: { flex: [0, 125] }, lumbar: { flex: [-10, 35], rot: [-4, 4] }, thorax: { flex: [-5, 20], rot: [-15, 15] } },
+      material: EOD, partMaterials: { pad: EODBLACK, panel: EODBLACK }, source: EODSRC,
+    },
+    'eod-collar': {
+      name: 'EOD neck and collar protector', kind: 'armour', shell: true, massKg: 1.2, segs: {},
+      rigid: { bone: 'trunk', fit: '^(neck1|neck2|neck3)$', gap: 58, collar: { h: 230, below: 55, flare: 0.12, open: 24, back: 10 } },
+      rom: { neck: { flex: [-20, 25], lat: [-15, 15], rot: [-45, 45] } },
+      material: EOD, source: EODSRC,
+    },
+    'eod-chest-plate': {
+      name: 'EOD apron, chest plate', kind: 'armour', shell: true, massKg: 5.5, segs: { trunk: 12 },
+      rigid: { bone: 'trunk', fit: '^(spine2|spine3|spine4|trunk)$', gap: 58, plate: { y0: 0.02, y1: 1.0, w: 0.56, curve: 20, stripes: [0.05, 0.42] } },
+      material: EODBLACK, partMaterials: { webbing: EODBLACK2 }, source: EODSRC,
+    },
+    'eod-groin-plate': {
+      name: 'EOD apron, groin plate', kind: 'armour', shell: true, massKg: 2.0, segs: {},
+      rigid: { bone: 'pelvis', fit: '^(pelvis|spine1)$', gap: 62, plate: { y0: -0.45, y1: 0.75, w: 0.38, half: 115, flare: 1.25, curve: 16, blur: 6, also: '^(spine2|thigh[LR])$', stripes: [0.55, 0.95] } },
+      material: EODBLACK, partMaterials: { webbing: EODBLACK2 }, source: EODSRC,
+    },
+    'eod-pouches': {
+      name: 'EOD hip pouches and cooling unit', kind: 'armour', shell: true, massKg: 1.0, segs: {},
+      rigid: { bone: 'pelvis', fit: '^(pelvis|spine1|spine2)$', gap: 48, boxes: [{ at: [0.15, 0.1, -1], size: [120, 150, 55] }, { at: [0.15, 0.1, 1], size: [120, 150, 55] }, { at: [-1, 0.45, 0], size: [55, 130, 150] }] },
+      material: { colour: '#50553a', roughness: 0.85 }, source: EODSRC,
+    },
+    'eod-gloves': {
+      name: 'EOD gloves, thin', kind: 'garment', ease: 3, smooth: 2, massKg: 0.2, segs: {},
+      cover: [{ bones: '^(hand|f\\d)' }, { bones: '^forearm', within: ['wrist', 40] }],
+      material: { colour: '#2b2c2a', roughness: 0.8 }, source: EODSRC,
+    },
+    'eod-helmet': {
+      name: 'EOD helmet with visor', kind: 'headwear', massKg: 4.5, segs: { head: 45 },
+      rigid: { bone: 'head', fit: '^(head|neck3)$', gap: 46, below: 70, visor: { az: 65, up: 32, down: 50, frame: 2 }, fittings: [{ r: 30, t: 14, dx: -25, dy: 12 }] },
+      fov: 'eodVisor', rom: { neck: { flex: [-15, 20], lat: [-12, 12], rot: [-40, 40] } },
+      material: EOD, partMaterials: { frame: EODBLACK, fitting: EODBLACK }, visorMaterial: { colour: '#3a4a50', roughness: 0.04, opacity: 0.38 }, source: EODSRC,
+    },
   };
   /* thermal: the garment in the ASHRAE 55 table each item is taken as, for its clothing insulation (core/thermal.js;
      KIT-09). garment null: adds no insulation (a belt, a rolled sleeve, gloves, which the table has no value for). The
@@ -427,17 +520,60 @@ const HFE_KIT = (() => {
     'mtp-cold': { name: 'MTP, cold weather', items: ['mtp-shirt', 'mtp-trousers', 'cold-weather-boots', 'belt-webbing', 'thermal-fleece', 'windproof-smock', 'cold-weather-gloves'], note: 'Cold weather layers: MTP shirt and trousers, an olive thermal fleece and an MTP windproof smock over them, cold weather boots and gloves. Indicative values.' },
     arctic: { name: 'Arctic, snow overwhites', items: ['mtp-shirt', 'mtp-trousers', 'cold-weather-boots', 'belt-webbing', 'thermal-fleece', 'windproof-smock', 'cold-weather-gloves', 'overwhite-trousers', 'overwhite-smock'], note: 'As MTP cold weather, with white snow overwhites (smock and trousers) outside. Indicative values.' },
     'flight-suit': { name: 'Flight suit, green (aircrew)', items: ['flight-suit-upper', 'flight-suit-lower', 'flying-boots'], note: 'Aircrew: a one-piece sage green flying coverall as worn by Army Air Corps, RAF and Fleet Air Arm aircrew, with black flying boots. Helmet, life preserver and harness are not yet modelled. Indicative values.' },
+    eod: { name: 'EOD bomb suit (generic)', shell: 'eod', items: ['eod-boots', 'eod-cooling-vest', 'eod-trousers', 'eod-shin-guards', 'eod-jacket', 'eod-pouches', 'eod-collar', 'eod-chest-plate', 'eod-groin-plate', 'eod-gloves', 'eod-helmet'], note: 'Explosive ordnance disposal: a generic heavy bomb suit over a cooling vest (combat clothing under it is not drawn): olive armoured jacket and trousers with black elbow, knee and shin armour, a tall flared collar, a long black chest-to-groin apron and back panel, hip pouches and a cooling unit, thin gloves, black boots and a full-face helmet with a visor. Limits joint ranges, the field of view and clearance. Masses after public component weights; ranges and visor field indicative.' },
     'raf-blues': { name: 'RAF blues (working dress)', items: ['raf-shirt', 'raf-trousers', 'black-shoes', 'raf-jumper'], note: 'RAF blue-grey jumper and trousers over a light blue shirt, with black shoes.' },
   };
-  // what a loadout adds: total mass, the thickest item over each capsule segment, and the footwear's shoe allowance
-  function effects(id) {
-    const lo = loadouts[id] || loadouts.none, segs = {}, list = lo.items.map(i => items[i]).filter(Boolean);
-    for (const it of list) if (!it.adds) for (const [k, t] of Object.entries(it.segs || {})) segs[k] = Math.max(segs[k] || 0, t);
-    for (const it of list) if (it.adds) for (const [k, t] of Object.entries(it.segs || {})) segs[k] = (segs[k] || 0) + t;   // layers worn over the rest
-    const foot = list.find(it => it.kind === 'footwear');
-    return { massKg: Math.round(list.reduce((a, it) => a + (it.massKg || 0), 0) * 100) / 100, segs, shoe: foot ? foot.shoe : null, items: lo.items };
+  /* Sized shells. A bomb suit is a stiff garment made in a few fixed sizes, so its shape does not follow the wearer's
+     body: the suit's `shell` items (marked `shell: true`) are draped over a nominal body for the size instead of the
+     wearer's, skinned to the wearer's skeleton so they follow the posture, and kept at least `minGap` mm outside the
+     wearer's own skin. The size is the larger of those the wearer's stature and weight call for. The size bands are
+     generic (not a maker's chart); each size's nominal body is the 75th percentile, among ANSUR II subjects of that
+     size, of the depths and breadths that set the fit of the trunk (chest depth, abdominal depth, hip breadth sitting,
+     bideltoid breadth), with a neutral build (body mass index 24) at the wearer's stature. Indicative. */
+  const sizes = {
+    eod: [
+      { id: 'S', name: 'Small', maxStature: 1700, maxWeight: 75, body: { chestdepth: 249, abdominalextensiondepthsitting: 235, hipbreadthsitting: 404, bideltoidbreadth: 461 } },
+      { id: 'M', name: 'Medium', maxStature: 1780, maxWeight: 90, body: { chestdepth: 271, abdominalextensiondepthsitting: 265, hipbreadthsitting: 413, bideltoidbreadth: 503 } },
+      { id: 'L', name: 'Large', maxStature: 1860, maxWeight: 110, body: { chestdepth: 282, abdominalextensiondepthsitting: 290, hipbreadthsitting: 427, bideltoidbreadth: 545 } },
+      { id: 'XL', name: 'Extra large', maxStature: Infinity, maxWeight: Infinity, body: { chestdepth: 299, abdominalextensiondepthsitting: 317, hipbreadthsitting: 435, bideltoidbreadth: 565 } },
+    ],
+  };
+  // the size a wearer M takes of a loadout's shell, and the nominal body its shell is draped over (null: no shell)
+  function shellFor(id, M) {
+    const lo = loadouts[id], list = lo && lo.shell && sizes[lo.shell]; if (!list || !M) return null;
+    const i = Math.max(list.findIndex(z => M.stature < z.maxStature), list.findIndex(z => M.weightkg <= z.maxWeight)), z = list[i < 0 ? list.length - 1 : i];
+    return { size: z.id, name: z.name, M: { ...M, ...z.body, weightkg: 24 * (M.stature / 1000) ** 2 } };
   }
-  return { items, loadouts, effects };
+  // an item's thickness over each capsule segment; a suit shell's is the most room its rings give over each segment
+  // (their ease, and a strap's height off the tube), so the clearance comes from the shell as drawn
+  const SEG = b => /^(pelvis|spine|trunk|buttock)/.test(b) ? 'trunk' : /^upperarm/.test(b) ? 'upperarm' : /^forearm/.test(b) ? 'forearm' : /^thigh/.test(b) ? 'thigh' : /^shank/.test(b) ? 'shank' : null;
+  function segsOf(it) {
+    if (!it.suit) return it.segs || {};
+    const out = {};
+    for (const tb of it.suit.tubes) {
+      const strap = Math.max(0, ...(tb.bands || []).map(b => b.t || 8));
+      for (const r of tb.rings) { const k = SEG(r.bone); if (k) out[k] = Math.max(out[k] || 0, (r.ease ?? tb.ease ?? 30) + (k === 'shank' ? strap : 0)); }
+    }
+    return out;
+  }
+  // what a loadout adds: total mass, the thickest item over each capsule segment, and the footwear's shoe allowance.
+  // With the wearer's dimensions M, a sized shell's trunk thickness includes the room between the wearer and the shell
+  function effects(id, M) {
+    const lo = loadouts[id] || loadouts.none, segs = {}, list = lo.items.map(i => items[i]).filter(Boolean);
+    for (const it of list) if (!it.adds) for (const [k, t] of Object.entries(segsOf(it))) segs[k] = Math.max(segs[k] || 0, t);
+    for (const it of list) if (it.adds) for (const [k, t] of Object.entries(segsOf(it))) segs[k] = (segs[k] || 0) + t;   // layers worn over the rest
+    const foot = list.find(it => it.kind === 'footwear');
+    // range of motion: the tightest of the items' limits, per joint and degree of freedom
+    const rom = {};
+    for (const it of list) for (const [j, dofs] of Object.entries(it.rom || {})) for (const [d, [a, b]] of Object.entries(dofs)) {
+      const r = (rom[j] = rom[j] || {})[d]; rom[j][d] = r ? [Math.max(r[0], a), Math.min(r[1], b)] : [a, b];
+    }
+    const fov = [...new Set(list.map(it => it.fov).filter(Boolean))];
+    const sh = shellFor(id, M);
+    if (sh && segs.trunk != null) segs.trunk = Math.round(segs.trunk + Math.max(0, 0.5 * Math.max(sh.M.chestdepth - M.chestdepth, sh.M.abdominalextensiondepthsitting - M.abdominalextensiondepthsitting)));
+    return { massKg: Math.round(list.reduce((a, it) => a + (it.massKg || 0), 0) * 100) / 100, segs, shoe: foot ? foot.shoe : null, items: lo.items, rom, fov, size: sh ? sh.size : null, sizeName: sh ? sh.name : null };
+  }
+  return { items, loadouts, effects, sizes, shellFor };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_KIT;
 /* ---------------- manikin body (shared with the landing page) ----------------
@@ -977,12 +1113,16 @@ const BODY = (() => {
     const jy = (n, v) => jp(n, sideOf(v))[1];
     const dist = (v, n) => { const j = jp(n, sideOf(v)); return Math.hypot(P[3 * v] - j[0], P[3 * v + 1] - j[1], P[3 * v + 2] - j[2]); };
     const m = new Uint8Array(nv);
-    for (const r of rules || it.cover || []) {
+    for (const r of rules || it.cover || it.hide || []) {
       const re = new RegExp(r.bones);
       for (let v = 0; v < nv; v++) {
         if (!re.test(D.bones[dom[v]])) continue;
         const y = P[3 * v + 1]; if ((r.above && y < jy(r.above[0], v) + r.above[1]) || (r.below && y > jy(r.below[0], v) + r.below[1])) continue;
         if (r.within && dist(v, r.within[0]) > r.within[1]) continue; if (r.outside && dist(v, r.outside[0]) < r.outside[1]) continue;
+        if (r.front && P[3 * v] < jp(r.front[0], sideOf(v))[0] + r.front[1]) continue;   // in front of a joint (a plate)
+        if (r.mid != null && Math.abs(P[3 * v + 2]) > r.mid) continue;                   // within r.mid mm of the centreline
+        if (r.behind && P[3 * v] > jp(r.behind[0], sideOf(v))[0] + r.behind[1]) continue;   // behind a joint (a back panel)
+        if (r.outer && Math.abs(P[3 * v + 2]) < Math.abs(jp(r.outer[0], sideOf(v))[2]) + r.outer[1]) continue;   // the outer side of a limb
         if (r.vee) {   // a V in front of a joint: [joint, depth below it at the centreline, half width at its top] (mm)
           const j = jp(r.vee[0], sideOf(v)), z = Math.abs(P[3 * v + 2]);
           if (P[3 * v] < j[0] || z > r.vee[2] || P[3 * v + 1] < j[1] - r.vee[1] * (1 - z / r.vee[2])) continue;
@@ -1027,6 +1167,20 @@ const BODY = (() => {
       for (const v of vs) {
         const i = 3 * v, d = (tmp[i] - pos[i]) * nrm[i] + (tmp[i + 1] - pos[i + 1]) * nrm[i + 1] + (tmp[i + 2] - pos[i + 2]) * nrm[i + 2], k = d < floor[v] ? floor[v] - d : 0;
         out[i] = tmp[i] + k * nrm[i]; out[i + 1] = tmp[i + 1] + k * nrm[i + 1]; out[i + 2] = tmp[i + 2] + k * nrm[i + 2];
+      }
+    }
+    // `hem`: further passes along the hems only, which straighten the staircase a wide ease makes of the mesh's edges
+    for (let k = 0; k < (it.hem || 0); k++) {
+      for (const v of vs) {
+        const i = 3 * v; tmp[i] = out[i]; tmp[i + 1] = out[i + 1]; tmp[i + 2] = out[i + 2]; if (!hem[v]) continue;
+        let x = 0, y = 0, z = 0, n = 0;
+        for (let j = nbo[v]; j < nbo[v + 1]; j++) { const u = nbi[j]; if (!m[u] || !hem[u]) continue; x += out[3 * u]; y += out[3 * u + 1]; z += out[3 * u + 2]; n++; }
+        if (n) { tmp[i] = 0.5 * (out[i] + x / n); tmp[i + 1] = 0.5 * (out[i + 1] + y / n); tmp[i + 2] = 0.5 * (out[i + 2] + z / n); }
+      }
+      out.set(tmp);
+      for (const v of vs) {   // never inside the items under it, nor the skin
+        if (!hem[v]) continue; const i = 3 * v, d = (out[i] - pos[i]) * nrm[i] + (out[i + 1] - pos[i + 1]) * nrm[i + 1] + (out[i + 2] - pos[i + 2]) * nrm[i + 2];
+        if (d < floor[v]) { const k = floor[v] - d; out[i] += k * nrm[i]; out[i + 1] += k * nrm[i + 1]; out[i + 2] += k * nrm[i + 2]; }
       }
     }
     for (const v of vs) { const i = 3 * v; under[v] = Math.max(under[v], (out[i] - pos[i]) * nrm[i] + (out[i + 1] - pos[i + 1]) * nrm[i + 1] + (out[i + 2] - pos[i + 2]) * nrm[i + 2]); }
@@ -1321,6 +1475,260 @@ const BODY = (() => {
   const SKMAT = new Map();
   const skinMaterial = colour => SKMAT.get(colour) || SKMAT.set(colour, new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness: 0.6, metalness: 0 })).get(colour);
 
+  /* ---------- rigid kit: stiff shapes carried by one bone (a full-face helmet, a collar, armour plates) ----------
+     A helmet is a rounded box (superellipsoid) around the posed skin of the item's `fit` bones in the bone's own frame
+     (+X forward, Y up at rest), standing `gap` mm off it, open below the chin. Quads whose direction from the mid-eye
+     point lies within the `visor` window (azimuth ±az, elevation up/down, degrees) are the visor, drawn see-through,
+     with a frame round it, and `fittings` are discs on each side (lamp and fan housings). Turning the head turns the
+     shell with it. `sides` items ('{s}' in bone and fit) are drawn once on each side. */
+  const VMAT = new Map();
+  function rigidKit(id, it, sk, mode, mats) {
+    const r = it.rigid;
+    if (r.sides) { const g = new THREE.Group(); g.userData.node = 'man.kit.' + id; for (const k of ['L', 'R']) g.add(rigidKit(id, { ...it, rigid: { ...r, sides: false, bone: r.bone.replace('{s}', k), fit: r.fit.replace(/\{s\}/g, k) } }, sk, mode, mats)); return g; }
+    return r.plate ? frontPlate(id, it, sk, mode, mats) : r.boxes ? boxKit(id, it, sk, mode, mats) : r.collar ? collarShell(id, it, sk, mode, mats) : rigidShell(id, it, sk, mode, mats);
+  }
+  // posed skin of the `fit` bones in a bone's frame: the bone pose, the points and their bounding box
+  function inFrame(sk, bone, fit, also) {
+    const dec = decode(), b = sk.bp[dec.B[bone]], qi = b.q.clone().invert(), re = new RegExp(fit), P = sk.pos, p = new V();
+    const lo = new V(1e9, 1e9, 1e9), hi = new V(-1e9, -1e9, -1e9), pts = [];
+    for (let v = 0; v < dec.nv; v++) {
+      const bn = D.bones[dec.dom[v]], f = re.test(bn); if (!f && !(also && also.test(bn))) continue;
+      p.fromArray(P, 3 * v).sub(b.o).applyQuaternion(qi); pts.push(p.clone()); if (f) { lo.min(p); hi.max(p); }
+    }
+    return { b, qi, pts, lo, hi };
+  }
+  // a mesh (or its lines) in the bone's frame, as parts: [[part, tris]]; lines as index pairs
+  function rigidMesh(id, local, b, parts, lines, mode, mats) {
+    const pos = []; for (const L of local) pos.push(...L.clone().applyQuaternion(b.q).add(b.o).toArray());
+    return partsMesh(id, pos, parts, lines, mode, mats);
+  }
+  // a kit mesh from world positions, as parts ([[part, tris]], 'kit' in the item's own material); lines for wire mode
+  function partsMesh(id, pos, parts, lines, mode, mats) {
+    const pA = new THREE.Float32BufferAttribute(pos, 3), grp = new THREE.Group(); grp.userData.node = 'man.kit.' + id;
+    if (mode === 'wire') { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', pA); geo.setIndex(lines); const l = new THREE.LineSegments(geo, mats.wire); l.userData.node = 'man.kit.' + id; grp.add(l); return grp; }
+    for (const [part, tris] of parts) {
+      if (!tris.length) continue;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', pA); geo.setIndex(tris); geo.computeVertexNormals(); geo.computeBoundingSphere();
+      const mat = mode === 'links' ? mats.ghost : part === 'visor' ? visorMaterial(id) : kitMaterial(id, part === 'kit' ? undefined : part);
+      const m = new THREE.Mesh(geo, mat); m.userData.part = part; m.userData.node = 'man.kit.' + id; if (part === 'visor') m.renderOrder = 3; grp.add(m);
+    }
+    return grp;
+  }
+  function rigidShell(id, it, sk, mode, mats) {
+    const dec = decode(), r = it.rigid, { b, qi, lo, hi } = inFrame(sk, r.bone, r.fit), P = sk.pos, p = new V(), eye = new V(); let ne = 0;
+    for (const f of dec.eyeQ) for (let k = 0; k < 4; k++) { eye.add(p.fromArray(P, 3 * dec.quads[4 * f + k]).sub(b.o).applyQuaternion(qi)); ne++; }
+    eye.multiplyScalar(1 / Math.max(ne, 1));
+    const c = lo.clone().add(hi).multiplyScalar(0.5), gap = r.gap || 30;
+    c.x += 0.15 * gap; c.y += 0.25 * gap;   // the shell sits forward of the face and high over the crown
+    const ax = [0.5 * (hi.x - lo.x) + gap, 0.5 * (hi.y - lo.y) + gap, 0.5 * (hi.z - lo.z) + 0.8 * gap], e = r.round || 2.6;
+    const yCut = lo.y - (r.below || 0) * 0.3, NU = 48, NV = 28;
+    const tMax = Math.PI / 2 + Math.asin(clamp((c.y - yCut) / ax[1], -1, 1));   // rows from the crown down to the open rim
+    const local = [];
+    for (let i = 0; i <= NV; i++) {
+      const t = i / NV * tMax, st = Math.sin(t), ct = Math.cos(t);
+      for (let j = 0; j < NU; j++) { const u = j / NU * Math.PI * 2; local.push(new V(c.x + ax[0] * sp(st, e) * sp(Math.cos(u), e), c.y + ax[1] * sp(ct, e), c.z + ax[2] * sp(st, e) * sp(Math.sin(u), e))); }
+    }
+    const vz = r.visor, inVisor = L => {
+      if (!vz) return false; const d = L.clone().sub(eye); if (d.x <= 0) return false;
+      const az = Math.atan2(d.z, d.x) * 180 / Math.PI, el = Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI;
+      return Math.abs(az) <= vz.az && el <= vz.up && el >= -vz.down;
+    };
+    const at = (i, j) => i * NU + ((j + NU) % NU), qv = new Uint8Array(NV * NU), Q = (i, j) => i >= 0 && i < NV ? qv[i * NU + ((j + NU) % NU)] : 0;
+    for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) if (inVisor(local[at(i, j)].clone().add(local[at(i + 1, j + 1)]).multiplyScalar(0.5))) qv[i * NU + j] = 1;
+    // the visor's frame: shell quads within `frame` quads of the window
+    const fw = vz && vz.frame != null ? vz.frame : 2;
+    for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) if (!qv[i * NU + j]) for (let a = -fw; a <= fw && !qv[i * NU + j]; a++) for (let d = -fw; d <= fw; d++) if (Q(i + a, j + d) === 1) { qv[i * NU + j] = 2; break; }
+    const shell = [], visor = [], frame = [], lines = [];
+    for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) {
+      const a = at(i, j), bb = at(i, j + 1), cc = at(i + 1, j + 1), d = at(i + 1, j), k = qv[i * NU + j];
+      (k === 1 ? visor : k === 2 ? frame : shell).push(a, d, cc, a, cc, bb);
+      lines.push(a, bb); if (j % 3 === 0) lines.push(a, d);
+      // the visor's edge and the open rim, so they read in the line drawing
+      if (k === 1) { if (Q(i - 1, j) !== 1) lines.push(a, bb); if (Q(i + 1, j) !== 1) lines.push(d, cc); if (Q(i, j - 1) !== 1) lines.push(a, d); if (Q(i, j + 1) !== 1) lines.push(bb, cc); }
+    }
+    for (let j = 0; j < NU; j++) lines.push(at(NV, j), at(NV, j + 1));
+    // fittings: a disc on each side of the shell, level with the eyes (lamp and fan housings)
+    const fit = [];
+    for (const f of r.fittings || []) for (const sd of [-1, 1]) {
+      const n0 = local.length, R = f.r || 30, T = f.t || 14, N = 20, zc = c.z + sd * (ax[2] - 6), x0 = eye.x + (f.dx || 0), y0 = eye.y + (f.dy || 0);
+      for (const zz of [zc, zc + sd * T]) for (let k = 0; k < N; k++) { const u = k / N * Math.PI * 2; local.push(new V(x0 + R * Math.cos(u), y0 + R * Math.sin(u), zz)); }
+      local.push(new V(x0, y0, zc + sd * T));
+      for (let k = 0; k < N; k++) { const a = n0 + k, bb = n0 + (k + 1) % N, a2 = a + N, b2 = bb + N; fit.push(a, bb, b2, a, b2, a2, n0 + 2 * N, a2, b2); lines.push(a2, b2); }
+    }
+    return rigidMesh(id, local, b, [['kit', shell], ['frame', frame], ['fitting', fit], ['visor', visor]], lines, mode, mats);
+  }
+  /* a collar: a flared ring standing round the neck, carried by the upper trunk: from `below` mm under the base of the
+     neck up `h` mm, widening by `flare` towards the top and leaning back `back` mm, open at the front by ±`open`° */
+  function collarShell(id, it, sk, mode, mats) {
+    const r = it.rigid, cl = r.collar, { b, lo, hi } = inFrame(sk, r.bone, r.fit), gap = r.gap || 60;
+    const cx = 0.5 * (lo.x + hi.x), cz = 0.5 * (lo.z + hi.z), rx0 = 0.5 * (hi.x - lo.x) + gap, rz0 = 0.5 * (hi.z - lo.z) + 1.25 * gap, e = 2.3;
+    const NU = 56, NV = 10, local = [], keep = [];
+    for (let i = 0; i <= NV; i++) {
+      const t = i / NV, y = lo.y - (cl.below || 40) + t * cl.h, k = 1 + (cl.flare || 0.3) * t * t, xb = cx - (cl.back || 0) * t;
+      for (let j = 0; j <= NU; j++) {
+        const u = (cl.open || 30) * Math.PI / 180 + j / NU * (2 * Math.PI - 2 * (cl.open || 30) * Math.PI / 180);
+        local.push(new V(xb + rx0 * k * sp(Math.cos(u), e), y, cz + rz0 * (1 + 0.6 * (k - 1)) * sp(Math.sin(u), e)));
+      }
+    }
+    const at = (i, j) => i * (NU + 1) + j, tris = [], lines = [];
+    for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) { const a = at(i, j), bb = at(i, j + 1), c = at(i + 1, j + 1), d = at(i + 1, j); tris.push(a, d, c, a, c, bb); if (i % 2 === 0) lines.push(a, bb); if (j % 4 === 0) lines.push(a, d); }
+    for (let j = 0; j < NU; j++) lines.push(at(NV, j), at(NV, j + 1)); for (let i = 0; i < NV; i++) lines.push(at(i, 0), at(i + 1, 0), at(i, NU), at(i + 1, NU));
+    return rigidMesh(id, local, b, [['kit', tris]], lines, mode, mats);
+  }
+  /* an armour plate: a stiff curved plate over the front of the `fit` bones' posed skin, in the bone's frame. The plate
+     follows the front-most skin over a grid across the body (height y0 to y1 of the fitted height, width ±w of the
+     half breadth), blurred so it bridges detail, then stands `gap` mm in front of it and curves back at the sides */
+  function frontPlate(id, it, sk, mode, mats) {
+    const r = it.rigid, pl = r.plate, { b, pts, lo, hi } = inFrame(sk, r.bone, r.fit, pl.also ? new RegExp(pl.also) : null);
+    // `fit` bones set the plate's extent (or `half`, its half width in mm); `also` bones only push its front out (the
+    // thighs under a groin apron).
+    // `flare`: the width at the bottom row as a multiple of the width at the top; `stripes`: [from, to] (fractions of the
+    // height, from the bottom) drawn as webbing bands, every other pair of rows
+    const NY = 24, NZ = 18, h = hi.y - lo.y, y0 = lo.y + pl.y0 * h, y1 = lo.y + pl.y1 * h, zc = 0.5 * (lo.z + hi.z), w = (pl.half || pl.w * 0.5 * (hi.z - lo.z)) * Math.max(1, pl.flare || 1);
+    const dy = (y1 - y0) / NY, dz = 2 * w / NZ, X = new Float32Array((NY + 1) * (NZ + 1)).fill(NaN), at = (i, j) => i * (NZ + 1) + j;
+    for (const q of pts) {
+      const fi = (q.y - y0) / dy, fj = (q.z - zc + w) / dz;
+      for (let i = Math.max(0, Math.floor(fi - 1)); i <= Math.min(NY, Math.ceil(fi + 1)); i++) for (let j = Math.max(0, Math.floor(fj - 1)); j <= Math.min(NZ, Math.ceil(fj + 1)); j++) {
+        const k = at(i, j); if (!(X[k] >= q.x)) X[k] = q.x;
+      }
+    }
+    // rows or columns beyond the fitted skin take the nearest filled value
+    for (let pass = 0; pass < NY + NZ; pass++) { let any = false; for (let i = 0; i <= NY; i++) for (let j = 0; j <= NZ; j++) { const k = at(i, j); if (!Number.isNaN(X[k])) continue; any = true; const nb = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].filter(([a, c]) => a >= 0 && a <= NY && c >= 0 && c <= NZ).map(([a, c]) => X[at(a, c)]).filter(x => !Number.isNaN(x)); if (nb.length) X[k] = Math.max(...nb); } if (!any) break; }
+    // blurred so it bridges detail, but never pulled back behind the skin under it (which would sink it into the clothing)
+    const X0 = X.slice();
+    for (let pass = 0; pass < (pl.blur ?? 6); pass++) {
+      const Y = X.slice();
+      for (let i = 0; i <= NY; i++) for (let j = 0; j <= NZ; j++) { let s = 0, n = 0; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { const ii = i + a, jj = j + c; if (ii < 0 || ii > NY || jj < 0 || jj > NZ) continue; s += Y[at(ii, jj)]; n++; } X[at(i, j)] = Math.max(s / n, X0[at(i, j)] - 2); }
+    }
+    const local = [], fl = pl.flare || 1;
+    for (let i = 0; i <= NY; i++) {
+      const sc = (fl + (1 - fl) * i / NY) / Math.max(fl, 1);   // this row's share of the widest row
+      for (let j = 0; j <= NZ; j++) {
+        const z = (-w + j * dz) * sc, u = z / w, jj = clamp(Math.round((z + w) / dz), 0, NZ);
+        local.push(new V(X[at(i, jj)] + (r.gap || 40) - (pl.curve ?? 30) * u * u, y0 + i * dy, zc + z));
+      }
+    }
+    const tris = [], web = [], lines = [], st = pl.stripes;
+    for (let i = 0; i < NY; i++) for (let j = 0; j < NZ; j++) {
+      const a = at(i, j), bb = at(i, j + 1), cc = at(i + 1, j + 1), d = at(i + 1, j), f = (i + 0.5) / NY;
+      const band = st && f >= st[0] && f <= st[1] && Math.floor(i / 1) % 2 === 0 && j > 2 && j < NZ - 3;
+      (band ? web : tris).push(a, bb, cc, a, cc, d);
+      if (i % 3 === 0 || band) lines.push(a, bb); if (j % 3 === 0) lines.push(a, d);
+    }
+    for (let j = 0; j < NZ; j++) lines.push(at(NY, j), at(NY, j + 1)); for (let i = 0; i < NY; i++) lines.push(at(i, NZ), at(i + 1, NZ));
+    return rigidMesh(id, local, b, [['kit', tris], ['webbing', web]], lines, mode, mats);
+  }
+  /* pouches and equipment boxes: rounded boxes at `boxes` positions on the fitted skin's bounding box ([x, y, z] as
+     fractions from its centre to its faces, outside by `gap` mm), sized [d, h, w] mm */
+  function boxKit(id, it, sk, mode, mats) {
+    const r = it.rigid, { b, lo, hi } = inFrame(sk, r.bone, r.fit), c = lo.clone().add(hi).multiplyScalar(0.5), hx = 0.5 * (hi.x - lo.x), hy = 0.5 * (hi.y - lo.y), hz = 0.5 * (hi.z - lo.z);
+    const local = [], tris = [], lines = [], gap = r.gap || 30;
+    for (const bx of r.boxes) {
+      const [fx, fy, fz] = bx.at, [d, h, wd] = bx.size, o = new V(c.x + fx * hx + Math.sign(fx) * (gap + d / 2) * Math.abs(fx), c.y + fy * hy, c.z + fz * hz + Math.sign(fz) * (gap + wd / 2) * Math.abs(fz));
+      const n0 = local.length;
+      for (let k = 0; k < 8; k++) local.push(new V(o.x + (k & 1 ? 0.5 : -0.5) * d, o.y + (k & 2 ? 0.5 : -0.5) * h, o.z + (k & 4 ? 0.5 : -0.5) * wd));
+      for (const f of [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]) tris.push(n0 + f[0], n0 + f[1], n0 + f[2], n0 + f[0], n0 + f[2], n0 + f[3]);
+      for (const [a, e] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) lines.push(n0 + a, n0 + e);
+    }
+    return rigidMesh(id, local, b, [['kit', tris]], lines, mode, mats);
+  }
+  /* ---------- a sized suit shell: tubes lofted through cross-section rings ----------
+     A stiff suit (a bomb suit) is made in a few sizes and holds its own shape: it does not follow the wearer's curves.
+     Each tube (the body of a jacket, a sleeve, a trouser leg) is lofted through rings set across bones: `bone`, at `at`
+     of the way up the `fit` bones' skin in that bone's frame (0 its lower end, 1 its upper end), plus `dy` mm. A ring is
+     a rounded rectangle (superellipse, exponent `e`) bounding the size's nominal body and the wearer's own skin there,
+     `ease` mm out and at least `min` mm half width, so the tube has the size's shape, carried by the wearer's skeleton.
+     Ring sizes are smoothed along the tube, and between rings on different bones a ring is added at the joint, turned
+     half way, so the tube bends there. `part` names the panel from a ring to the next (black knee pads); `panels`
+     ({ part, from, to, u: [centre, half width] degrees round from the front}) mark sectors between rings (a back
+     panel); `bands` ({ at, h, t }: at a ring index, `h` mm high, standing `t` mm proud) are straps. Each open end is
+     turned in by a `lip`, so the hem has an edge. `sides` tubes ('{s}' in bone and fit) are drawn on each side. */
+  function suitKit(id, it, SH, sk, mode, mats) {
+    const dec = decode(), NU = 36, pos = [], parts = {}, lines = [], cache = new Map(), p = new V();
+    const add = (part, ...t) => (parts[part] || (parts[part] = [])).push(...t);
+    // the nominal body's and the wearer's skin of the fit bones, in the bone's frame (the wearer's skeleton)
+    const pts = (bone, fit) => {
+      const key = bone + '|' + fit; if (cache.has(key)) return cache.get(key);
+      const b = sk.bp[dec.B[bone]], qi = b.q.clone().invert(), re = new RegExp(fit), T = [], W = [];
+      for (let v = 0; v < dec.nv; v++) {
+        if (!re.test(D.bones[dec.dom[v]])) continue;
+        T.push(p.fromArray(SH.pos, 3 * v).sub(b.o).applyQuaternion(qi).toArray()); W.push(p.fromArray(sk.pos, 3 * v).sub(b.o).applyQuaternion(qi).toArray());
+      }
+      let lo = 1e9, hi = -1e9; for (const q of T) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); }
+      const r = { b, T, W, lo, hi }; cache.set(key, r); return r;
+    };
+    const ringOf = (R, s, si, tube) => {
+      const bone = R.bone.replace('{s}', s), fit = (R.fit || '^' + R.bone + '$').replace(/\{s\}/g, s), P = pts(bone, fit), E0 = pts(bone, '^' + bone + '$'), E = E0.T.length ? E0 : P, y0 = E.lo + (R.at ?? 0.5) * (E.hi - E.lo) + (R.dy || 0);
+      let sel = []; for (let slab = R.slab || 20; slab < 400 && sel.length < 12; slab *= 1.6) sel = [...P.T, ...P.W].filter(q => Math.abs(q[1] - y0) < slab);
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of sel) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); }
+      if (!sel.length) x0 = x1 = z0 = z1 = 0;
+      const ease = R.ease ?? tube.ease ?? 30, mn = R.min ?? tube.min ?? 0;
+      return { o: new V(0.5 * (x0 + x1), y0, 0.5 * (z0 + z1)).applyQuaternion(P.b.q).add(P.b.o), q: P.b.q.clone(), ax: Math.max(0.5 * (x1 - x0) + ease, mn), az: Math.max(0.5 * (z1 - z0) + ease, mn), bone, part: R.part || 'kit', si };
+    };
+    const mix = (a, b, t) => ({ o: a.o.clone().lerp(b.o, t), q: a.q.clone().slerp(b.q, t), ax: a.ax + (b.ax - a.ax) * t, az: a.az + (b.az - a.az) * t, bone: a.bone, part: a.part, si: a.si + t * (b.si - a.si), u0: 0 });
+    // a ring's points start at the angle nearest the previous ring's start, so the tube does not twist where bone frames do
+    const align = (r, prev) => {
+      const x = new V(Math.cos(prev.u0), 0, Math.sin(prev.u0)).applyQuaternion(prev.q).applyQuaternion(r.q.clone().invert());
+      r.u0 = Math.atan2(x.z, x.x); return r;
+    };
+    const loop = (r, e, k = 0) => { const n0 = pos.length / 3; for (let j = 0; j < NU; j++) { const u = (r.u0 || 0) + j / NU * 2 * Math.PI; p.set((r.ax + k) * sp(Math.cos(u), e), 0, (r.az + k) * sp(Math.sin(u), e)).applyQuaternion(r.q).add(r.o); pos.push(p.x, p.y, p.z); } return n0; };
+    // a strip of quads between loops of NU points, wound so its faces look out from the tube's axis
+    const strip = (A, B, part, out, panel) => {
+      for (let j = 0; j < NU; j++) {
+        const a = A + j, b = A + (j + 1) % NU, c = B + (j + 1) % NU, d = B + j;
+        add(panel ? panel(j) || part : part, ...(out ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
+        if (j % 3 === 0) lines.push(a, d);
+      }
+    };
+    const outward = (A, B, ctr) => {   // does the winding a, b, c face away from the centre?
+      const P3 = i => new V().fromArray(pos, 3 * i), a = P3(A), b = P3(A + 1), c = P3(B + 1), n = b.clone().sub(a).cross(c.clone().sub(a));
+      return n.dot(a.clone().add(c).multiplyScalar(0.5).sub(ctr)) > 0;
+    };
+    const ringLine = A => { for (let j = 0; j < NU; j++) lines.push(A + j, A + (j + 1) % NU); };
+    for (const tube of it.suit.tubes) for (const s of tube.sides ? ['L', 'R'] : ['']) {
+      const e = tube.e || 2.4;
+      let rs = tube.rings.map((R, i) => ringOf(R, s, i, tube));
+      // smoothed along the tube (never more than 6 mm inside a ring's own bound), then a ring at each joint
+      for (let pass = 0; pass < (tube.smooth ?? 2); pass++) {
+        const ax = rs.map(r => r.ax), az = rs.map(r => r.az);
+        for (let i = 1; i < rs.length - 1; i++) { rs[i].ax = Math.max(0.25 * (ax[i - 1] + 2 * ax[i] + ax[i + 1]), ax[i] - 6); rs[i].az = Math.max(0.25 * (az[i - 1] + 2 * az[i] + az[i + 1]), az[i] - 6); }
+      }
+      // a stiff body (`even`): no ring less than that share of the tube's widest, so the jacket hangs straight
+      if (tube.even) { const mx = Math.max(...rs.map(r => r.ax)), mz = Math.max(...rs.map(r => r.az)); for (const r of rs.slice(0, tube.evenTo ?? rs.length)) { r.ax = Math.max(r.ax, tube.even * mx); r.az = Math.max(r.az, tube.even * mz); } }
+      const all = [];
+      for (let i = 0; i < rs.length; i++) { all.push(rs[i]); if (i + 1 < rs.length && rs[i].bone !== rs[i + 1].bone) all.push(mix(rs[i], rs[i + 1], 0.5)); }
+      all[0].u0 = 0; for (let i = 1; i < all.length; i++) align(all[i], all[i - 1]);
+      const L = all.map(r => loop(r, e)), lip = tube.lip ?? 10;
+      const out = outward(L[0], L[1], all[0].o.clone().lerp(all[1].o, 0.5));
+      for (const A of L) ringLine(A);
+      for (let i = 0; i + 1 < all.length; i++) {
+        const si = all[i].si, pn = (tube.panels || []).filter(q => si >= q.from && si < q.to);
+        strip(L[i], L[i + 1], all[i].part, out, pn.length ? j => { const u = ((j + 0.5) / NU * 360 + 360) % 360; for (const q of pn) { const d = Math.abs(((u - q.u[0]) % 360 + 540) % 360 - 180); if (d <= q.u[1]) return q.part; } return null; } : null);
+      }
+      // the hems: each open end turned in
+      if (lip > 0) {
+        const r0 = all[0], r1 = all[all.length - 1];
+        strip(loop({ ...r0, ax: r0.ax - lip, az: r0.az - lip }, e), L[0], r0.part, out);
+        strip(L[L.length - 1], loop({ ...r1, ax: r1.ax - lip, az: r1.az - lip }, e), r1.part, out);
+      }
+      // straps: a closed band standing proud of the tube
+      for (const bd of tube.bands || []) {
+        const seg = f => { let i = 0; while (i + 2 < all.length && all[i + 1].si <= f) i++; return i; };
+        const at = f => { const i = seg(f); return align(mix(all[i], all[i + 1], clamp((f - all[i].si) / Math.max(all[i + 1].si - all[i].si, 1e-6), 0, 1)), all[i]); };
+        const i0 = seg(bd.at), per = all[i0].o.distanceTo(all[i0 + 1].o) / Math.max(all[i0 + 1].si - all[i0].si, 1e-6), r0 = at(bd.at), r1 = at(bd.at + (bd.h || 30) / Math.max(per, 1));
+        const t = bd.t || 8, A = loop(r0, e, 1), B = loop(r0, e, t), C = loop(r1, e, t), Dd = loop(r1, e, 1), part = bd.part || 'strap';
+        strip(A, B, part, out); strip(B, C, part, out); strip(C, Dd, part, out); ringLine(B); ringLine(C);
+      }
+    }
+    return partsMesh(id, pos, Object.entries(parts), lines, mode, mats);
+  }
+  function visorMaterial(id) {
+    if (VMAT.has(id)) return VMAT.get(id);
+    const mt = KIT.items[id].visorMaterial || { colour: '#3a4a52', opacity: 0.4 };
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(mt.colour), roughness: mt.roughness ?? 0.1, metalness: 0.35, transparent: true, opacity: mt.opacity ?? 0.4, depthWrite: false, side: THREE.DoubleSide });
+    mat.userData.kit = id; VMAT.set(id, mat); return mat;
+  }
+
   function build(M, G, mode, mats, opts = {}) {
     const g = new THREE.Group(), dec = decode(), sex = opts.sex === 'female' ? 'female' : 'male';
     const F = fit(M, sex), sk = skin(M, G, F, sex), nrm = normals(sk.pos, dec.quads);
@@ -1329,7 +1737,18 @@ const BODY = (() => {
     // kit: the loadout's items, drawn over the skin (not in links mode, which shows the skeleton through the body)
     const see = mode === 'links' || mode === 'bones';   // a see-through body, with the link skeleton or the bones inside it
     const lo = KIT.loadouts[opts.kit] || KIT.loadouts.none || { items: [] }, kitIds = see ? [] : lo.items.filter(id => KIT.items[id]);
-    const worn = kitIds.filter(id => KIT.items[id].mesh ? CL.items[KIT.items[id].mesh] : (KIT.items[id].cover || []).length), skinTris = worn.length && mode !== 'wire' ? hiddenTris(worn, sex) : dec.tris;
+    // the nominal body of the loadout's shell size, posed as the wearer (computed once, when a shell item needs it)
+    let SHL; const shellSkin = () => {
+      if (SHL !== undefined) return SHL;
+      const sf = KIT.shellFor && KIT.shellFor(opts.kit, M); if (!sf) return (SHL = null);
+      // the nominal body's skin carried onto the wearer's own skeleton (each vertex by its main bone), so the shell
+      // sits on the wearer's joints
+      const Ft = fit(sf.M, sex), st = skin(sf.M, G, Ft, sex), pos = new Float32Array(st.pos.length), p = new V(), qi = st.bp.map(b => b.q.clone().invert());
+      for (let v = 0; v < dec.nv; v++) { const k = dec.dom[v], bt = st.bp[k], bw = sk.bp[k]; p.fromArray(st.pos, 3 * v).sub(bt.o).applyQuaternion(qi[k]).applyQuaternion(bw.q).add(bw.o); pos[3 * v] = p.x; pos[3 * v + 1] = p.y; pos[3 * v + 2] = p.z; }
+      return (SHL = { pos, bp: sk.bp, nrm: normals(pos, dec.quads), size: sf.size });
+    };
+    const worn = kitIds.filter(id => KIT.items[id].mesh ? CL.items[KIT.items[id].mesh] : (KIT.items[id].cover || []).length), suits = kitIds.filter(id => KIT.items[id].suit);
+    const hides = [...worn, ...suits.filter(id => (KIT.items[id].hide || []).length)], skinTris = hides.length && mode !== 'wire' ? hiddenTris(hides, sex) : dec.tris;
     const look = mode === 'solid' && opts.look ? opts.look : null, skinMat = look && look.skin ? skinMaterial(look.skin) : mats.mk;
     const eyes = look && look.eyes ? eyeDirs(sex) : null;
     for (const r of Object.keys(dec.tris)) {
@@ -1350,6 +1769,8 @@ const BODY = (() => {
     if (worn.length) {
       const restA = new THREE.BufferAttribute(dec.pos[sex].subarray(0, 3 * dec.nv), 3);
       const under = new Float32Array(dec.nv), placed = []; let Jb = null;
+      // a sized shell (a bomb suit) is draped over the nominal body of its size, not the wearer's (see core/kit.js)
+      const SH = shellSkin(); const underS = new Float32Array(dec.nv);
       for (const id of worn) {
         const it = KIT.items[id];
         if (it.mesh) {
@@ -1368,9 +1789,16 @@ const BODY = (() => {
           }
           continue;
         }
-        const cov = coverage(id, sex);
-        if (placed.length) standOff(cov.verts, sk.pos, nrm, placed, under);
-        const P = drape(it, cov, sk.pos, nrm, under), geo = new THREE.BufferGeometry();
+        const cov = coverage(id, sex), onShell = it.shell && SH;
+        if (placed.length && !onShell) standOff(cov.verts, sk.pos, nrm, placed, under);
+        const P = onShell ? drape(it, cov, SH.pos, SH.nrm, underS) : drape(it, cov, sk.pos, nrm, under), geo = new THREE.BufferGeometry();
+        if (onShell) {   // never closer than minGap to the wearer's own skin (or the clothing under it)
+          const gmin = it.minGap ?? 12;
+          for (const v of cov.verts) {
+            const i = 3 * v, d = (P[i] - sk.pos[i]) * nrm[i] + (P[i + 1] - sk.pos[i + 1]) * nrm[i + 1] + (P[i + 2] - sk.pos[i + 2]) * nrm[i + 2], want = Math.max(gmin, under[v] + 3);
+            if (d < want) { const k = want - d; P[i] += k * nrm[i]; P[i + 1] += k * nrm[i + 1]; P[i + 2] += k * nrm[i + 2]; }
+          }
+        }
         geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
         if (mode === 'wire') { geo.setIndex(new THREE.BufferAttribute(cov.edges, 1)); const l = new THREE.LineSegments(geo, mats.wire); l.userData.node = 'man.kit.' + id; g.add(l); continue; }
         geo.setAttribute('normal', new THREE.BufferAttribute(normals(P, cov.quads), 3)); geo.setAttribute('rest', restA);
@@ -1378,11 +1806,15 @@ const BODY = (() => {
         const m = new THREE.Mesh(geo, kitMaterial(id)); m.userData.part = 'kit'; m.userData.node = 'man.kit.' + id; g.add(m);
       }
     }
+    for (const id of suits) { const SH = shellSkin(); g.add(suitKit(id, KIT.items[id], SH || { pos: sk.pos }, sk, mode, mats)); }
+    for (const id of kitIds) if (KIT.items[id].rigid) { const SH = KIT.items[id].shell && shellSkin(); g.add(rigidKit(id, KIT.items[id], SH ? { pos: SH.pos, bp: SH.bp } : sk, mode, mats)); }
+    const helmeted = kitIds.some(id => KIT.items[id].rigid && KIT.items[id].rigid.bone === 'head');
     if (look) {
       const Jl = boneMaps(F, sk.bp);
       for (const kind of LOOK_KINDS) {
         const gid = look[kind]; if (!gid || !CL.items[gid] || CL.items[gid].kind !== kind || !CL.items[gid].vmap) continue;
         if (kind === 'hair' && look.headwear && CL.items[look.headwear]) continue;   // hair is taken as tucked under headwear (it would show through)
+        if (helmeted && /^(hair|headwear|headset|eyewear)$/.test(kind)) continue;   // under a full helmet (kit), these are not drawn
         const gm = garment(gid), P = placeGarment(gm, sex, sk.pos, nrm, null, Jl, null, null), Nn = triNormals(P, gm.tris), R = lookRender(gid), n = R.vmap.length;
         const pos = new Float32Array(3 * n), nor = new Float32Array(3 * n);
         for (let i = 0; i < n; i++) { const v = R.vmap[i]; for (let k = 0; k < 3; k++) { pos[3 * i + k] = P[3 * v + k]; nor[3 * i + k] = Nn[3 * v + k]; } }
@@ -1426,7 +1858,7 @@ const BODY = (() => {
       }
       joint(C7); joint(hipMid, 9); joint(eye, 9);
     }
-    g.userData.fit = { sex, bmi: F.bmi, mix: F.mix, kit: kitIds };
+    g.userData.fit = { sex, bmi: F.bmi, mix: F.mix, kit: kitIds, size: SHL ? SHL.size : null };
     return g;
   }
   // world positions of the posed skin (for tests and fit reports)
@@ -2123,70 +2555,63 @@ function pose(M) {
   return { T, H, H0, Sh, C, C0, Hc0, Hd, phi, dR, S0, base, seatY, seatFrontX: P.seatFront, hipU, dk, SEL, K, A, legZ, arms, E, shoe, ghZ, floorY: A.y - M.lateralmalleolusheight - shoe };
 }
 
+// Standing (the EOD operator): the same link lengths as the seated pose, the trunk upright, the legs straight under the
+// hips with the feet a little apart, and the arms hanging forward and out from the bulk of the suit
+function standPose(M) {
+  const S0p = pose(M), { H0, S0, C0, Hc0, SEL, ghZ } = S0p, shoe = 35, dR = 0, phi = rad(3);
+  const Lthigh = Math.hypot(S0p.K.x - S0p.H.x, S0p.K.y - S0p.H.y), Lshank = Math.hypot(S0p.A.x - S0p.K.x, S0p.A.y - S0p.K.y);
+  const hipY = shoe + M.lateralmalleolusheight + Lshank + Lthigh - 6, base = { x: -H0.x, y: hipY - H0.y };
+  const H = add2(base, H0), T = q => add2(H, rot(sub2(q, H0), dR)), Sh = T(S0), C = T(C0);
+  const Hd = (q, ph) => add2(C, rot(sub2(q, C0), dR - ph)), E = Hd({ x: C0.x + 0.57 * M.headlength, y: M.eyeheightsitting }, phi);
+  const K = { x: H.x + 8, y: H.y - Lthigh }, A = { x: K.x - 8, y: K.y - Lshank };
+  const legZ = Math.max(0.5 * M.hipbreadthsitting - 0.5 * M.thighclearance * 0.92, 0.35 * M.thighclearance) + 25;
+  const Lu = 0.82 * SEL, Lf = M.radialestylionlength, arms = {};
+  for (const s of [-1, 1]) {
+    const Sv = new V3(Sh.x, Sh.y, s * ghZ), Wt = Sv.clone().add(new V3(150, -0.9 * (Lu + Lf), s * 150)), ik = ik2(Sv, Wt, Lu, Lf, new V3(-1, 0, 0.6 * s).normalize());
+    arms[s] = { S: Sv, E: ik.E, W: ik.W, hand: { tip: ik.W.clone().add(new V3(70, -150, s * 10)), tilt: rad(-62) } };
+  }
+  return { T, H, H0, Sh, C, C0, Hc0, Hd, phi, dR, S0, base, seatY: null, seatFrontX: null, hipU: S0p.hipU, dk: S0p.dk, SEL, K, A, legZ, arms, E, shoe, ghZ, floorY: 0, stand: true };
+}
+
 const M = Object.fromEntries(SUBJ.dims.map((k, i) => [k, SUBJ.v[i]]));
 document.getElementById('cap').textContent = `ANSUR II subject ${SUBJ.id} · 50th percentile male stature · ${Math.round(M.stature)} mm`;
-const G = pose(M);
+const G = standPose(M);
 const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0.05, ...o });
 const mats = { wire: new THREE.LineBasicMaterial({ color: tok('--wire'), transparent: true, opacity: 0.78 }), mk: std(tok('--mk'), { roughness: 0.6 }), shoe: std('#3b434c', { roughness: 0.55 }), kb: std('#3a424a') };
-// the manikin as Synthetic 3D draws it: the fitted MakeHuman surface, dressed from the kit catalogue
-const view = { kit: 'mtp', mode: 'wire' };
-const model = new THREE.Group(), body = new THREE.Group(); model.add(body);
+// the manikin as Synthetic 3D draws it: the fitted MakeHuman surface in the EOD suit from the kit catalogue, standing
+const view = { mode: 'wire' };
+const model = new THREE.Group(), body = new THREE.Group(), robot = new THREE.Group(); model.add(body, robot);
 function dress() {
   for (const o of body.children.splice(0)) o.traverse(c => { if (c.geometry) c.geometry.dispose(); });
-  body.add(BODY.build(M, G, view.mode, mats, { sex: 'male', kit: view.kit }));
+  body.add(BODY.build(M, G, view.mode, mats, { sex: 'male', kit: 'eod' }));
 }
 dress();
-// the cockpit: Synthetic 3D's fast-jet template, drawn from the same data (core/environments.js) with its
-// ejection seat, rudder pedals at the toes, side-stick, throttle and the displays' bezels; as lines (Wire) or surfaces
-const cockpit = new THREE.Group(); model.add(cockpit);
-const Tb = q => add2(G.H, rot(sub2(q, G.H0), G.dR));
-const scrBox = (x, y, z, w, h, tilt, mat) => ({ k: 'box', x, y, z, d: 18, h, w, tilt, mat });
-const PRIMS = [
-  ...JET.roleFixtures,
-  ...HFE_ENV.ejectionSeat({ front: G.seatFrontX, depth: JW.seatDepth, width: JW.seatWidth, y: G.seatY, ang: G.dR, top: 900, headH: M.sittingheight - 0.5 * (M.tragiontopofhead + 105) - 40, at: (x, y) => { const q = Tb({ x, y }); return [q.x, q.y]; } }),
-  ...HFE_ENV.pedals(G.A.x + 0.75 * M.footlength, [-G.legZ, G.legZ]),
-  // side-stick and throttle (generic shapes), the two multifunction displays and the head-up display's combiner
-  ...[JW.objects[0], JW.objects[1]].flatMap((o, i) => [{ k: 'box', x: o.x, y: o.base + 10, z: o.z, d: 120, h: 20, w: 90, mat: 'black' }, { k: 'tube', pts: [[o.x, o.base + 20, o.z], [o.x + (i ? 0 : 8), o.base + (i ? 150 : 190), o.z]], r: i ? 22 : 17, mat: 'black' }]),
-  scrBox(-14, 783, -200, 263, 220, -10, 'cockpit2'), scrBox(-6, 783, -200, 171, 128, -10, 'lcd'), scrBox(-14, 783, 200, 263, 220, -10, 'cockpit2'), scrBox(-6, 783, 200, 171, 128, -10, 'lcd'),
-  { k: 'box', x: 60, y: 1075, z: 0, d: 4, h: 120, w: 154, tilt: 20, mat: 'glass' }
-];
-const ckMats = {}, ckCol = { cockpit: '#8a949e', cockpit2: '#9aa4ad', black: '#3a4148', yellow: '#d9a92a', lcd: '#2c4a40', seat: '#6d7a69', metal: '#a4adb5', glass: '#c9d6e0' };
-const ckMat = n => ckMats[n] || (ckMats[n] = n === 'glass' ? std(ckCol.glass, { transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, roughness: 0.1 }) : std(ckCol[n] || ckCol.cockpit, { side: THREE.DoubleSide }));
-const lineMat = { main: new THREE.LineBasicMaterial({ color: tok('--wire'), transparent: true, opacity: 0.34 }), fine: new THREE.LineBasicMaterial({ color: tok('--wire'), transparent: true, opacity: 0.2 }) };
-// the canopy as lines: its sill edge and a few hoops and meridians over the half ellipsoid
-function domeLines(f) {
-  const out = [], P = (u, t) => { const x = f.x + f.rx * Math.cos(u), k = Math.sin(u); return new V3(x, f.y + f.ry * k * Math.sin(t), f.rz * k * Math.cos(t)); };
-  for (const t of [0, 0.25, 0.5, 0.75, 1].map(v => v * Math.PI)) out.push(Array.from({ length: 49 }, (_, i) => P(i / 48 * Math.PI, t)));
-  return out.map(p => new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), lineMat.fine));
-}
-function drawCockpit() {
-  for (const o of cockpit.children.splice(0)) o.traverse(c => { if (c.geometry) c.geometry.dispose(); });
-  for (const f of PRIMS) {
-    if (view.mode === 'wire' && f.k === 'dome') { domeLines(f).forEach(l => cockpit.add(l)); continue; }
-    if (view.mode === 'wire' && f.k === 'plate') continue;   // the tub walls would hide nothing as lines; their sills show them
-    if (view.mode === 'wire' && f.k === 'tube') {   // a tube as its centre line
-      const P = f.pts.map(p => new V3(...p)), pts = P.length > 2 ? new THREE.CatmullRomCurve3(P, false, 'centripetal').getPoints(6 * P.length) : P;
-      cockpit.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), f.deco ? lineMat.fine : lineMat.main)); continue;
-    }
-    const m = HFE_ENV.object(THREE, f, ckMat);
-    if (view.mode !== 'wire') {
-      // the tub walls face inwards only, so the near wall drops out as the model turns (a cutaway, as in the tool)
-      if (f.k === 'plate') m.material = ckMats['front:' + f.mat] || (ckMats['front:' + f.mat] = std(ckCol[f.mat] || ckCol.cockpit));
-      cockpit.add(m); continue;
-    }
-    m.updateMatrix();
-    m.traverse(c => {
-      if (!c.isMesh) return;
-      const l = new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry, 35), f.deco ? lineMat.fine : lineMat.main);
-      c.updateMatrix(); l.applyMatrix4(c === m ? m.matrix : m.matrix.clone().multiply(c.matrix)); cockpit.add(l);
-      c.geometry.dispose();
-    });
+// the quadruped robot from Synthetic 3D's model library (pipeline/robot: mm, Y up, +X forward, feet on the floor), standing
+// beside the operator's right, facing the same way. Loaded after the manikin is drawn, and left out if it cannot be fetched.
+// Realistic shows its own neutral materials; Wireframe its feature edges.
+const ROBOT_URL = '/workspace/models/quadrupedTall.glb', ROBOT_AT = { x: 120, z: 950 };
+const robotLines = new THREE.LineBasicMaterial({ color: tok('--wire'), transparent: true, opacity: 0.5 });
+let robotSrc = null, robotEdges = null;
+function drawRobot() {
+  robot.clear(); if (!robotSrc) return;
+  if (view.mode !== 'wire') { robot.add(robotSrc); return; }
+  if (!robotEdges) {
+    robotEdges = new THREE.Group(); robotSrc.updateMatrixWorld(true);
+    robotSrc.traverse(c => { if (c.isMesh) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(c.geometry, 30), robotLines); l.applyMatrix4(c.matrixWorld); robotEdges.add(l); } });
   }
+  robot.add(robotEdges);
 }
-drawCockpit();
-const box = new THREE.Box3().setFromObject(model), ctr = box.getCenter(new V3());
-model.position.set(-ctr.x, -G.floorY, -ctr.z);
+robot.position.set(ROBOT_AT.x, G.floorY, ROBOT_AT.z);
+new GLTFLoader().load(ROBOT_URL, gl => { robotSrc = gl.scene; drawRobot(); }, undefined, () => {});
+// centre the model on the turntable, its floor on the rings
+let box, height;
+function place() {
+  model.position.set(0, 0, 0); box = new THREE.Box3().setFromObject(model); const ctr = box.getCenter(new V3());
+  // centred between the operator and the robot beside them, so the view does not move when the robot arrives
+  model.position.set(-ctr.x, -G.floorY, -ctr.z - ROBOT_AT.z / 2); height = Math.max(box.max.y - G.floorY, 1500);
+}
+place();
 const turn = new THREE.Group(); turn.add(model);
 // floor rings
 const floor = new THREE.Group(), fm = new THREE.LineBasicMaterial({ color: tok('--floor') });
@@ -2195,14 +2620,12 @@ const spokes = []; for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2
 floor.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(spokes), fm));
 turn.add(floor);
 
-for (const [id, key] of [['kit-seg', 'kit'], ['mode-seg', 'mode']]) {
-  const seg = document.getElementById(id);
-  seg.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    view[key] = b.dataset[key]; seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    dress(); drawCockpit(); draw();
-  });
-}
+const seg = document.getElementById('mode-seg');
+seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  view.mode = b.dataset.mode; seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  dress(); drawRobot(); draw();
+});
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -2211,11 +2634,10 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x8a949c, 1.25));
 const sun = new THREE.DirectionalLight(0xffffff, 1.35); sun.position.set(1800, 3200, 2600); scene.add(sun);
 const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-2500, 1200, -1500); scene.add(fill);
 const cam = new THREE.PerspectiveCamera(26, 1, 10, 20000);
-const height = box.max.y - G.floorY;
 function size() {
   const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); cam.aspect = w / h;
-  const fitH = height * 1.18, fitW = 2300, vfov = rad(cam.fov);
+  const fitH = height * 1.18, fitW = 2500, vfov = rad(cam.fov);
   const dist = Math.max(fitH / 2 / Math.tan(vfov / 2), fitW / 2 / (Math.tan(vfov / 2) * cam.aspect));
   const ty = height * 0.48;
   cam.position.set(0, ty + dist * 0.22, dist); cam.lookAt(0, ty, 0); cam.updateProjectionMatrix(); draw();
