@@ -394,7 +394,7 @@ details.card>summary .sub{font-weight:400;color:var(--muted);font-size:12px}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 5928df9adec7</span></footer>
+  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 4bc5c58de5b4</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -1179,7 +1179,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HTA;
 
 /* ---------------- SHERPA: hierarchical task analysis and human error prediction (SHR-01 to SHR-08) ----------------
-   Shared by the SHERPA tool (apps/sherpa/); no DOM, unit-tested in Node by tests/sherpa.test.js. Uses core/evidence.js
+   Shared by the SHERPA GUI (apps/sherpa/); no DOM, unit-tested in Node by tests/sherpa.test.js. Uses core/evidence.js
    for the inputs hash (inlined before this file by tools/build.py, or required in Node).
 
    The method is the Systematic Human Error Reduction and Prediction Approach (Embrey, 1986), as described in the open
@@ -1378,7 +1378,7 @@ const HFE_SHERPA = (() => {
     const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
     const s = summary(doc);
     return [
-      ['Tool', `HFE Lab SHERPA, build ${info.build || 'unknown'}`],
+      ['Tool', `HFE Lab SHERPA GUI, build ${info.build || 'unknown'}`],
       ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`],
       ['System and task', doc.system || 'Not recorded'],
       ...(doc.source ? [['Task analysis', `${doc.source.title || 'Untitled'} (.hta.json); inputs sha256 ${doc.source.inputsHash || 'not recorded'}`]] : []),
@@ -1390,7 +1390,7 @@ const HFE_SHERPA = (() => {
       ['Protective marking', doc.marking || 'Not set'],
       ['Generated', when]];
   }
-  const stampLine = (doc, info = {}) => `HFE Lab SHERPA build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${(info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString())).slice(0, 16).replace('T', ' ')} UTC`;
+  const stampLine = (doc, info = {}) => `HFE Lab SHERPA GUI build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${(info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString())).slice(0, 16).replace('T', ' ')} UTC`;
 
   /* ---------------- exports ---------------- */
   const COLS = [['num', 'Task step'], ['task', 'Task'], ['typeName', 'Behaviour'], ['mode', 'Error mode'], ['description', 'Error description'], ['consequence', 'Consequence'],
@@ -2880,7 +2880,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '5928df9adec7';
+const BUILD = '4bc5c58de5b4';
 const Q = HFE_HEART, SH = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
