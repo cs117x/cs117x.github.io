@@ -177,6 +177,234 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+/* ---------------- robot: a poseable quadruped robot (the model library's rigged quadruped) ----------------
+   Pure JavaScript with no dependencies (no DOM, no three.js), so it runs in the browser (inlined by tools/build.py at
+   __ROBOT__ in Synthetic 3D and on the landing page) and in Node for unit tests (tests/robot.test.js). SCN-08 in
+   docs/REQUIREMENTS.md.
+
+   The model is models/props/glb/quadruped.glb, built by pipeline/robot/build.py: nine segments (body, and a thigh and
+   a shin for each leg FL, FR, RL, RR) drawn in the standing assembly's pose, and in its scene extras `hfe.rig` the
+   joints that pipeline found from how the parts move between the four CAD assemblies: for each leg the hip pivot H,
+   the knee pivot K, the foot sphere (centre F, radius r), and an ab/adduction axis A (fore and aft, placed 100 mm
+   inboard of the leg, as the assemblies don't move the legs sideways). Also each segment's convex hull points, for
+   finding where the robot touches the floor.
+
+   Frame: millimetres, Y up, +X forward, +Z to the robot's right; the model's origin is under the body's centre, on
+   the floor. Joint angles are in degrees, three per leg:
+   - ab:   hip ab/adduction, + swings the leg outwards (away from the body), 0 with the leg in its own vertical plane.
+   - hip:  hip pitch, the thigh's angle from straight down (hip pivot to knee pivot), + with the knee forward. The legs
+           stand with their knees behind the hips, so standing angles are negative (about -62).
+   - knee: the knee's bend, the shin's angle (knee to foot centre) less the thigh's, + with the foot forward of the
+           thigh's line. 0 is a straight leg.
+   The body has no angles of its own: pose() settles the robot on the floor the way a rigid body comes to rest (its
+   centre of mass as low as it will go over what it touches), so the body's height, pitch and roll follow from the
+   legs. bodyTo() works the other way: it finds the leg angles that put the body at a chosen height, pitch and roll
+   with the feet kept where they stand.
+
+   Limits are indicative: set so the segments of this model don't pass through each other or the body, not taken from
+   any maker's data. Masses (for the centre of mass) are indicative shares too.
+*/
+const HFE_ROBOT = (() => {
+  const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  const LEGS = ['FL', 'FR', 'RL', 'RR'];
+  const LEG_NAMES = { FL: 'Front left', FR: 'Front right', RL: 'Rear left', RR: 'Rear right' };
+  const JOINTS = {
+    ab: { name: 'Hip ab/adduction', min: -20, max: 40, help: 'Swings the leg outwards (+) or in under the body (-)' },
+    hip: { name: 'Hip pitch', min: -140, max: 60, help: 'The thigh\'s angle from straight down; + brings the knee forward' },
+    knee: { name: 'Knee bend', min: 15, max: 160, help: 'The shin\'s bend from the thigh\'s line; 0 would be a straight leg' }
+  };
+  const BODY = {
+    height: { name: 'Body height', min: 0, max: 700, unit: 'mm', help: 'Height of the body\'s centre above the floor' },
+    pitch: { name: 'Body pitch', min: -30, max: 30, unit: '°', help: '+ raises the nose' },
+    roll: { name: 'Body roll', min: -25, max: 25, unit: '°', help: '+ lowers the right side' }
+  };
+  // shares of the robot's mass, for the centre of mass (indicative)
+  const MASS = { body: 0.7, thigh: 0.05, shin: 0.025 };
+  // poses: stand, crouch, tall and noseUp come from the four CAD assemblies (the rig carries them); sit and lie are ours
+  const POSE_NAMES = { stand: 'Stand', tall: 'Stand tall', crouch: 'Crouch', noseUp: 'Nose up', sit: 'Sit', lie: 'Lie down' };
+  const both = (front, rear) => ({ FL: { ...front }, FR: { ...front }, RL: { ...rear }, RR: { ...rear } });
+  const OWN_POSES = {
+    sit: both({ ab: 0, hip: -18, knee: 42 }, { ab: 0, hip: -95, knee: 158 }),
+    lie: both({ ab: 0, hip: -88, knee: 160 }, { ab: 0, hip: -88, knee: 160 })
+  };
+
+  /* ---------- 4×4 matrices, row-major arrays of 16 ---------- */
+  const I4 = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  function mul(A, B) {
+    const C = new Array(16).fill(0);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += A[4 * i + k] * B[4 * k + j]; C[4 * i + j] = s; }
+    return C;
+  }
+  const apply = (M, p) => [M[0] * p[0] + M[1] * p[1] + M[2] * p[2] + M[3], M[4] * p[0] + M[5] * p[1] + M[6] * p[2] + M[7], M[8] * p[0] + M[9] * p[1] + M[10] * p[2] + M[11]];
+  const trans = (x, y, z) => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z, 0, 0, 0, 1];
+  function rotX(t) { const c = Math.cos(t), s = Math.sin(t); return [1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1]; }
+  function rotZ(t) { const c = Math.cos(t), s = Math.sin(t); return [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; }
+  // a rotation R about the point p
+  const about = (R, p) => mul(trans(p[0], p[1], p[2]), mul(R, trans(-p[0], -p[1], -p[2])));
+  // rigid inverse
+  function inv(M) {
+    const R = [M[0], M[4], M[8], M[1], M[5], M[9], M[2], M[6], M[10]], t = [M[3], M[7], M[11]];
+    return [R[0], R[1], R[2], -(R[0] * t[0] + R[1] * t[1] + R[2] * t[2]), R[3], R[4], R[5], -(R[3] * t[0] + R[4] * t[1] + R[5] * t[2]),
+      R[6], R[7], R[8], -(R[6] * t[0] + R[7] * t[1] + R[8] * t[2]), 0, 0, 0, 1];
+  }
+  // three.js Matrix4.elements order (column-major)
+  const colMajor = M => [M[0], M[4], M[8], M[12], M[1], M[5], M[9], M[13], M[2], M[6], M[10], M[14], M[3], M[7], M[11], M[15]];
+  const clampTo = (v, j) => Math.min(j.max, Math.max(j.min, v));
+  const round = (v, n = 1) => Math.round(v * 10 ** n) / 10 ** n;
+
+  /* ---------- the rig ---------- */
+  // the rig from the GLB's scene extras (hfe.rig), with its hull points unpacked
+  function load(raw) {
+    if (!raw || !raw.legs || !LEGS.every(l => raw.legs[l])) throw new Error('not a quadruped rig');
+    const hull = {};
+    for (const [seg, flat] of Object.entries(raw.hull || {})) { const P = []; for (let i = 0; i < flat.length; i += 3) P.push([flat[i], flat[i + 1], flat[i + 2]]); hull[seg] = P; }
+    const poses = { ...raw.poses, ...OWN_POSES };
+    return { legs: raw.legs, centroid: raw.centroid || {}, hull, poses, segs: ['body', ...LEGS.flatMap(l => ['thigh_' + l, 'shin_' + l])] };
+  }
+  const copy = a => Object.fromEntries(LEGS.map(l => [l, { ab: a[l].ab, hip: a[l].hip, knee: a[l].knee }]));
+  const rest = rig => Object.fromEntries(LEGS.map(l => [l, { ab: 0, hip: rig.legs[l].hip, knee: rig.legs[l].knee }]));
+  function preset(rig, name) { const p = rig.poses[name]; if (!p) throw new Error('no pose ' + name); return clamp(copy(p)); }
+  // every angle inside its limits; returns a new set of angles
+  function clamp(a) { return Object.fromEntries(LEGS.map(l => [l, { ab: round(clampTo(+a[l].ab || 0, JOINTS.ab), 2), hip: round(clampTo(+a[l].hip, JOINTS.hip), 2), knee: round(clampTo(+a[l].knee, JOINTS.knee), 2) }])); }
+  // joints outside their limits: [{ leg, joint, value, min, max }]
+  const outside = a => LEGS.flatMap(l => Object.entries(JOINTS).filter(([k, j]) => a[l][k] < j.min - 1e-9 || a[l][k] > j.max + 1e-9).map(([k, j]) => ({ leg: l, joint: k, value: a[l][k], min: j.min, max: j.max })));
+  // the name of the pose these angles are (within 0.5°), or ''
+  function nameOf(rig, a) {
+    for (const [k, p] of Object.entries(rig.poses)) if (LEGS.every(l => ['ab', 'hip', 'knee'].every(j => Math.abs(clampTo(p[l][j], JOINTS[j]) - a[l][j]) < 0.5))) return k;
+    return '';
+  }
+
+  /* ---------- forward kinematics, in the body's frame ---------- */
+  // each segment's matrix in the body frame (rest pose = identity)
+  function local(rig, a) {
+    const M = { body: I4() };
+    for (const l of LEGS) {
+      const L = rig.legs[l], q = a[l];
+      // a turn about +X moves a leg's foot towards -Z: outwards for a left leg (side -1), inwards for a right one
+      const thigh = mul(about(rotX(-L.side * q.ab * D2R), L.A), about(rotZ((q.hip - L.hip) * D2R), L.H));
+      M['thigh_' + l] = thigh;
+      M['shin_' + l] = mul(thigh, about(rotZ((q.knee - L.knee) * D2R), L.K));
+    }
+    return M;
+  }
+  // the foot sphere centres in the body frame
+  const feetLocal = (rig, M) => Object.fromEntries(LEGS.map(l => [l, apply(M['shin_' + l], rig.legs[l].F)]));
+  function comLocal(rig, M) {
+    let w = 0; const c = [0, 0, 0];
+    for (const s of rig.segs) {
+      const m = s === 'body' ? MASS.body : s.startsWith('thigh') ? MASS.thigh : MASS.shin, p = apply(M[s], rig.centroid[s] || [0, 0, 0]);
+      c[0] += m * p[0]; c[1] += m * p[1]; c[2] += m * p[2]; w += m;
+    }
+    return c.map(v => v / w);
+  }
+
+  /* ---------- settling on the floor ---------- */
+  // up direction (in the body frame) from two tilts
+  function upOf(p, q) { const u = [Math.tan(p), 1, Math.tan(q)], n = Math.hypot(...u); return u.map(v => v / n); }
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // a rotation taking unit vector u to +Y, the shortest way (so the heading is kept)
+  function toUp(u) {
+    const ax = [-u[2], 0, u[0]], s = Math.hypot(ax[0], ax[2]), c = u[1];
+    if (s < 1e-12) return I4();
+    const [x, , z] = ax.map(v => v / s), t = 1 - c;
+    // Rodrigues about (x, 0, z) by angle with sin s, cos c
+    return [t * x * x + c, -s * z, t * x * z, 0,
+      s * z, c, -s * x, 0,
+      t * x * z, s * x, t * z * z + c, 0,
+      0, 0, 0, 1];
+  }
+  // the points that can touch the floor: hull points of every segment, and the foot spheres (as centre and radius)
+  function support(rig, M) {
+    const pts = [];
+    for (const s of rig.segs) for (const p of rig.hull[s] || []) pts.push(apply(M[s], p));
+    const feet = feetLocal(rig, M);
+    return { pts, feet };
+  }
+  // height of the centre of mass above the lowest point, with "up" being u in the body frame
+  function heightOver(u, com, S) {
+    let lo = Infinity;
+    for (const p of S.pts) { const v = dot(p, u); if (v < lo) lo = v; }
+    for (const l of LEGS) { const v = dot(S.feet[l], u) - S.r[l]; if (v < lo) lo = v; }
+    return dot(com, u) - lo;
+  }
+  /* Settle: the robot comes to rest where its centre of mass is lowest over what it touches, found by a pattern search
+     on the two tilts from upright (a local minimum, so it rests on its feet, or its body, rather than tipping over). */
+  function settle(rig, M) {
+    const com = comLocal(rig, M), S = support(rig, M); S.r = Object.fromEntries(LEGS.map(l => [l, rig.legs[l].r]));
+    let p = 0, q = 0, best = heightOver(upOf(p, q), com, S), step = 0.02;
+    while (step > 2e-5) {
+      let moved = false;
+      for (const [dp, dq] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
+        if (Math.abs(p + dp) > 1.2 || Math.abs(q + dq) > 1.2) continue;
+        const h = heightOver(upOf(p + dp, q + dq), com, S);
+        if (h < best - 1e-9) { best = h; p += dp; q += dq; moved = true; break; }
+      }
+      if (!moved) step /= 2;
+    }
+    const u = upOf(p, q), R = toUp(u);
+    // the lowest point to the floor, and the point under the body's middle (the model's origin) over the origin
+    let lo = Infinity;
+    for (const pt of S.pts) lo = Math.min(lo, dot(pt, u));
+    for (const l of LEGS) lo = Math.min(lo, dot(S.feet[l], u) - S.r[l]);
+    const c0 = apply(R, [0, 0, 0]);
+    return mul(trans(-c0[0], -lo, -c0[2]), R);
+  }
+
+  /* ---------- pose ---------- */
+  /* The robot at these joint angles, resting on the floor: { mats: { seg: world matrix (row-major 16) }, col: { seg: the
+     same, three.js order }, feet: { leg: foot centre }, body: { height, pitch, roll }, onFloor: [legs touching],
+     bodyDown: body touching the floor, com, out: joints outside their limits }. */
+  function pose(rig, angles) {
+    const a = copy(angles), M = local(rig, a), W = settle(rig, M), mats = {}, col = {};
+    for (const s of rig.segs) { mats[s] = mul(W, M[s]); col[s] = colMajor(mats[s]); }
+    const feet = Object.fromEntries(Object.entries(feetLocal(rig, M)).map(([l, p]) => [l, apply(W, p)]));
+    const onFloor = LEGS.filter(l => feet[l][1] - rig.legs[l].r < 2);
+    let bodyLo = Infinity; for (const p of rig.hull.body || []) bodyLo = Math.min(bodyLo, apply(W, p)[1]);
+    return { mats, col, feet, onFloor, bodyDown: bodyLo < 2, com: apply(W, comLocal(rig, M)), body: bodyOf(rig, W), W, out: outside(a) };
+  }
+  // the body's height (its centroid above the floor), pitch (+ nose up) and roll (+ right side down) from its world matrix
+  function bodyOf(rig, W) {
+    const c = apply(W, rig.centroid.body || [0, 0, 0]);
+    return { height: round(c[1]), pitch: round(Math.asin(Math.max(-1, Math.min(1, W[4]))) * R2D), roll: round(Math.asin(Math.max(-1, Math.min(1, -W[6]))) * R2D) };
+  }
+
+  /* ---------- inverse kinematics ---------- */
+  // the angles that put leg l's foot centre at p (body frame); null if out of reach
+  function legIK(rig, l, p) {
+    const L = rig.legs[l], d = L.H[2] - L.A[2], Y = p[1] - L.A[1], Z = p[2] - L.A[2], r2 = Y * Y + Z * Z;
+    if (r2 <= d * d) return null;
+    const yl = -Math.sqrt(r2 - d * d), th = Math.atan2(Z, Y) - Math.atan2(d, yl);
+    const ab = -th * R2D / L.side;
+    // in the leg's plane: two links, hip to knee and knee to foot
+    const L1 = Math.hypot(L.K[0] - L.H[0], L.K[1] - L.H[1]), L2 = Math.hypot(L.F[0] - L.K[0], L.F[1] - L.K[1]);
+    const qx = p[0] - L.H[0], qy = L.A[1] + yl - L.H[1], D = Math.hypot(qx, qy);
+    const ck = (D * D - L1 * L1 - L2 * L2) / (2 * L1 * L2);
+    if (ck > 1 || ck < -1) return null;
+    const k = Math.acos(ck), g = Math.atan2(qx, -qy), hip = g - Math.atan2(L2 * Math.sin(k), L1 + L2 * Math.cos(k));
+    return { ab: round(ab, 2), hip: round(hip * R2D, 2), knee: round(k * R2D, 2) };
+  }
+  /* The leg angles that put the body at { height, pitch, roll } (any left out keep their present value) over the feet
+     where they stand now. Returns { angles, ok, reach: legs out of reach, clamped: joints held at a limit }. */
+  function bodyTo(rig, angles, target) {
+    const now = pose(rig, angles), b = { ...now.body, ...target };
+    // the body's new world matrix: its centroid kept over the same spot, at the new height, pitch and roll
+    const c = rig.centroid.body || [0, 0, 0], W0 = now.W, cw = apply(W0, c);
+    const R = mul(rotZ(b.pitch * D2R), rotX(b.roll * D2R)), Rc = apply(R, c);
+    const W = mul(trans(cw[0] - Rc[0], b.height - Rc[1], cw[2] - Rc[2]), R), Wi = inv(W);
+    const out = copy(angles), reach = [];
+    for (const l of LEGS) {
+      const f = now.feet[l], target = apply(Wi, [f[0], rig.legs[l].r, f[2]]), q = legIK(rig, l, target);
+      if (q) out[l] = q; else reach.push(l);
+    }
+    const clamped = outside(out);
+    return { angles: clamp(out), ok: !reach.length && !clamped.length, reach, clamped };
+  }
+
+  return { LEGS, LEG_NAMES, JOINTS, BODY, MASS, POSE_NAMES, OWN_POSES, load, rest, preset, clamp, outside, nameOf, local, pose, bodyTo, legIK,
+    mul, apply, inv, rotX, rotZ, trans, colMajor };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ROBOT;
+
 const SUBJ = {"id":13684,"dims":["stature","sittingheight","eyeheightsitting","shoulderheightsitting","cervicaleheightsitting","elbowrestheight","shoulderelbowlength","radialestylionlength","handlength","poplitealheight","kneeheightsitting","buttockkneelength","buttockpopliteallength","thighclearance","lateralmalleolusheight","footlength","footbreadthhorizontal","biacromialbreadth","bideltoidbreadth","hipbreadthsitting","buttockdepth","chestdepth","abdominalextensiondepthsitting","headlength","headbreadth","tragiontopofhead","weightkg"],"v":[1754.0,917.0,808.0,600.0,692.0,235.0,368.0,271.0,190.0,402.0,560.0,615.0,474.0,190.0,74.0,274.0,114.0,443.0,553.0,435.0,253.0,282.0,280.0,205.0,156.0,130.0,101.4]};
 /* ---------------- mesh data unpacking ----------------
    The built pages carry the generated mesh arrays packed by tools/pack_mesh.py: "~" + k + base64 of raw deflate data,
@@ -2958,10 +3186,10 @@ function tablet() {
   return grp;
 }
 dress();
-// the quadruped robot from Synthetic 3D's model library (pipeline/robot: mm, Y up, +X forward, feet on the floor), standing
-// beside the operator's right, facing the same way. Loaded after the manikin is drawn, and left out if it cannot be fetched.
+// the quadruped robot from Synthetic 3D's model library (pipeline/robot: mm, Y up, +X forward, feet on the floor), beside
+// the operator's right, facing the same way, posed nose up by its rig (core/robot.js). Loaded after the manikin is drawn, and left out if it cannot be fetched.
 // Realistic shows its own neutral materials; Wireframe its feature edges.
-const ROBOT_URL = '/workspace/models/quadrupedTall.glb', ROBOT_AT = { x: 120, z: 950 };
+const ROBOT_URL = '/workspace/models/quadruped.glb', ROBOT_AT = { x: 120, z: 950 };
 const robotLines = new THREE.LineBasicMaterial({ color: tok('--wire'), transparent: true, opacity: 0.5 });
 let robotSrc = null, robotEdges = null;
 function drawRobot() {
@@ -2974,7 +3202,15 @@ function drawRobot() {
   robot.add(robotEdges);
 }
 robot.position.set(ROBOT_AT.x, G.floorY, ROBOT_AT.z);
-new GLTFLoader().load(ROBOT_URL, gl => { robotSrc = gl.scene; drawRobot(); }, undefined, () => {});
+const ROBOT_POSE = 'noseUp';
+new GLTFLoader().load(ROBOT_URL, gl => {
+  robotSrc = gl.scene;
+  try {
+    const rig = HFE_ROBOT.load(robotSrc.userData.hfe.rig), P = HFE_ROBOT.pose(rig, HFE_ROBOT.preset(rig, ROBOT_POSE));
+    robotSrc.traverse(o => { if (o.isMesh && P.col[o.name]) { o.matrixAutoUpdate = false; o.matrix.fromArray(P.col[o.name]); } });
+  } catch { /* drawn as modelled, standing */ }
+  drawRobot();
+}, undefined, () => {});
 // centre the model on the turntable, its floor on the rings
 let box, height;
 function place() {
