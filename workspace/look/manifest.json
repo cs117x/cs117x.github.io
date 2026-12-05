@@ -94,6 +94,69 @@
     "sha256": "a2ca9ae89dfe7b8e2e5e92f0aa43467845417de8a50205b5852ef0d57c7624f9",
     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_table_001/wood_table_001_rough_1k.jpg"
    }
+  },
+  "cloth": {
+   "id": "stretch_poplin",
+   "name": "Stretch Poplin",
+   "authors": [
+    "colormass",
+    "Rico Cilliers"
+   ],
+   "page": "https://polyhaven.com/a/stretch_poplin",
+   "normal": {
+    "file": "stretch_poplin_nor_gl_1k.jpg",
+    "bytes": 582698,
+    "sha256": "a94ae78f3e4726bc6ce7d4eee75dc6c54af270579ab26405a972814789fbe4cf",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stretch_poplin/stretch_poplin_nor_gl_1k.jpg"
+   },
+   "rough": {
+    "file": "stretch_poplin_rough_1k.jpg",
+    "bytes": 662992,
+    "sha256": "da4e8fd6176241d072616018c0ef8eec58880609658ed103f9f324d2b0331ad2",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stretch_poplin/stretch_poplin_rough_1k.jpg"
+   }
+  },
+  "suede": {
+   "id": "scuba_suede",
+   "name": "Scuba Suede",
+   "authors": [
+    "colormass",
+    "Rico Cilliers"
+   ],
+   "page": "https://polyhaven.com/a/scuba_suede",
+   "normal": {
+    "file": "scuba_suede_nor_gl_1k.jpg",
+    "bytes": 903089,
+    "sha256": "7b2a30665892b7e02d309487a5f7729adc8ddf46fe12086cb14a2917a4b7a68e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/scuba_suede/scuba_suede_nor_gl_1k.jpg"
+   },
+   "rough": {
+    "file": "scuba_suede_rough_1k.jpg",
+    "bytes": 903324,
+    "sha256": "4f920efccd7183340039dbccacdaab795ecb368a4d42801df586567adc2ece7e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/scuba_suede/scuba_suede_rough_1k.jpg"
+   }
+  },
+  "linen": {
+   "id": "rough_linen",
+   "name": "Rough Linen",
+   "authors": [
+    "colormass",
+    "Rico Cilliers"
+   ],
+   "page": "https://polyhaven.com/a/rough_linen",
+   "normal": {
+    "file": "rough_linen_nor_gl_1k.jpg",
+    "bytes": 916843,
+    "sha256": "e2402166d1a489f7414814e69e1836ab672aa24e30bec2d41fea356f81687e53",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_nor_gl_1k.jpg"
+   },
+   "rough": {
+    "file": "rough_linen_rough_1k.jpg",
+    "bytes": 1083725,
+    "sha256": "734ad6718841a6e296aacaa6e9ee2e1686eed5f62bb8d71c915c5605e162bcb4",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_rough_1k.jpg"
+   }
   }
  }
 }
