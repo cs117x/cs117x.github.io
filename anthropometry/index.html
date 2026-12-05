@@ -1,1 +1,18 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic 3D</title><meta name="robots" content="noindex"><link rel="canonical" href="/workspace/"><meta http-equiv="refresh" content="0; url=/workspace/"><script>try { var q = location.search; location.replace("/workspace/" + (q === "?" ? "" : q) + location.hash); } catch (e) {}</script></head><body style="font:15px system-ui,sans-serif;margin:40px">This tool is now <a href="/workspace/">Synthetic 3D</a>.</body></html>
+<!doctype html><html lang="en"><head><script>// Desktop only (Dylan, 2026-12-05): the tools need a mouse and a large screen, so on a phone or small tablet every
+// public page shows only this notice. The test is the device's screen, not the window, so a narrowed desktop window
+// still works: at least 1280 x 720 CSS pixels, which a full HD (1920 x 1080) display gives at up to 150% scaling.
+// window.stop() halts the rest of the page, so the 3D libraries and models are never fetched on a phone.
+(function () {
+  var s = window.screen || {}, a = Math.max(s.width || 0, s.height || 0), b = Math.min(s.width || 0, s.height || 0);
+  if (!a || (a >= 1280 && b >= 720) || /[?&]desktop=1/.test(location.search)) return;
+  try { window.stop(); } catch (e) {}
+  document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>HFE Lab: desktop only</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><style>'
+    + 'html,body{margin:0;height:100%;background:#fff;color:#1c2530;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}'
+    + 'main{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:32px max(24px,env(safe-area-inset-left,0px));max-width:30rem;margin:0 auto}'
+    + '.m{font-weight:700;color:#1f5a8a;font-size:15px}h1{font-size:26px;line-height:1.2;font-weight:600;margin:0}p{margin:0;font-size:15px;line-height:1.5;color:#5b6672}'
+    + '</style></head><body><main id="hfe-gate"><div class="m">HFE Lab</div><h1>Open HFE Lab on a desktop or laptop.</h1>'
+    + '<p>These tools need a mouse and a screen of at least 1920 × 1080. They are not built for phones or small tablets.</p>'
+    + '<p>hfe-lab.dev</p></main></body>';
+})();
+</script><meta charset="utf-8"><title>Synthetic 3D</title><meta name="robots" content="noindex"><link rel="canonical" href="/workspace/"><meta http-equiv="refresh" content="0; url=/workspace/"><script>try { var q = location.search; location.replace("/workspace/" + (q === "?" ? "" : q) + location.hash); } catch (e) {}</script></head><body style="font:15px system-ui,sans-serif;margin:40px">This tool is now <a href="/workspace/">Synthetic 3D</a>.</body></html>

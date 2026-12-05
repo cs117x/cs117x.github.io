@@ -1,6 +1,23 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script>// Desktop only (Dylan, 2026-12-05): the tools need a mouse and a large screen, so on a phone or small tablet every
+// public page shows only this notice. The test is the device's screen, not the window, so a narrowed desktop window
+// still works: at least 1280 x 720 CSS pixels, which a full HD (1920 x 1080) display gives at up to 150% scaling.
+// window.stop() halts the rest of the page, so the 3D libraries and models are never fetched on a phone.
+(function () {
+  var s = window.screen || {}, a = Math.max(s.width || 0, s.height || 0), b = Math.min(s.width || 0, s.height || 0);
+  if (!a || (a >= 1280 && b >= 720) || /[?&]desktop=1/.test(location.search)) return;
+  try { window.stop(); } catch (e) {}
+  document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>HFE Lab: desktop only</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><style>'
+    + 'html,body{margin:0;height:100%;background:#fff;color:#1c2530;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}'
+    + 'main{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:32px max(24px,env(safe-area-inset-left,0px));max-width:30rem;margin:0 auto}'
+    + '.m{font-weight:700;color:#1f5a8a;font-size:15px}h1{font-size:26px;line-height:1.2;font-weight:600;margin:0}p{margin:0;font-size:15px;line-height:1.5;color:#5b6672}'
+    + '</style></head><body><main id="hfe-gate"><div class="m">HFE Lab</div><h1>Open HFE Lab on a desktop or laptop.</h1>'
+    + '<p>These tools need a mouse and a screen of at least 1920 × 1080. They are not built for phones or small tablets.</p>'
+    + '<p>hfe-lab.dev</p></main></body>';
+})();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HFE Lab</title>
@@ -20,7 +37,7 @@
 <meta property="og:image:alt" content="HFE Lab, with a wireframe manikin seated on a stool">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-/* Layout: two-column holding page. Tool names, status and links left, slowly turning manikin of an arctic Royal Marine driving a quadruped robot from a rugged tablet, right. */
+/* Layout: two-column holding page. Tool names grouped by purpose, maturity dials and links left, slowly turning manikin of an arctic Royal Marine driving a quadruped robot from a rugged tablet, right. */
 :root{
   --bg:#ffffff; --ink:#1c2530; --muted:#5b6672; --faint:#8a949e; --rule:#e1e5ea; --accent:#1f5a8a; --card:#f6f8fa; --wire:#5a7691; --floor:#dfe4e9; --mk:#b7c1ca;
   --f:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;
@@ -38,10 +55,19 @@ h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;te
 .card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .card .t{font-size:16px;font-weight:600;flex:1;min-width:0}
 .card .go{font-size:15px;font-weight:600;color:var(--accent)}
-.cards{display:flex;flex-direction:column;gap:8px;max-width:460px;margin-top:28px}
-.badge{font-size:11.5px;font-weight:600;border-radius:3px;padding:0 6px;line-height:18px;white-space:nowrap}
-.badge.live{background:#e7f3ea;color:#2b7a43}
-.badge.dev{background:#fbf0de;color:#8a5400}
+.cards{display:flex;flex-direction:column;gap:8px;max-width:460px;margin-top:20px}
+.grp{margin:14px 0 0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.grp:first-child{margin-top:0}
+/* Maturity dial: five discrete stages (Planned, In development, Early release, Beta, Mature) as a segmented arc, lit up to the tool's stage */
+.mat{display:inline-flex;width:132px;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.dial{--n:1;--c:#9aa3ad;width:30px;height:15px;flex:none;border-radius:15px 15px 0 0;
+  background:conic-gradient(from -90deg at 50% 100%,var(--c) 0 calc(var(--n)*36deg),#dde2e7 0 180deg,transparent 0);
+  -webkit-mask:radial-gradient(circle at 50% 100%,transparent 0 8px,#000 8.5px),repeating-conic-gradient(from -90deg at 50% 100%,#000 0 33deg,transparent 0 36deg);
+  -webkit-mask-composite:source-in;mask:radial-gradient(circle at 50% 100%,transparent 0 8px,#000 8.5px),repeating-conic-gradient(from -90deg at 50% 100%,#000 0 33deg,transparent 0 36deg);mask-composite:intersect}
+.dial.s1{--n:1;--c:#9aa3ad}.dial.s2{--n:2;--c:#d9822b}.dial.s3{--n:3;--c:#d4ac0d}.dial.s4{--n:4;--c:#7cb342}.dial.s5{--n:5;--c:#2b8a43}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:24px 0 0;max-width:460px;padding:0;list-style:none;font-size:11.5px;color:var(--faint)}
+.key li{display:inline-flex;align-items:center;gap:5px}
+.key .dial{width:20px;height:10px;-webkit-mask:radial-gradient(circle at 50% 100%,transparent 0 5px,#000 5.5px),repeating-conic-gradient(from -90deg at 50% 100%,#000 0 32deg,transparent 0 36deg);-webkit-mask-composite:source-in;mask:radial-gradient(circle at 50% 100%,transparent 0 5px,#000 5.5px),repeating-conic-gradient(from -90deg at 50% 100%,#000 0 32deg,transparent 0 36deg);mask-composite:intersect}
 .card.dev{background:transparent}
 .alt{margin:14px 0 0;font-size:13px}
 .alt a{color:var(--accent);font-weight:600}
@@ -81,15 +107,25 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
   <section class="intro">
     <div class="mark">HFE Lab</div>
     <h1>Human factors engineering tools.</h1>
+    <ul class="key" aria-label="Maturity stages">
+      <li title="Scoped, not started"><span class="dial s1" aria-hidden="true"></span>Planned</li>
+      <li title="Being built; not ready to use"><span class="dial s2" aria-hidden="true"></span>In development</li>
+      <li title="Usable now; features and file formats may still change"><span class="dial s3" aria-hidden="true"></span>Early release</li>
+      <li title="Feature-complete for its purpose and in regular use; outputs still being checked against sources and real cases"><span class="dial s4" aria-hidden="true"></span>Beta</li>
+      <li title="Stable, with outputs validated"><span class="dial s5" aria-hidden="true"></span>Mature</li>
+    </ul>
     <div class="cards">
-      <a class="card" href="/workspace/"><span class="t">Synthetic 3D</span><span class="badge live">Live</span><span class="go" aria-hidden="true">→</span></a>
-      <a class="card" href="/sysml/"><span class="t">SysML v2 Editor</span><span class="badge dev">Preview</span><span class="go" aria-hidden="true">→</span></a>
-      <a class="card" href="/hmi/"><span class="t">HMI Builder</span><span class="badge dev">Preview</span><span class="go" aria-hidden="true">→</span></a>
-      <a class="card" href="/hta/"><span class="t">HTA Editor</span><span class="badge dev">Preview</span><span class="go" aria-hidden="true">→</span></a>
-      <a class="card" href="/sherpa/"><span class="t">SHERPA GUI</span><span class="badge dev">Preview</span><span class="go" aria-hidden="true">→</span></a>
-      <a class="card" href="/heart/"><span class="t">HEART</span><span class="badge dev">Preview</span><span class="go" aria-hidden="true">→</span></a>
-      <a class="card" href="/fram/"><span class="t">FRAM</span><span class="badge dev">Preview</span><span class="go" aria-hidden="true">→</span></a>
-      <a class="card dev" href="/ui-components/"><span class="t">UI Components Library</span><span class="badge dev">In development</span><span class="go" aria-hidden="true">→</span></a>
+      <h2 class="grp">Physical ergonomics</h2>
+      <a class="card" href="/workspace/"><span class="t">Synthetic 3D</span><span class="mat" title="Maturity: stage 4 of 5"><span class="dial s4" aria-hidden="true"></span>Beta</span><span class="go" aria-hidden="true">→</span></a>
+      <h2 class="grp">Systems engineering and interface design</h2>
+      <a class="card" href="/sysml/"><span class="t">SysML v2 Editor</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
+      <a class="card" href="/hmi/"><span class="t">HMI Builder</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
+      <a class="card dev" href="/ui-components/"><span class="t">UI Components Library</span><span class="mat" title="Maturity: stage 2 of 5"><span class="dial s2" aria-hidden="true"></span>In development</span><span class="go" aria-hidden="true">→</span></a>
+      <h2 class="grp">Task analysis and human error</h2>
+      <a class="card" href="/hta/"><span class="t">HTA Editor</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
+      <a class="card" href="/sherpa/"><span class="t">SHERPA GUI</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
+      <a class="card" href="/heart/"><span class="t">HEART</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
+      <a class="card" href="/fram/"><span class="t">FRAM</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
     </div>
     <p class="alt"><a href="/workspace/workspace-visualisation-offline.html" download="synthetic-3d-offline.html">Download Synthetic 3D for offline use</a></p>
   </section>

@@ -1,4 +1,21 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="swf-models" content="models/"><meta name="hfe-look" content="look/"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f5a8a"><title>Synthetic 3D</title><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<!doctype html><html lang="en"><head><script>// Desktop only (Dylan, 2026-12-05): the tools need a mouse and a large screen, so on a phone or small tablet every
+// public page shows only this notice. The test is the device's screen, not the window, so a narrowed desktop window
+// still works: at least 1280 x 720 CSS pixels, which a full HD (1920 x 1080) display gives at up to 150% scaling.
+// window.stop() halts the rest of the page, so the 3D libraries and models are never fetched on a phone.
+(function () {
+  var s = window.screen || {}, a = Math.max(s.width || 0, s.height || 0), b = Math.min(s.width || 0, s.height || 0);
+  if (!a || (a >= 1280 && b >= 720) || /[?&]desktop=1/.test(location.search)) return;
+  try { window.stop(); } catch (e) {}
+  document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>HFE Lab: desktop only</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><style>'
+    + 'html,body{margin:0;height:100%;background:#fff;color:#1c2530;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}'
+    + 'main{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:32px max(24px,env(safe-area-inset-left,0px));max-width:30rem;margin:0 auto}'
+    + '.m{font-weight:700;color:#1f5a8a;font-size:15px}h1{font-size:26px;line-height:1.2;font-weight:600;margin:0}p{margin:0;font-size:15px;line-height:1.5;color:#5b6672}'
+    + '</style></head><body><main id="hfe-gate"><div class="m">HFE Lab</div><h1>Open HFE Lab on a desktop or laptop.</h1>'
+    + '<p>These tools need a mouse and a screen of at least 1920 × 1080. They are not built for phones or small tablets.</p>'
+    + '<p>hfe-lab.dev</p></main></body>';
+})();
+</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="swf-models" content="models/"><meta name="hfe-look" content="look/"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f5a8a"><title>Synthetic 3D</title><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: Blender-style workspace with a CAD ribbon. Menu bar; ribbon of grouped, labelled tools (Fit model, Layout, Inspect,
