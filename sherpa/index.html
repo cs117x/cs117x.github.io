@@ -1,6 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow, noarchive"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f5a8a"><title>SHERPA</title></head><body>
 <meta name="hfe-workspace" content="/workspace/">
 <meta name="hfe-sysml" content="/sysml/">
+<meta name="hfe-hta" content="/hta/">
+<meta name="hfe-heart" content="/heart/">
 <style>
 /* Layout: the hierarchical task analysis as an outline on the left; the SHERPA table, the HTA diagram or the summary in
    the middle; the inspector (task, links, analysis, problems) on the right; top bar with file and export actions.
@@ -250,10 +252,12 @@ h4:first-child{margin-top:0}
     <span class="logo" id="logo"><i></i>HFE Lab</span>
     <span class="app">SHERPA</span>
     <button class="tb" id="f-new" title="New analysis"><svg class="i"><use href="#i-new"/></svg>New</button>
-    <button class="tb" id="f-open" title="Open a .sherpa.json file (Ctrl+O)"><svg class="i"><use href="#i-open"/></svg>Open</button>
+    <button class="tb" id="f-open" title="Open a .sherpa.json analysis, or a .hta.json task analysis to analyse (Ctrl+O)"><svg class="i"><use href="#i-open"/></svg>Open</button>
     <button class="tb" id="f-save" title="Save as .sherpa.json (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg>Save</button>
     <button class="tb" id="f-example" title="Load the example: responding to a lost datalink at an RPAS ground control station">Example</button>
     <button class="tb" id="f-paste" title="Paste an HTA as text (numbered or indented), or copy this one out">HTA as text</button>
+    <button class="tb" id="to-hta" title="Edit the task analysis in the HTA editor: plans, actors, equipment, times. Analyse in SHERPA there brings it back with these errors kept.">Edit in HTA ▸</button>
+    <button class="tb" id="to-heart" title="Quantify these errors with HEART: opens HEART with this analysis, keeping any quantification already done on its errors">Quantify in HEART ▸</button>
     <span class="tb-sep"></span>
     <button class="tb" id="x-report" title="Preview the report, then print it or save it as PDF"><svg class="i"><use href="#i-doc"/></svg>Report</button>
     <button class="tb" id="x-menu" title="Export: Word, Excel, CSV, SysML v2" aria-haspopup="true">Export ▾</button>
@@ -305,7 +309,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 2fd60ba1175c</span></footer>
+  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 5da1dac3ec47</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -314,6 +318,7 @@ h4:first-child{margin-top:0}
   <button data-x="csv" role="menuitem"><span>CSV table</span><small>The SHERPA table only</small></button>
   <button data-x="svg" role="menuitem"><span>HTA diagram (.svg)</span><small>For a report figure</small></button>
   <button data-x="sysml" role="menuitem"><span>SysML v2 (.sysml)</span><small>The HTA as nested actions, with links to 3D</small></button>
+  <button data-x="hta" role="menuitem"><span>Task analysis (.hta.json)</span><small>The HTA alone, for the HTA editor and the other method tools</small></button>
   <button data-x="html" role="menuitem"><span>Report as a web page (.html)</span><small>The print preview, as a file</small></button>
 </div>
 
@@ -500,6 +505,619 @@ const HFE_EVIDENCE = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
+/* ---------------- Office files: Excel workbooks and Word documents, written without a library ----------------
+   Shared by the method tools (SHERPA, the HTA editor, ...); no DOM, works in Node. Moved out of core/sherpa.js unchanged,
+   so SHERPA's files keep their bytes: a ZIP with every entry stored; a workbook of inline-string sheets (header row
+   frozen and filtered, A4 landscape, the protective marking and the stamp line in the header and footer); and an A4
+   landscape Word document with Title, Heading1 and Heading2 styles and the marking at the top and bottom of every page. */
+const HFE_OFFICE = (() => {
+  const str = v => (v == null ? '' : String(v));
+  // a ZIP with every entry stored (no compression): enough for Office files, no library, and the same bytes every time
+  let CRC;
+  function crc32(b) {
+    if (!CRC) { CRC = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } }
+    let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0;
+  }
+  const enc = s => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s) : Uint8Array.from(Buffer.from(s, 'utf8')));
+  function zip(files) {
+    const parts = [], central = []; let off = 0;
+    for (const f of files) {
+      const name = enc(f.name), data = typeof f.data === 'string' ? enc(f.data) : f.data, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
+      h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      parts.push(new Uint8Array(h.buffer), name, data); central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    }
+    const cdSize = central.reduce((n, p) => n + p.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+    const all = [...parts, ...central, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((n, p) => n + p.length, 0));
+    let o = 0; for (const p of all) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  const xml = s => str(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const XHEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const RELS = 'http://schemas.openxmlformats.org/package/2006/relationships', OREL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+
+  /* o = { sheets: [{ name, data: rows of strings (the first is the header), widths, highlight(rowIndex) }], marking, footer }.
+     A highlighted row is drawn red on pink (SHERPA's critical errors). */
+  function workbook(o) {
+    // header and footer text: & starts a code there, so double it; Excel allows 255 characters in all
+    const hfText = t => str(t).replace(/&/g, '&&').slice(0, 100);
+    const sheet = (data, widths, crit) => {
+      const body = data.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => `<c r="${col(ci)}${ri + 1}" t="inlineStr" s="${ri === 0 ? 1 : crit && crit(ri) ? 3 : 2}"><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('');
+      const last = col(data[0].length - 1) + data.length;
+      return XHEAD + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${OREL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}"/>`
+        + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+        + `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>`
+        + `<autoFilter ref="A1:${last}"/><pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>`
+        + `<headerFooter>${o.marking ? `<oddHeader>&amp;C${xml(hfText(o.marking))}</oddHeader>` : ''}<oddFooter>&amp;L${xml(hfText(o.footer))}${o.marking ? `&amp;C${xml(hfText(o.marking))}` : ''}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
+    };
+    const sheets = o.sheets.map(s => [s.name, sheet(s.data, s.widths, s.highlight)]);
+    const styles = XHEAD + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + '<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF8A1C12"/><name val="Arial"/></font></fonts>'
+      + '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F0"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBE3E1"/><bgColor indexed="64"/></patternFill></fill></fills>'
+      + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB0B8C0"/></left><right style="thin"><color rgb="FFB0B8C0"/></right><top style="thin"><color rgb="FFB0B8C0"/></top><bottom style="thin"><color rgb="FFB0B8C0"/></bottom><diagonal/></border></borders>'
+      + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">'
+      + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+      + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+      + '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+      + '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+      + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const files = [
+      { name: '[Content_Types].xml', data: XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+        + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        + sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>' },
+      { name: '_rels/.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { name: 'xl/workbook.xml', data: XHEAD + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${OREL}"><sheets>${sheets.map((s, i) => `<sheet name="${s[0]}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>`
+        + `<definedNames>${sheets.map((s, i) => { const d = o.sheets[i].data; return `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${s[0]}'!$A$1:$${col(d[0].length - 1)}$${d.length}</definedName>`; }).join('')}</definedNames></workbook>` },
+      { name: 'xl/_rels/workbook.xml.rels', data: XHEAD + `<Relationships xmlns="${RELS}">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${OREL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${OREL}/styles" Target="styles.xml"/></Relationships>` },
+      { name: 'xl/styles.xml', data: styles },
+      ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: s[1] }))];
+    return zip(files);
+  }
+
+  /* Word: run(text, { b, i, color, sz }), p(text or runs, { style, ind, keep, ... }), tbl(rows, widths, { header, crit });
+     document({ body: [xml], marking, footer }) wraps them in an A4 landscape .docx. */
+  const run = (t, o = {}) => str(t).split('\n').map((line, i) => `${i ? '<w:r><w:br/></w:r>' : ''}<w:r>${o.b || o.i || o.color || o.sz ? `<w:rPr>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr>` : ''}<w:t xml:space="preserve">${xml(line)}</w:t></w:r>`).join('');
+  const p = (t, o = {}) => `<w:p>${o.style || o.ind != null || o.keep ? `<w:pPr>${o.style ? `<w:pStyle w:val="${o.style}"/>` : ''}${o.keep ? '<w:keepNext/>' : ''}${o.ind != null ? `<w:ind w:left="${o.ind}"/>` : ''}</w:pPr>` : ''}${Array.isArray(t) ? t.join('') : run(t, o)}</w:p>`;
+  const tbl = (data, widths, opt = {}) => {
+    const tw = widths.reduce((a, b) => a + b, 0), border = 'w:val="single" w:sz="4" w:space="0" w:color="A0A8B0"';
+    const tc = (v, w, head, crit) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="DCE6F0"/>' : crit ? '<w:shd w:val="clear" w:color="auto" w:fill="FBE3E1"/>' : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${run(v, { b: head, sz: 16 })}</w:p></w:tc>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${tw}" w:type="dxa"/><w:tblBorders><w:top ${border}/><w:left ${border}/><w:bottom ${border}/><w:right ${border}/><w:insideH ${border}/><w:insideV ${border}/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr>`
+      + `<w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`
+      + data.map((r, ri) => `<w:tr>${ri === 0 && opt.header !== false ? '<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' : '<w:trPr><w:cantSplit/></w:trPr>'}${r.map((v, ci) => tc(v, widths[ci], ri === 0 && opt.header !== false, opt.crit && opt.crit(ri))).join('')}</w:tr>`).join('') + '</w:tbl>';
+  };
+  function document(o) {
+    const body = o.body;
+    const hf = (tag, extra) => XHEAD + `<w:${tag} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${xml(o.marking)}</w:t></w:r></w:p>${extra || ''}</w:${tag}>`;
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="' + OREL + '"';
+    const document = XHEAD + `<w:document ${W}><w:body>${body.join('')}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const styles = XHEAD + `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80"/></w:pPr></w:pPrDefault></w:docDefaults>`
+      + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="120"/></w:pPr><w:rPr><w:b/><w:color w:val="1F5A8A"/><w:sz w:val="36"/></w:rPr></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="1F5A8A"/><w:sz w:val="28"/></w:rPr></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/></w:rPr></w:style>'
+      + '</w:styles>';
+    const footExtra = `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:t xml:space="preserve">${xml(o.footer)} · page </w:t></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
+    return zip([
+      { name: '[Content_Types].xml', data: XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+        + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+        + '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>' },
+      { name: '_rels/.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/officeDocument" Target="word/document.xml"/></Relationships>` },
+      { name: 'word/_rels/document.xml.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${OREL}/header" Target="header1.xml"/><Relationship Id="rId3" Type="${OREL}/footer" Target="footer1.xml"/></Relationships>` },
+      { name: 'word/document.xml', data: document },
+      { name: 'word/styles.xml', data: styles },
+      { name: 'word/header1.xml', data: hf('hdr') },
+      { name: 'word/footer1.xml', data: hf('ftr', footExtra) }]);
+  }
+
+  return { zip, crc32, enc, xml, col, workbook, run, p, tbl, document, XHEAD };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_OFFICE;
+
+/* ---------------- HTA: hierarchical task analysis, the task model the method tools share (HTA-01 to HTA-09) ----------------
+   Used by the HTA editor (apps/hta/) and by SHERPA (core/sherpa.js), and by the method tools that follow; no DOM,
+   unit-tested in Node by tests/hta.test.js. Uses core/evidence.js for the inputs hash and core/office.js for Word and
+   Excel (inlined before this file by tools/build.py, or required in Node).
+
+   The method is hierarchical task analysis (Annett and Duncan, 1967), as described in the open literature (Annett, 2004;
+   Stanton, 2006; Kirwan and Ainsworth, 1992):
+     1. state the overall goal of the task, and the purpose of the analysis
+     2. break the goal into subgoals (tasks), and each of those into subtasks, usually three to ten at a level
+     3. give each task with subtasks a plan: the order and the conditions in which they are done (Stanton, 2006, names
+        six kinds: linear, non-linear, simultaneous, branching, cyclical and selection)
+     4. stop breaking a task down when it is clear enough for the purpose; Annett and Duncan's P x C rule stops when the
+        probability of inadequate performance times its cost is acceptable
+     5. check the analysis with people who do the task, and record who does each step, with what, and how long it takes.
+
+   A document (`.hta.json`) is { format: 'hfe-lab/hta', version, title, system, analyst, date, marking, scope, sources,
+   review: { status, reviewer }, hta: task }, where a task is { id, name, plan, planType, notes, actor, equipment, time,
+   pxc: { p, c }, links, children }. Task numbers (0, 1, 1.2, ...) are derived from the tree, never stored, so a move
+   renumbers a task everywhere; the ids are what other tools (SHERPA, HEART, ...) key their rows to.
+
+   The tree functions (walk, find, add, move, renumber, the outline text) work on any document whose tasks have
+   { id, name, plan, children }, so SHERPA uses them on its own tasks. */
+const HFE_HTA = (() => {
+  const FORMAT = 'hfe-lab/hta', VERSION = 1;
+  const EV = typeof HFE_EVIDENCE !== 'undefined' ? HFE_EVIDENCE : (typeof require === 'function' ? require('./evidence.js') : null);
+  const OF = typeof HFE_OFFICE !== 'undefined' ? HFE_OFFICE : (typeof require === 'function' ? require('./office.js') : null);
+
+  /* the kinds of plan, as Stanton (2006) lists them */
+  const PLAN_TYPES = {
+    linear: { name: 'Linear', hint: 'The subtasks are done in a fixed order: do 1, then 2, then 3.' },
+    nonlinear: { name: 'Non-linear', hint: 'All the subtasks are done, in any order.' },
+    simultaneous: { name: 'Simultaneous', hint: 'Subtasks are done at the same time: do 1 and 2 together.' },
+    branching: { name: 'Branching', hint: 'A condition decides what is done: if X do 2, else do 3.' },
+    cyclical: { name: 'Cyclical', hint: 'Subtasks are repeated until a condition is met: do 1 and 2 until X.' },
+    selection: { name: 'Selection', hint: 'One of the subtasks is chosen, by the operator\'s judgement: do 1 or 2.' }
+  };
+  const PLAN_ORDER = ['linear', 'nonlinear', 'simultaneous', 'branching', 'cyclical', 'selection'];
+  /* Annett and Duncan's (1967) stopping rule, as two ratings on a bottom-level task */
+  const PXC = {
+    p: { name: 'P', hint: 'Probability of inadequate performance: how likely the task is done wrongly or not at all.', L: 'Low', H: 'High' },
+    c: { name: 'C', hint: 'Cost of inadequate performance: how much it matters to the goal if it is.', L: 'Low', H: 'High' },
+    rule: 'Stop breaking a task down when P x C is acceptable. When both are high, break the task down further or say why the analysis stops here.'
+  };
+  const REVIEW = ['Draft', 'Reviewed', 'Approved'];
+  const REFERENCES = [
+    'Annett, J. and Duncan, K. D. (1967) Task analysis and training design. Occupational Psychology, 41, 211–221.',
+    'Annett, J. (2004) Hierarchical task analysis. In D. Diaper and N. A. Stanton (eds) The Handbook of Task Analysis for Human-Computer Interaction. Mahwah, NJ: Lawrence Erlbaum, 67–82.',
+    'Kirwan, B. and Ainsworth, L. K. (eds) (1992) A Guide to Task Analysis. London: Taylor & Francis.',
+    'Stanton, N. A. (2006) Hierarchical task analysis: developments, applications and extensions. Applied Ergonomics, 37(1), 55–79.',
+    'Stanton, N. A., Salmon, P. M., Rafferty, L. A., Walker, G. H., Baber, C. and Jenkins, D. P. (2013) Human Factors Methods: A Practical Guide for Engineering and Design, 2nd edn. Farnham: Ashgate.'];
+  const METHOD = 'Hierarchical task analysis (Annett and Duncan, 1967) as described by Annett (2004) and Stanton (2006): the overall goal broken into tasks and subtasks, each parent with a plan of its kind (linear, non-linear, simultaneous, branching, cyclical or selection), stopped by the P x C rule.';
+
+  /* ---------------- documents ---------------- */
+  const str = v => (v == null ? '' : String(v));
+  const ATTRS = ['planType', 'actor', 'equipment', 'time'];
+  function newTask(id, name) { return { id, name: name || '', plan: '', planType: '', notes: '', actor: '', equipment: '', time: '', pxc: { p: '', c: '' }, links: {}, children: [] }; }
+  function newDoc(title) {
+    return { format: FORMAT, version: VERSION, title: title || 'Untitled task analysis', system: '', analyst: '', date: '', marking: '', scope: '', sources: '',
+      review: { status: 'Draft', reviewer: '' }, hta: newTask('t0', 'Overall goal') };
+  }
+  function normLinks(l) {
+    const o = {};
+    if (l && l.ws && (l.ws.env || l.ws.node)) o.ws = { env: str(l.ws.env), role: str(l.ws.role), node: str(l.ws.node) };
+    if (l && l.hmi && (l.hmi.screen || l.hmi.widget)) o.hmi = { screen: str(l.hmi.screen), widget: str(l.hmi.widget) };
+    if (l && l.sysml && str(l.sysml).trim()) o.sysml = str(l.sysml).trim();
+    return o;
+  }
+  // a time is seconds as a plain number, or blank
+  const normTime = v => { const s = str(v).trim(); if (!s) return ''; const n = Number(s); return Number.isFinite(n) && n >= 0 ? String(n) : s; };
+  /* The HTA's own task attributes (plan type, actor, equipment, time, P x C), checked; other tools keep them as `attrs`
+     on their tasks, present only when one is set, so an analysis without them hashes as it always did. */
+  function normAttrs(a) {
+    const o = {};
+    if (!a || typeof a !== 'object') return o;
+    if (PLAN_TYPES[a.planType]) o.planType = a.planType;
+    for (const k of ['actor', 'equipment']) if (str(a[k]).trim()) o[k] = str(a[k]);
+    if (normTime(a.time)) o.time = normTime(a.time);
+    const p = a.pxc && ['L', 'H'].includes(a.pxc.p) ? a.pxc.p : '', c = a.pxc && ['L', 'H'].includes(a.pxc.c) ? a.pxc.c : '';
+    if (p || c) o.pxc = { p, c };
+    return o;
+  }
+  const attrsOf = t => normAttrs(t);
+  const uniqFn = () => { const set = new Set(); return (want, base) => { let id = /^[\w-]+$/.test(want || '') ? want : base + 1, i = 1; while (set.has(id)) id = base + (++i); set.add(id); return id; }; };
+  /* Fill defaults and make ids unique. Accepts a string or an object; throws a message for the user. */
+  function normalise(j) {
+    if (typeof j === 'string') { try { j = JSON.parse(j); } catch { throw new Error('That file is not JSON.'); } }
+    if (!j || j.format !== FORMAT) throw new Error('That file is not a task analysis (.hta.json) from HFE Lab.');
+    if (j.version > VERSION) throw new Error(`The task analysis was saved by a newer version of the tool (version ${j.version}; this one reads up to ${VERSION}).`);
+    const d = newDoc();
+    for (const k of ['title', 'system', 'analyst', 'date', 'marking', 'scope', 'sources']) d[k] = str(j[k] != null ? j[k] : d[k]);
+    d.review = { status: REVIEW.includes(j.review && j.review.status) ? j.review.status : 'Draft', reviewer: str(j.review && j.review.reviewer) };
+    const uniq = uniqFn();
+    const task = t => {
+      const o = newTask(uniq(t && t.id, 't'), str(t && t.name));
+      if (!t || typeof t !== 'object') return o;
+      o.plan = str(t.plan); o.notes = str(t.notes); o.links = normLinks(t.links);
+      const a = normAttrs(t); for (const k of ATTRS) if (a[k]) o[k] = a[k]; if (a.pxc) o.pxc = a.pxc;
+      o.children = (Array.isArray(t.children) ? t.children : []).map(task);
+      return o;
+    };
+    d.hta = task(j.hta);
+    if (Number.isInteger(j.lastId) && j.lastId > 0) d.lastId = j.lastId;
+    return d;
+  }
+
+  /* ---------------- the tree (any document with tasks of { id, name, plan, children }) ---------------- */
+  // every task in HTA order with its number, depth and parent
+  function walk(doc) {
+    const out = [];
+    const go = (t, num, depth, parent) => { out.push({ task: t, num, depth, parent }); t.children.forEach((c, i) => go(c, depth === 0 ? String(i + 1) : num + '.' + (i + 1), depth + 1, t)); };
+    go(doc.hta, '0', 0, null);
+    return out;
+  }
+  const find = (doc, id) => walk(doc).find(w => w.task.id === id) || null;
+  const numOf = (doc, id) => { const w = find(doc, id); return w ? w.num : ''; };
+  const isBottom = t => !t.children.length;
+  /* A fresh id: past the highest number in use by any task or anything a tool keeps on its tasks (SHERPA's errors), and
+     past every id this document has ever handed out (`lastId`, kept in the file), so a deleted task's id is never given
+     to a new one: other tools key their rows to task ids. */
+  function nextId(doc, base) {
+    let max = +doc.lastId || 0;
+    const see = id => { const m = /^[a-z]+(\d+)$/.exec(id || ''); if (m) max = Math.max(max, +m[1]); };
+    walk(doc).forEach(w => { see(w.task.id); (w.task.errors || []).forEach(e => see(e.id)); });
+    doc.lastId = max + 1;
+    return base + (max + 1);
+  }
+  function addChild(doc, parentId, name, make = newTask) {
+    const p = find(doc, parentId); if (!p) return null;
+    const t = make(nextId(doc, 't'), name || 'New task'); p.task.children.push(t); return t;
+  }
+  function addSibling(doc, id, name, make = newTask) {
+    const w = find(doc, id); if (!w || !w.parent) return addChild(doc, id, name, make);
+    const t = make(nextId(doc, 't'), name || 'New task'), sib = w.parent.children; sib.splice(sib.indexOf(w.task) + 1, 0, t); return t;
+  }
+  function remove(doc, id) {
+    const w = find(doc, id); if (!w || !w.parent) return false;
+    w.parent.children.splice(w.parent.children.indexOf(w.task), 1); return true;
+  }
+  // make a task the last child of the sibling before it
+  function indent(doc, id) {
+    const w = find(doc, id); if (!w || !w.parent) return false;
+    const sib = w.parent.children, i = sib.indexOf(w.task); if (i < 1) return false;
+    sib.splice(i, 1); sib[i - 1].children.push(w.task); return true;
+  }
+  // make a task the next sibling of its parent
+  function outdent(doc, id) {
+    const w = find(doc, id); if (!w || !w.parent) return false;
+    const pw = find(doc, w.parent.id); if (!pw.parent) return false;
+    w.parent.children.splice(w.parent.children.indexOf(w.task), 1);
+    const g = pw.parent.children; g.splice(g.indexOf(w.parent) + 1, 0, w.task); return true;
+  }
+  function move(doc, id, dir) {
+    const w = find(doc, id); if (!w || !w.parent) return false;
+    const sib = w.parent.children, i = sib.indexOf(w.task), j = i + dir; if (j < 0 || j >= sib.length) return false;
+    [sib[i], sib[j]] = [sib[j], sib[i]]; return true;
+  }
+  /* Move a task (with its subtasks and everything on them) next to another task or into it: where is 'before', 'after'
+     or 'inside' (as its last subtask). A task cannot move into its own subtasks, and nothing goes beside the overall goal. */
+  function canMoveTo(doc, id, targetId, where) {
+    const w = find(doc, id), tw = find(doc, targetId);
+    if (!w || !tw || !w.parent || id === targetId || !['before', 'after', 'inside'].includes(where)) return false;
+    if (where !== 'inside' && !tw.parent) return false;
+    if (walk({ hta: w.task }).some(x => x.task.id === targetId)) return false;
+    if (where === 'inside') return tw.task.children[tw.task.children.length - 1] !== w.task;
+    const sib = tw.parent.children, i = sib.indexOf(tw.task);
+    return !(tw.parent === w.parent && sib[where === 'before' ? i - 1 : i + 1] === w.task);
+  }
+  function moveTo(doc, id, targetId, where) {
+    if (!canMoveTo(doc, id, targetId, where)) return false;
+    const w = find(doc, id); w.parent.children.splice(w.parent.children.indexOf(w.task), 1);
+    const tw = find(doc, targetId);
+    if (where === 'inside') tw.task.children.push(w.task);
+    else { const sib = tw.parent.children; sib.splice(sib.indexOf(tw.task) + (where === 'after' ? 1 : 0), 0, w.task); }
+    return true;
+  }
+  /* Step numbers follow the tree, so a plan ("Do 2.1 then 2.2") written with numbers would point at other tasks after a
+     move. numbers(doc) before the edit, then renumber(doc, before) rewrites each number that named a task to that task's
+     new number; a number whose task was deleted, or that named no task, is left as written. `more(task, fix)` lets a tool
+     renumber its own fields too (SHERPA's recovery steps) and returns how many it changed. Returns the count. */
+  const numbers = doc => new Map(walk(doc).filter(w => w.depth).map(w => [w.num, w.task.id]));
+  function renumber(doc, before, more) {
+    const now = new Map(walk(doc).map(w => [w.task.id, w.num])); let n = 0;
+    const fix = txt => txt.replace(/(^|[^\d.])(\d+(?:\.\d+)*)(?!\.?\d)/g, (m, pre, num) => { const id = before.get(num); return pre + (id && now.has(id) ? now.get(id) : num); });
+    for (const w of walk(doc)) {
+      const pl = fix(w.task.plan); if (pl !== w.task.plan) { w.task.plan = pl; n++; }
+      if (more) n += more(w.task, fix);
+    }
+    return n;
+  }
+
+  /* ---------------- outline text: paste an HTA in, copy it out ----------------
+     One task a line. Depth comes from a leading number (1, 1.2, 1.2.3) when there is one, else from indentation (two
+     spaces or a tab a level). The first line without a number, or numbered 0, is the overall goal. A line starting
+     "Plan:" (or "Plan 1.2:") is the plan of the task above it, or of the numbered task it names. `mk` makes the
+     document and its tasks (SHERPA passes its own). */
+  function parseOutline(text, mk = { doc: newDoc, task: newTask }) {
+    const doc = mk.doc(), lines = str(text).replace(/\r/g, '').split('\n');
+    const stack = [{ task: doc.hta, depth: 0 }], byNum = new Map([['0', doc.hta]]);
+    let last = doc.hta, rootSet = false, ids = 1;
+    for (const raw of lines) {
+      if (!raw.trim()) continue;
+      const plan = raw.trim().match(/^plan\s*([\d.]*)\s*[:\-–]\s*(.*)$/i);
+      if (plan) { const want = plan[1].replace(/\.$/, ''), hit = want && (byNum.get(want) || (walk(doc).find(w => w.num === want) || {}).task), t = hit || last; t.plan = (t.plan ? t.plan + ' ' : '') + plan[2].trim(); continue; }
+      const ind = raw.match(/^[\t ]*/)[0].replace(/\t/g, '  ').length;
+      const m = raw.trim().match(/^(\d+(?:\.\d+)*)\.?\s+(.*)$/);
+      let depth, name, num = null;
+      if (m) { num = m[1]; name = m[2]; depth = num === '0' ? 0 : num.split('.').length; }
+      else { name = raw.trim().replace(/^[-*•]\s*/, ''); depth = Math.floor(ind / 2) + (rootSet ? 1 : 0); }
+      if (depth === 0) { if (!rootSet) { doc.hta.name = name; rootSet = true; last = doc.hta; continue; } depth = 1; }
+      rootSet = true;
+      while (stack.length > 1 && stack[stack.length - 1].depth >= depth) stack.pop();
+      const parent = stack[stack.length - 1].task, t = mk.task('t' + ids++, name);
+      parent.children.push(t); stack.push({ task: t, depth }); last = t; if (num) byNum.set(num, t);
+    }
+    return doc;
+  }
+  function outline(doc) {
+    return walk(doc).map(w => '  '.repeat(w.depth) + w.num + ' ' + w.task.name + (w.task.plan ? '\n' + '  '.repeat(w.depth) + 'Plan ' + w.num + ': ' + w.task.plan : '')).join('\n') + '\n';
+  }
+
+  /* ---------------- checks ---------------- */
+  const childNums = (w, all) => all.filter(x => x.parent === w.task).map(x => x.num);
+  /* Problems a reviewer would raise: { sev: 'error' | 'warning' | 'info', msg, task } */
+  function validate(doc) {
+    const P = [], all = walk(doc), nums = new Set(all.map(w => w.num));
+    if (all.length === 1) P.push({ sev: 'info', msg: '0: break the overall goal into tasks', task: doc.hta.id });
+    for (const w of all) {
+      const { task: t, num } = w;
+      const at = (sev, msg) => P.push({ sev, msg: `${num}: ${msg}`, task: t.id });
+      if (!t.name.trim()) at('error', 'the task has no name');
+      if (!isBottom(t)) {
+        if (!t.plan.trim()) at('warning', 'add a plan: the order and conditions for doing its subtasks');
+        if (t.children.length === 1) at('info', 'only one subtask: a task is usually broken into two or more');
+        if (t.children.length > 10) at('info', `${t.children.length} subtasks: more than ten at a level is hard to follow; group some under a new task`);
+        const refs = t.plan.match(/\b\d+(?:\.\d+)*\b/g) || [], kids = childNums(w, all);
+        for (const ref of refs) if (ref.includes('.') && !nums.has(ref)) at('warning', `the plan refers to ${ref}, which is not a task`);
+        // a plan written with step numbers should name every subtask (top-level numbers are plain digits, so only check those that look like steps)
+        const named = new Set(refs.filter(r => nums.has(r)));
+        if (named.size && kids.some(k => named.has(k))) { const miss = kids.filter(k => !named.has(k)); if (miss.length) at('info', `the plan does not mention ${miss.join(', ')}`); }
+        if (t.pxc && (t.pxc.p || t.pxc.c)) at('info', 'P x C is rated on a task that has subtasks; the stopping rule applies to the bottom-level tasks');
+      } else if (w.depth) {
+        if (t.planType) at('info', 'a plan type is set on a bottom-level task');
+        // both high: break it down, or say in its notes why the analysis stops here
+        if (t.pxc && t.pxc.p === 'H' && t.pxc.c === 'H' && !t.notes.trim()) at('warning', 'P x C: inadequate performance is likely and costly; break the task down further, or say in the notes why the analysis stops here');
+      }
+      if (t.time && !/^\d+(\.\d+)?$/.test(t.time)) at('warning', `the time "${t.time}" is not a number of seconds`);
+      const names = new Map();
+      for (const c of t.children) { const k = c.name.trim().toLowerCase(); if (k) { if (names.has(k)) at('info', `two subtasks are both called “${c.name.trim()}”`); names.set(k, true); } }
+    }
+    return P;
+  }
+
+  /* ---------------- summary ---------------- */
+  function summary(doc) {
+    const all = walk(doc), tasks = all.filter(w => w.depth), bottom = tasks.filter(w => isBottom(w.task)), parents = all.filter(w => !isBottom(w.task));
+    const planTypes = {}; for (const k of PLAN_ORDER) planTypes[k] = parents.filter(w => w.task.planType === k).length;
+    const actors = {};
+    for (const w of bottom) {
+      const a = (w.task.actor || '').trim() || '—', s = actors[a] || (actors[a] = { tasks: 0, time: 0, timed: 0 });
+      s.tasks++; if (/^\d+(\.\d+)?$/.test(w.task.time || '')) { s.time += +w.task.time; s.timed++; }
+    }
+    const timed = bottom.filter(w => /^\d+(\.\d+)?$/.test(w.task.time || ''));
+    return {
+      tasks: tasks.length, bottom: bottom.length, parents: parents.length, depth: Math.max(0, ...all.map(w => w.depth)),
+      planned: parents.filter(w => w.task.plan.trim()).length, planTypes, actors,
+      timed: timed.length, time: timed.reduce((s, w) => s + +w.task.time, 0),
+      linked: tasks.filter(w => Object.keys(w.task.links || {}).length).length,
+      pxcHigh: bottom.filter(w => w.task.pxc && w.task.pxc.p === 'H' && w.task.pxc.c === 'H').map(w => ({ num: w.num, task: w.task.name, taskId: w.task.id }))
+    };
+  }
+
+  /* ---------------- evidence ---------------- */
+  // what changes the analysis: everything but its title, marking, review and save record
+  const NOT_INPUTS = ['format', 'version', 'title', 'marking', 'review', 'savedBy', 'inputsHash', 'lastId'];
+  function inputsHash(doc) {
+    if (!EV) return '';
+    const o = {}; for (const k of Object.keys(doc)) if (!NOT_INPUTS.includes(k)) o[k] = doc[k];
+    return EV.sha256(EV.canonical(o));
+  }
+  const whenOf = info => (info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString()));
+  /* The stamp every output carries, as [label, value] rows (as core/evidence.js does for the workspace). */
+  function stamp(doc, info = {}) {
+    const s = summary(doc);
+    return [
+      ['Tool', `HFE Lab HTA, build ${info.build || 'unknown'}`],
+      ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`],
+      ['System and task', doc.system || 'Not recorded'],
+      ['Analyst', doc.analyst || 'Not recorded'],
+      ['Sources', doc.sources || 'Not recorded'],
+      ['Method', METHOD],
+      ['Extent', `${s.tasks} tasks to ${s.depth} level${s.depth === 1 ? '' : 's'}; ${s.bottom} bottom-level; ${s.planned} of ${s.parents} plans written`],
+      ['Review status', doc.review.status + (doc.review.reviewer ? `, ${doc.review.reviewer}` : '')],
+      ['Validation status', 'Analyst description of the task. Check it with people who do the task.'],
+      ['Protective marking', doc.marking || 'Not set'],
+      ['Generated', whenOf(info)]];
+  }
+  const stampLine = (doc, info = {}) => `HFE Lab HTA build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${whenOf(info).slice(0, 16).replace('T', ' ')} UTC`;
+
+  /* ---------------- exports ---------------- */
+  const linkText = l => [l.ws ? `3D: ${l.ws.env}${l.ws.role ? '/' + l.ws.role : ''}${l.ws.node ? ' ' + l.ws.node : ''}` : '', l.hmi ? `HMI: ${l.hmi.screen}${l.hmi.widget ? '/' + l.hmi.widget : ''}` : '', l.sysml ? `SysML: ${l.sysml}` : ''].filter(Boolean).join('; ');
+  const pxcText = t => t.pxc && (t.pxc.p || t.pxc.c) ? `P ${t.pxc.p || '?'} · C ${t.pxc.c || '?'}` : '';
+  const planTypeName = k => PLAN_TYPES[k] ? PLAN_TYPES[k].name : '';
+  /* The tabular HTA (Kirwan and Ainsworth, 1992): one row a task. */
+  const table = doc => [['Number', 'Task', 'Plan', 'Plan type', 'Actor', 'Equipment or interface', 'Time (s)', 'P x C', 'Links', 'Notes'],
+    ...walk(doc).map(w => [w.num, w.task.name, w.task.plan, planTypeName(w.task.planType), w.task.actor || '', w.task.equipment || '', w.task.time || '', pxcText(w.task), linkText(w.task.links), w.task.notes])];
+
+  function csv(doc) {
+    const q = v => /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    return '﻿' + table(doc).map(r => r.map(v => q(str(v))).join(',')).join('\r\n') + '\r\n';
+  }
+  const evidenceRows = (doc, info) => [['Item', 'Value'], ...stamp(doc, info), ['', ''], ['Plan types', ''], ...PLAN_ORDER.map(k => [PLAN_TYPES[k].name, PLAN_TYPES[k].hint]),
+    ['P x C', PXC.rule], ['', ''], ['References', ''], ...REFERENCES.map((r, i) => [String(i + 1), r])];
+
+  /* Excel workbook: the tabular HTA, and the evidence stamp with the key and references. */
+  function xlsx(doc, info = {}) {
+    return OF.workbook({ marking: doc.marking, footer: stampLine(doc, info), sheets: [
+      { name: 'HTA', data: table(doc), widths: [9, 36, 44, 12, 16, 24, 8, 10, 30, 36], highlight: ri => { const w = walk(doc)[ri - 1]; return w && w.task.pxc && w.task.pxc.p === 'H' && w.task.pxc.c === 'H' && isBottom(w.task); } },
+      { name: 'Evidence', data: evidenceRows(doc, info), widths: [24, 110] }] });
+  }
+
+  /* Word report: title, stamp, scope and method, the HTA as an indented list with plans, the tabular HTA, a summary,
+     the key and references. A4 landscape, the protective marking at the top and bottom of every page. */
+  function docx(doc, info = {}) {
+    const { run, p, tbl } = OF, S = summary(doc), body = [];
+    body.push(p(doc.title || 'Hierarchical task analysis', { style: 'Title' }));
+    if (doc.system) body.push(p(doc.system, { i: true }));
+    body.push(tbl(stamp(doc, info), [3200, 11900], { header: false }));
+    body.push(p('1 Scope and method', { style: 'Heading1' }));
+    if (doc.scope) body.push(p(doc.scope));
+    if (doc.sources) body.push(p([run('Sources: ', { b: true }), run(doc.sources)]));
+    body.push(p(METHOD));
+    body.push(p('2 Hierarchical task analysis', { style: 'Heading1' }));
+    for (const w of walk(doc)) {
+      body.push(p([run(w.num + '  ', { b: true }), run(w.task.name, { b: w.depth === 0 }), w.task.actor ? run(`  [${w.task.actor}]`, { color: '5B6672' }) : ''], { ind: w.depth * 400, keep: !!w.task.plan }));
+      if (w.task.plan) body.push(p(`Plan ${w.num}${w.task.planType ? ` (${planTypeName(w.task.planType).toLowerCase()})` : ''}: ${w.task.plan}`, { i: true, ind: w.depth * 400 + 400 }));
+    }
+    body.push(p('3 Tabular HTA', { style: 'Heading1' }));
+    body.push(tbl(table(doc), [700, 2300, 2700, 900, 1100, 1500, 600, 800, 2000, 2500]));
+    body.push(p('4 Summary', { style: 'Heading1' }));
+    body.push(p(`${S.tasks} tasks to ${S.depth} level${S.depth === 1 ? '' : 's'}, of which ${S.bottom} are bottom-level. ${S.planned} of ${S.parents} tasks with subtasks have a plan.${S.timed ? ` ${S.timed} bottom-level tasks are timed, ${S.time} s in all (a sum, not a timeline: plans may run tasks together or repeat them).` : ''}`));
+    const act = Object.entries(S.actors);
+    if (act.length > 1 || (act[0] && act[0][0] !== '—')) body.push(tbl([['Actor', 'Bottom-level tasks', 'Timed', 'Time (s)'], ...act.map(([k, v]) => [k === '—' ? 'Not assigned' : k, String(v.tasks), String(v.timed), String(v.time)])], [4000, 2000, 1500, 1500]));
+    if (S.pxcHigh.length) { body.push(p('High P x C tasks', { style: 'Heading2' })); body.push(tbl([['Step', 'Task'], ...S.pxcHigh.map(x => [x.num, x.task])], [1000, 9000], { crit: () => true })); }
+    body.push(p('Key', { style: 'Heading2' }));
+    for (const k of PLAN_ORDER) body.push(p([run(PLAN_TYPES[k].name + ': ', { b: true }), run(PLAN_TYPES[k].hint)]));
+    body.push(p([run('P x C: ', { b: true }), run(PXC.rule)]));
+    body.push(p('References', { style: 'Heading2' }));
+    for (const r of REFERENCES) body.push(p(r));
+    return OF.document({ body, marking: doc.marking, footer: stampLine(doc, info) });
+  }
+
+  /* The same report as a self-contained HTML page, for the print preview (print or save as PDF). `info.figure` is an
+     optional SVG of the HTA diagram, drawn by the page. */
+  function reportHtml(doc, info = {}) {
+    const e = s => str(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    const S = summary(doc), T = table(doc), act = Object.entries(S.actors);
+    const t = (data, cls) => `<table class="${cls || ''}"><thead><tr>${data[0].map(h => `<th>${e(h)}</th>`).join('')}</tr></thead><tbody>${data.slice(1).map(r => `<tr>${r.map(v => `<td>${e(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>${e(doc.title)}</title><style>
+@page{size:A4 landscape;margin:14mm 12mm}
+body{font:9.5pt/1.35 Arial,Helvetica,sans-serif;color:#1c2530;margin:0}
+.mark{text-align:center;font-weight:700;margin:0 0 6px}
+h1{color:#1f5a8a;font-size:18pt;margin:4px 0}h2{color:#1f5a8a;font-size:13pt;margin:16px 0 6px;break-after:avoid}h3{font-size:11pt;margin:12px 0 4px;break-after:avoid}
+table{border-collapse:collapse;width:100%;margin:4px 0 8px}th,td{border:1px solid #a0a8b0;padding:3px 4px;vertical-align:top;text-align:left}
+th{background:#dce6f0}thead{display:table-header-group}tr{break-inside:avoid}
+.stamp td:first-child{width:22%;font-weight:700}.hta div{margin:1px 0}.hta .plan{font-style:italic;color:#444}.hta .ac{color:#5b6672}
+.small{font-size:8.5pt;color:#444}.half{width:auto;min-width:40%}
+.fig{margin:6px 0 10px;break-inside:avoid}.fig svg{max-width:100%;height:auto}
+@media screen{body{margin:16px 20px}}
+</style></head><body>
+${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<h1>${e(doc.title)}</h1>${doc.system ? `<p><i>${e(doc.system)}</i></p>` : ''}
+<table class="stamp"><tbody>${stamp(doc, info).map(([k, v]) => `<tr><td>${e(k)}</td><td>${e(v)}</td></tr>`).join('')}</tbody></table>
+<h2>1 Scope and method</h2>${doc.scope ? `<p>${e(doc.scope)}</p>` : ''}${doc.sources ? `<p><b>Sources:</b> ${e(doc.sources)}</p>` : ''}<p>${e(METHOD)}</p>
+<h2>2 Hierarchical task analysis</h2>${info.figure ? `<div class="fig">${info.figure}</div>` : ''}<div class="hta">${walk(doc).map(w => `<div style="margin-left:${w.depth * 18}px"><b>${w.num}</b> ${w.depth ? e(w.task.name) : `<b>${e(w.task.name)}</b>`}${w.task.actor ? ` <span class="ac">[${e(w.task.actor)}]</span>` : ''}${w.task.plan ? `<div class="plan" style="margin-left:18px">Plan ${w.num}${w.task.planType ? ` (${e(planTypeName(w.task.planType).toLowerCase())})` : ''}: ${e(w.task.plan)}</div>` : ''}</div>`).join('')}</div>
+<h2>3 Tabular HTA</h2>${t(T)}
+<h2>4 Summary</h2><p>${S.tasks} tasks to ${S.depth} level${S.depth === 1 ? '' : 's'}, of which ${S.bottom} are bottom-level. ${S.planned} of ${S.parents} tasks with subtasks have a plan.${S.timed ? ` ${S.timed} bottom-level tasks are timed, ${S.time} s in all (a sum, not a timeline: plans may run tasks together or repeat them).` : ''}</p>
+${act.length > 1 || (act[0] && act[0][0] !== '—') ? t([['Actor', 'Bottom-level tasks', 'Timed', 'Time (s)'], ...act.map(([k, v]) => [k === '—' ? 'Not assigned' : k, v.tasks, v.timed, v.time])], 'half') : ''}
+${S.pxcHigh.length ? `<h3>High P x C tasks</h3>${t([['Step', 'Task'], ...S.pxcHigh.map(x => [x.num, x.task])], 'half')}` : ''}
+<h3>Key</h3>${PLAN_ORDER.map(k => `<p><b>${PLAN_TYPES[k].name}:</b> ${e(PLAN_TYPES[k].hint)}</p>`).join('')}<p><b>P x C:</b> ${e(PXC.rule)}</p>
+<h3>References</h3>${REFERENCES.map(r => `<p>${e(r)}</p>`).join('')}
+${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${e(stampLine(doc, info))}</p></body></html>`;
+  }
+
+  /* The HTA as SysML v2 textual notation: one action a task, nested as in the HTA, its plan, actor and equipment as doc
+     comments, and links to Synthetic 3D as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
+  function sysml(doc) {
+    const q = s => "'" + str(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+    const c = s => str(s).replace(/\*\//g, '* /');
+    const out = [`package ${q('HTA ' + (doc.title || 'task analysis'))} {`, `  doc /* ${c(`Hierarchical task analysis from HFE Lab. Inputs sha256 ${inputsHash(doc)}.`)} */`];
+    const all = walk(doc);
+    const go = (w, pad) => {
+      const t = w.task, kids = all.filter(x => x.parent === t);
+      out.push(`${pad}action ${q(w.num + ' ' + t.name)} {`);
+      if (t.links.ws) out.push(`${pad}  @HFE::WorkspaceLink { ${['env', 'role', 'node'].filter(k => t.links.ws[k]).map(k => `${k} = "${t.links.ws[k].replace(/"/g, '')}";`).join(' ')} }`);
+      const lines = [];
+      if (t.plan) lines.push(`Plan ${w.num}${t.planType ? ` (${planTypeName(t.planType).toLowerCase()})` : ''}: ${t.plan}`);
+      if (t.actor) lines.push(`Actor: ${t.actor}`);
+      if (t.equipment) lines.push(`Equipment: ${t.equipment}`);
+      if (t.time) lines.push(`Time: ${t.time} s`);
+      if (t.links.sysml) lines.push(`Traces to ${t.links.sysml}`);
+      if (lines.length) out.push(`${pad}  doc /* ${c(lines.join('\n' + pad + '     '))} */`);
+      kids.forEach(k => go(k, pad + '  '));
+      out.push(`${pad}}`);
+    };
+    go(all[0], '  ');
+    out.push('}');
+    return out.join('\n') + '\n';
+  }
+
+  /* ---------------- other tools: hand an HTA over, take one back, refresh an analysis from it ----------------
+     A task keeps its id across tools, so an analysis keyed to task ids (SHERPA's errors) survives edits to the HTA. */
+  const META = ['title', 'system', 'analyst', 'date', 'marking', 'scope'];
+  // the HTA's tasks as plain objects for another tool's document: id, name, plan, notes, links, and its own attributes as `attrs`
+  function exportTasks(t) {
+    const o = { id: t.id, name: t.name, plan: t.plan, notes: t.notes, links: JSON.parse(JSON.stringify(t.links || {})), children: t.children.map(exportTasks) };
+    const a = attrsOf(t); if (Object.keys(a).length) o.attrs = a;
+    return o;
+  }
+  /* A new analysis for another tool (format and version given), from an HTA: its details and tasks, and where it came from. */
+  function handOver(doc, format, version) {
+    const o = { format, version }; for (const k of META) o[k] = doc[k];
+    o.review = { status: 'Draft', reviewer: '' };
+    o.source = { format: FORMAT, title: doc.title, inputsHash: inputsHash(doc) };
+    o.hta = exportTasks(doc.hta);
+    if (doc.lastId) o.lastId = doc.lastId;
+    return o;
+  }
+  /* An HTA document from any tool's document whose tasks are { id, name, plan, notes, links, attrs, children }. */
+  function takeBack(other) {
+    if (other && other.format === FORMAT) return normalise(other);
+    const o = { format: FORMAT, version: VERSION }; for (const k of META) o[k] = other[k];
+    const task = t => Object.assign({ id: t.id, name: t.name, plan: t.plan, notes: t.notes, links: t.links, children: (t.children || []).map(task) }, t.attrs || {});
+    o.hta = task(other.hta);
+    if (other.lastId) o.lastId = other.lastId;
+    return normalise(o);
+  }
+  /* Replace the tasks of an analysis (another tool's normalised document) with an HTA's, keeping what the analysis
+     recorded on each task whose id is still there (`keep` names those fields, such as SHERPA's type, errors and
+     noCredible). Returns { doc, kept, added, dropped: [{ num, name, recorded }] }: dropped lists the analysed tasks the
+     HTA no longer has. `make` makes an empty task of that tool. */
+  function refresh(analysis, hta, keep, make) {
+    const old = new Map(walk(analysis).map(w => [w.task.id, w])), seen = new Set();
+    let kept = 0, added = 0;
+    const task = h => {
+      const t = make(h.id, h.name), o = old.get(h.id);
+      t.plan = h.plan; t.notes = h.notes; t.links = JSON.parse(JSON.stringify(h.links || {}));
+      const a = attrsOf(h); if (Object.keys(a).length) t.attrs = a;
+      if (o) { kept++; seen.add(h.id); for (const k of keep) t[k] = JSON.parse(JSON.stringify(o.task[k])); } else added++;
+      t.children = h.children.map(task);
+      return t;
+    };
+    const doc = JSON.parse(JSON.stringify(analysis));
+    doc.hta = task(hta.hta);
+    doc.source = { format: FORMAT, title: hta.title, inputsHash: inputsHash(hta) };
+    const recorded = t => keep.some(k => Array.isArray(t[k]) ? t[k].length : !!t[k]);
+    const dropped = [...old.values()].filter(w => !seen.has(w.task.id) && recorded(w.task)).map(w => ({ num: w.num, name: w.task.name, recorded: keep.filter(k => Array.isArray(w.task[k]) ? w.task[k].length : !!w.task[k]) }));
+    return { doc, kept, added, dropped };
+  }
+
+  /* ---------------- example: an RPAS ground control station, responding to a lost datalink ----------------
+     The task SHERPA's example analyses, with the same task ids, so the two open side by side. A generic task, made up for
+     the example from public descriptions of remotely piloted aircraft operation; its times and ratings are illustrative. */
+  function example() {
+    const ws = node => ({ env: 'gcs-container', role: 'pilot', node });
+    const T = (id, name, o = {}) => Object.assign({ id, name }, o);
+    return normalise({
+      format: FORMAT, version: VERSION, title: 'Respond to a lost datalink', system: 'RPAS ground control station, pilot position (generic example)',
+      analyst: '', date: '', marking: '', review: { status: 'Draft', reviewer: '' },
+      scope: 'The pilot\'s response from the datalink lost alert to the link being restored or the aircraft confirmed on its lost-link route, as a basis for error analysis (SHERPA) and for the layout of the add-on datalink display. An illustrative example.',
+      sources: 'Illustrative: public descriptions of remotely piloted aircraft operation. A real analysis would cite procedures, walk-throughs and interviews with crews.',
+      hta: T('t0', 'Respond to a lost datalink', { plan: 'Do 1, then 2. If the link is not back within 30 s do 3 and 4 together; when the link returns do 5.', planType: 'branching', children: [
+        T('t1', 'Detect the lost link', { plan: 'Do 1.1 then 1.2.', planType: 'linear', children: [
+          T('t2', 'Notice the DATALINK LOST alert on the add-on datalink display', { actor: 'Pilot', equipment: 'Add-on datalink display', time: '3', pxc: { p: 'H', c: 'H' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 'lost' }, sysml: 'GcsOperatorStation::gcs::pilotConsole::statusRight' }, notes: 'Not broken down further although P x C is high: it is a single check, and the remedy is in the design (the display is outboard of the primary displays). SHERPA analyses it.' }),
+          T('t3', 'Acknowledge the alert', { actor: 'Pilot', equipment: 'Add-on datalink display (touch)', time: '2', pxc: { p: 'L', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 'lost' } } })] }),
+        T('t4', 'Diagnose the link loss', { plan: 'Do 2.1 and 2.2 in any order, then 2.3 if the line-of-sight link is lost.', planType: 'branching', children: [
+          T('t5', 'Read link quality and which links are up', { actor: 'Pilot', equipment: 'Add-on datalink display', time: '5', pxc: { p: 'H', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 'q' } } }),
+          T('t6', 'Check the aircraft is flying its lost-link route', { actor: 'Pilot', equipment: 'Tactical map display', time: '10', pxc: { p: 'L', c: 'H' }, links: { ws: ws('ws.scr.0'), hmi: { screen: 'map' } } }),
+          T('t7', 'Select the backup satellite link', { actor: 'Pilot', equipment: 'Add-on datalink display (touch)', time: '4', pxc: { p: 'H', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 't1' } } })] }),
+        T('t8', 'Tell the crew and air traffic control', { plan: 'Do 3.1 then 3.2.', planType: 'linear', children: [
+          T('t9', 'Tell the sensor operator', { actor: 'Pilot', equipment: 'Intercom', time: '5', pxc: { p: 'L', c: 'L' } }),
+          T('t10', 'Report the lost link to air traffic control', { actor: 'Pilot', equipment: 'Radio or telephone to ATC', time: '30', pxc: { p: 'L', c: 'H' } })] }),
+        T('t11', 'Restore the link', { plan: 'Do 4.1 then 4.2.', planType: 'linear', children: [
+          T('t12', 'Switch SATCOM on', { actor: 'Pilot', equipment: 'Add-on datalink display (touch)', time: '4', pxc: { p: 'L', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 't1' } } }),
+          T('t13', 'Confirm the link is restored', { actor: 'Pilot', equipment: 'Add-on datalink display', time: '5', pxc: { p: 'L', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 'l1' } } })] }),
+        T('t14', 'Resume the mission', { plan: 'Do 5.1, then 5.2.', planType: 'linear', children: [
+          T('t15', 'Check aircraft state after the link returns', { actor: 'Pilot', equipment: 'Primary flight display', time: '10', pxc: { p: 'L', c: 'L' } }),
+          T('t16', 'Cancel the lost-link route', { actor: 'Pilot', equipment: 'Tactical map display', time: '5', pxc: { p: 'L', c: 'H' } })] })] })
+    });
+  }
+
+  return { FORMAT, VERSION, PLAN_TYPES, PLAN_ORDER, PXC, REVIEW, REFERENCES, METHOD, ATTRS,
+    newDoc, newTask, normalise, normLinks, normAttrs, walk, find, numOf, isBottom, nextId, addChild, addSibling, remove, indent, outdent, move,
+    canMoveTo, moveTo, numbers, renumber, parseOutline, outline, validate, summary, inputsHash, stamp, stampLine, table, csv, xlsx, docx,
+    reportHtml, sysml, linkText, exportTasks, handOver, takeBack, refresh, example };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HTA;
+
 /* ---------------- SHERPA: hierarchical task analysis and human error prediction (SHR-01 to SHR-08) ----------------
    Shared by the SHERPA tool (apps/sherpa/); no DOM, unit-tested in Node by tests/sherpa.test.js. Uses core/evidence.js
    for the inputs hash (inlined before this file by tools/build.py, or required in Node).
@@ -521,6 +1139,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDEN
 const HFE_SHERPA = (() => {
   const FORMAT = 'hfe-lab/sherpa', VERSION = 1;
   const EV = typeof HFE_EVIDENCE !== 'undefined' ? HFE_EVIDENCE : (typeof require === 'function' ? require('./evidence.js') : null);
+  const HTA = typeof HFE_HTA !== 'undefined' ? HFE_HTA : require('./hta.js');
 
   /* ---------------- the taxonomy ---------------- */
   const TYPES = {
@@ -592,125 +1211,34 @@ const HFE_SHERPA = (() => {
         recovery: str(e.recovery), p: PROB[e.p] ? e.p : '', critical: !!e.critical,
         remedies: (Array.isArray(e.remedies) ? e.remedies : []).filter(r => r && str(r.text).trim()).map(r => ({ category: REMEDY.includes(r.category) ? r.category : 'Equipment', text: str(r.text) }))
       }));
+      const a = HTA.normAttrs(t.attrs); if (Object.keys(a).length) o.attrs = a; // the HTA editor's plan type, actor, equipment, time, P x C
       o.children = (Array.isArray(t.children) ? t.children : []).map(task);
       return o;
     };
     d.hta = task(j.hta);
+    if (Number.isInteger(j.lastId) && j.lastId > 0) d.lastId = j.lastId; // the highest id handed out (core/hta.js nextId)
+    // the task analysis (.hta.json) the HTA came from, when it came from one
+    if (j.source && j.source.format === HTA.FORMAT) d.source = { format: HTA.FORMAT, title: str(j.source.title), inputsHash: str(j.source.inputsHash) };
     return d;
   }
 
-  /* ---------------- the tree ---------------- */
-  // every task in HTA order with its number, depth and parent
-  function walk(doc) {
-    const out = [];
-    const go = (t, num, depth, parent) => { out.push({ task: t, num, depth, parent }); t.children.forEach((c, i) => go(c, depth === 0 ? String(i + 1) : num + '.' + (i + 1), depth + 1, t)); };
-    go(doc.hta, '0', 0, null);
-    return out;
-  }
-  const find = (doc, id) => walk(doc).find(w => w.task.id === id) || null;
-  const numOf = (doc, id) => { const w = find(doc, id); return w ? w.num : ''; };
-  const isBottom = t => !t.children.length;
-  function nextId(doc, base) {
-    const used = new Set(); walk(doc).forEach(w => { used.add(w.task.id); w.task.errors.forEach(e => used.add(e.id)); });
-    let i = 1; while (used.has(base + i)) i++; return base + i;
-  }
-  function addChild(doc, parentId, name) {
-    const p = find(doc, parentId); if (!p) return null;
-    const t = newTask(nextId(doc, 't'), name || 'New task'); p.task.children.push(t); return t;
-  }
-  function addSibling(doc, id, name) {
-    const w = find(doc, id); if (!w || !w.parent) return addChild(doc, id, name);
-    const t = newTask(nextId(doc, 't'), name || 'New task'), sib = w.parent.children; sib.splice(sib.indexOf(w.task) + 1, 0, t); return t;
-  }
-  function remove(doc, id) {
-    const w = find(doc, id); if (!w || !w.parent) return false;
-    w.parent.children.splice(w.parent.children.indexOf(w.task), 1); return true;
-  }
-  // make a task the last child of the sibling before it
-  function indent(doc, id) {
-    const w = find(doc, id); if (!w || !w.parent) return false;
-    const sib = w.parent.children, i = sib.indexOf(w.task); if (i < 1) return false;
-    sib.splice(i, 1); sib[i - 1].children.push(w.task); return true;
-  }
-  // make a task the next sibling of its parent
-  function outdent(doc, id) {
-    const w = find(doc, id); if (!w || !w.parent) return false;
-    const pw = find(doc, w.parent.id); if (!pw.parent) return false;
-    w.parent.children.splice(w.parent.children.indexOf(w.task), 1);
-    const g = pw.parent.children; g.splice(g.indexOf(w.parent) + 1, 0, w.task); return true;
-  }
-  function move(doc, id, dir) {
-    const w = find(doc, id); if (!w || !w.parent) return false;
-    const sib = w.parent.children, i = sib.indexOf(w.task), j = i + dir; if (j < 0 || j >= sib.length) return false;
-    [sib[i], sib[j]] = [sib[j], sib[i]]; return true;
-  }
-  /* Move a task (with its subtasks, errors and links) next to another task or into it: where is 'before', 'after' or
-     'inside' (as its last subtask). A task cannot move into its own subtasks, and nothing goes beside the overall goal. */
-  function canMoveTo(doc, id, targetId, where) {
-    const w = find(doc, id), tw = find(doc, targetId);
-    if (!w || !tw || !w.parent || id === targetId || !['before', 'after', 'inside'].includes(where)) return false;
-    if (where !== 'inside' && !tw.parent) return false;
-    if (walk({ hta: w.task }).some(x => x.task.id === targetId)) return false;
-    if (where === 'inside') return tw.task.children[tw.task.children.length - 1] !== w.task;
-    const sib = tw.parent.children, i = sib.indexOf(tw.task);
-    return !(tw.parent === w.parent && sib[where === 'before' ? i - 1 : i + 1] === w.task);
-  }
-  function moveTo(doc, id, targetId, where) {
-    if (!canMoveTo(doc, id, targetId, where)) return false;
-    const w = find(doc, id); w.parent.children.splice(w.parent.children.indexOf(w.task), 1);
-    const tw = find(doc, targetId);
-    if (where === 'inside') tw.task.children.push(w.task);
-    else { const sib = tw.parent.children; sib.splice(sib.indexOf(tw.task) + (where === 'after' ? 1 : 0), 0, w.task); }
-    return true;
-  }
-  /* Step numbers follow the tree, so a plan ("Do 2.1 then 2.2") or a recovery step ("2.3 or 4") written with numbers
-     would point at other tasks after a move. numbers(doc) before the edit, then renumber(doc, before) rewrites each number
-     that named a task to that task's new number; a number whose task was deleted, or that named no task, is left as
-     written (the checks flag a recovery step that is not a task). Returns how many plans and recovery steps changed. */
-  const numbers = doc => new Map(walk(doc).filter(w => w.depth).map(w => [w.num, w.task.id]));
-  function renumber(doc, before) {
-    const now = new Map(walk(doc).map(w => [w.task.id, w.num])); let n = 0;
-    const fix = txt => txt.replace(/(^|[^\d.])(\d+(?:\.\d+)*)(?!\.?\d)/g, (m, pre, num) => { const id = before.get(num); return pre + (id && now.has(id) ? now.get(id) : num); });
-    for (const w of walk(doc)) {
-      const pl = fix(w.task.plan); if (pl !== w.task.plan) { w.task.plan = pl; n++; }
-      for (const e of w.task.errors) { const r = fix(e.recovery); if (r !== e.recovery) { e.recovery = r; n++; } }
-    }
-    return n;
-  }
+  /* ---------------- the tree: core/hta.js, on SHERPA's tasks ---------------- */
+  const { walk, find, numOf, isBottom, nextId, remove, indent, outdent, move, canMoveTo, moveTo, numbers } = HTA;
+  const addChild = (doc, parentId, name) => HTA.addChild(doc, parentId, name, newTask);
+  const addSibling = (doc, id, name) => HTA.addSibling(doc, id, name, newTask);
+  /* Step numbers in plans follow their tasks (core/hta.js), and so do recovery steps ("2.3 or 4"). numbers(doc) before
+     the edit, then renumber(doc, before); returns how many plans and recovery steps changed. */
+  const renumber = (doc, before) => HTA.renumber(doc, before, (t, fix) => { let n = 0; for (const e of t.errors) { const r = fix(e.recovery); if (r !== e.recovery) { e.recovery = r; n++; } } return n; });
+
   function addError(doc, taskId, mode) {
     const w = find(doc, taskId); if (!w) return null;
     const e = { id: nextId(doc, 'e'), mode: MODES[mode] ? mode : '', description: '', consequence: '', recovery: '', p: '', critical: false, remedies: [] };
     w.task.errors.push(e); w.task.noCredible = false; return e;
   }
 
-  /* ---------------- outline text: paste an HTA in, copy it out ----------------
-     One task a line. Depth comes from a leading number (1, 1.2, 1.2.3) when there is one, else from indentation (two
-     spaces or a tab a level). The first line without a number, or numbered 0, is the overall goal. A line starting
-     "Plan:" (or "Plan 1.2:") is the plan of the task above it, or of the numbered task it names. */
-  function parseOutline(text) {
-    const doc = newDoc(), lines = str(text).replace(/\r/g, '').split('\n');
-    const stack = [{ task: doc.hta, depth: 0 }], byNum = new Map([['0', doc.hta]]);
-    let last = doc.hta, rootSet = false, ids = 1;
-    for (const raw of lines) {
-      if (!raw.trim()) continue;
-      const plan = raw.trim().match(/^plan\s*([\d.]*)\s*[:\-–]\s*(.*)$/i);
-      if (plan) { const want = plan[1].replace(/\.$/, ''), hit = want && (byNum.get(want) || (walk(doc).find(w => w.num === want) || {}).task), t = hit || last; t.plan = (t.plan ? t.plan + ' ' : '') + plan[2].trim(); continue; }
-      const ind = raw.match(/^[\t ]*/)[0].replace(/\t/g, '  ').length;
-      const m = raw.trim().match(/^(\d+(?:\.\d+)*)\.?\s+(.*)$/);
-      let depth, name, num = null;
-      if (m) { num = m[1]; name = m[2]; depth = num === '0' ? 0 : num.split('.').length; }
-      else { name = raw.trim().replace(/^[-*•]\s*/, ''); depth = Math.floor(ind / 2) + (rootSet ? 1 : 0); }
-      if (depth === 0) { if (!rootSet) { doc.hta.name = name; rootSet = true; last = doc.hta; continue; } depth = 1; }
-      rootSet = true;
-      while (stack.length > 1 && stack[stack.length - 1].depth >= depth) stack.pop();
-      const parent = stack[stack.length - 1].task, t = newTask('t' + ids++, name);
-      parent.children.push(t); stack.push({ task: t, depth }); last = t; if (num) byNum.set(num, t);
-    }
-    return doc;
-  }
-  function outline(doc) {
-    return walk(doc).map(w => '  '.repeat(w.depth) + w.num + ' ' + w.task.name + (w.task.plan ? '\n' + '  '.repeat(w.depth) + 'Plan ' + w.num + ': ' + w.task.plan : '')).join('\n') + '\n';
-  }
+  /* ---------------- outline text: paste an HTA in, copy it out (core/hta.js) ---------------- */
+  const parseOutline = text => HTA.parseOutline(text, { doc: newDoc, task: newTask });
+  const outline = HTA.outline;
 
   /* ---------------- checks ---------------- */
   /* Problems a reviewer would raise: { sev: 'error' | 'warning' | 'info', msg, task, error } */
@@ -779,7 +1307,7 @@ const HFE_SHERPA = (() => {
 
   /* ---------------- evidence ---------------- */
   // what changes the analysis: everything but its title, marking, review and save record
-  const NOT_INPUTS = ['format', 'version', 'title', 'marking', 'review', 'savedBy', 'inputsHash'];
+  const NOT_INPUTS = ['format', 'version', 'title', 'marking', 'review', 'savedBy', 'inputsHash', 'lastId'];
   function inputsHash(doc) {
     if (!EV) return '';
     const o = {}; for (const k of Object.keys(doc)) if (!NOT_INPUTS.includes(k)) o[k] = doc[k];
@@ -793,6 +1321,7 @@ const HFE_SHERPA = (() => {
       ['Tool', `HFE Lab SHERPA, build ${info.build || 'unknown'}`],
       ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`],
       ['System and task', doc.system || 'Not recorded'],
+      ...(doc.source ? [['Task analysis', `${doc.source.title || 'Untitled'} (.hta.json); inputs sha256 ${doc.source.inputsHash || 'not recorded'}`]] : []),
       ['Analyst', doc.analyst || 'Not recorded'],
       ['Method', METHOD],
       ['Coverage', `${s.analysed} of ${s.bottom} bottom-level tasks analysed; ${s.errors} credible errors, ${s.critical} critical`],
@@ -816,91 +1345,22 @@ const HFE_SHERPA = (() => {
     return '﻿' + table(doc).map(r => r.map(v => q(str(v))).join(',')).join('\r\n') + '\r\n';
   }
 
-  // a ZIP with every entry stored (no compression): enough for Office files, no library, and the same bytes every time
-  let CRC;
-  function crc32(b) {
-    if (!CRC) { CRC = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } }
-    let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0;
-  }
-  const enc = s => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s) : Uint8Array.from(Buffer.from(s, 'utf8')));
-  function zip(files) {
-    const parts = [], central = []; let off = 0;
-    for (const f of files) {
-      const name = enc(f.name), data = typeof f.data === 'string' ? enc(f.data) : f.data, crc = crc32(data);
-      const h = new DataView(new ArrayBuffer(30));
-      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
-      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
-      h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
-      const c = new DataView(new ArrayBuffer(46));
-      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
-      c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
-      c.setUint16(28, name.length, true); c.setUint32(42, off, true);
-      parts.push(new Uint8Array(h.buffer), name, data); central.push(new Uint8Array(c.buffer), name);
-      off += 30 + name.length + data.length;
-    }
-    const cdSize = central.reduce((n, p) => n + p.length, 0), e = new DataView(new ArrayBuffer(22));
-    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
-    const all = [...parts, ...central, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((n, p) => n + p.length, 0));
-    let o = 0; for (const p of all) { out.set(p, o); o += p.length; }
-    return out;
-  }
-  const xml = s => str(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
-  const XHEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-  const RELS = 'http://schemas.openxmlformats.org/package/2006/relationships', OREL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-
+  const O = typeof HFE_OFFICE !== 'undefined' ? HFE_OFFICE : require('./office.js');
+  const { zip, crc32, xml } = O;
   /* Excel workbook: the SHERPA table, the HTA, and the evidence stamp with the key and references. */
   function xlsx(doc, info = {}) {
-    const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
-    // header and footer text: & starts a code there, so double it; Excel allows 255 characters in all
-    const hfText = t => str(t).replace(/&/g, '&&').slice(0, 100);
-    const sheet = (data, widths, crit) => {
-      const body = data.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => `<c r="${col(ci)}${ri + 1}" t="inlineStr" s="${ri === 0 ? 1 : crit && crit(ri) ? 3 : 2}"><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('');
-      const last = col(data[0].length - 1) + data.length;
-      return XHEAD + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${OREL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}"/>`
-        + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-        + `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>`
-        + `<autoFilter ref="A1:${last}"/><pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>`
-        + `<headerFooter>${doc.marking ? `<oddHeader>&amp;C${xml(hfText(doc.marking))}</oddHeader>` : ''}<oddFooter>&amp;L${xml(hfText(stampLine(doc, info)))}${doc.marking ? `&amp;C${xml(hfText(doc.marking))}` : ''}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
-    };
     const R = rows(doc), T = table(doc), H = htaTable(doc);
     const E = [['Item', 'Value'], ...stamp(doc, info), ['', ''], ['Probability', ''], ...Object.entries(PROB).map(([k, v]) => [`${k} (${v.name})`, v.hint]),
       ['Criticality', ''], ['!', CRIT.hint], ['', ''], ['References', ''], ...REFERENCES.map((r, i) => [String(i + 1), r])];
-    const sheets = [['SHERPA', sheet(T, [9, 28, 13, 26, 36, 36, 12, 5, 5, 40], ri => R[ri - 1] && R[ri - 1].critical)], ['HTA', sheet(H, [9, 36, 48, 16, 36, 36])], ['Evidence', sheet(E, [24, 110])]];
-    const styles = XHEAD + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-      + '<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF8A1C12"/><name val="Arial"/></font></fonts>'
-      + '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F0"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBE3E1"/><bgColor indexed="64"/></patternFill></fill></fills>'
-      + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB0B8C0"/></left><right style="thin"><color rgb="FFB0B8C0"/></right><top style="thin"><color rgb="FFB0B8C0"/></top><bottom style="thin"><color rgb="FFB0B8C0"/></bottom><diagonal/></border></borders>'
-      + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">'
-      + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-      + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
-      + '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
-      + '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
-      + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-    const files = [
-      { name: '[Content_Types].xml', data: XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
-        + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
-        + sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>' },
-      { name: '_rels/.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-      { name: 'xl/workbook.xml', data: XHEAD + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${OREL}"><sheets>${sheets.map((s, i) => `<sheet name="${s[0]}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>`
-        + `<definedNames>${sheets.map((s, i) => { const d = [T, H, E][i]; return `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${s[0]}'!$A$1:$${col(d[0].length - 1)}$${d.length}</definedName>`; }).join('')}</definedNames></workbook>` },
-      { name: 'xl/_rels/workbook.xml.rels', data: XHEAD + `<Relationships xmlns="${RELS}">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${OREL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${OREL}/styles" Target="styles.xml"/></Relationships>` },
-      { name: 'xl/styles.xml', data: styles },
-      ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: s[1] }))];
-    return zip(files);
+    return O.workbook({ marking: doc.marking, footer: stampLine(doc, info), sheets: [
+      { name: 'SHERPA', data: T, widths: [9, 28, 13, 26, 36, 36, 12, 5, 5, 40], highlight: ri => R[ri - 1] && R[ri - 1].critical },
+      { name: 'HTA', data: H, widths: [9, 36, 48, 16, 36, 36] }, { name: 'Evidence', data: E, widths: [24, 110] }] });
   }
 
   /* Word report: title, stamp, method, HTA, the SHERPA table, summary, key and references. A4 landscape, the
      protective marking at the top and bottom of every page. */
   function docx(doc, info = {}) {
-    const run = (t, o = {}) => str(t).split('\n').map((line, i) => `${i ? '<w:r><w:br/></w:r>' : ''}<w:r>${o.b || o.i || o.color || o.sz ? `<w:rPr>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr>` : ''}<w:t xml:space="preserve">${xml(line)}</w:t></w:r>`).join('');
-    const p = (t, o = {}) => `<w:p>${o.style || o.ind != null || o.keep ? `<w:pPr>${o.style ? `<w:pStyle w:val="${o.style}"/>` : ''}${o.keep ? '<w:keepNext/>' : ''}${o.ind != null ? `<w:ind w:left="${o.ind}"/>` : ''}</w:pPr>` : ''}${Array.isArray(t) ? t.join('') : run(t, o)}</w:p>`;
-    const tbl = (data, widths, opt = {}) => {
-      const tw = widths.reduce((a, b) => a + b, 0), border = 'w:val="single" w:sz="4" w:space="0" w:color="A0A8B0"';
-      const tc = (v, w, head, crit) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="DCE6F0"/>' : crit ? '<w:shd w:val="clear" w:color="auto" w:fill="FBE3E1"/>' : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${run(v, { b: head, sz: 16 })}</w:p></w:tc>`;
-      return `<w:tbl><w:tblPr><w:tblW w:w="${tw}" w:type="dxa"/><w:tblBorders><w:top ${border}/><w:left ${border}/><w:bottom ${border}/><w:right ${border}/><w:insideH ${border}/><w:insideV ${border}/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr>`
-        + `<w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`
-        + data.map((r, ri) => `<w:tr>${ri === 0 && opt.header !== false ? '<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' : '<w:trPr><w:cantSplit/></w:trPr>'}${r.map((v, ci) => tc(v, widths[ci], ri === 0 && opt.header !== false, opt.crit && opt.crit(ri))).join('')}</w:tr>`).join('') + '</w:tbl>';
-    };
+    const { run, p, tbl } = O;
     const R = rows(doc), S = summary(doc), body = [];
     body.push(p(doc.title || 'SHERPA', { style: 'Title' }));
     if (doc.system) body.push(p(doc.system, { i: true }));
@@ -930,27 +1390,7 @@ const HFE_SHERPA = (() => {
     body.push(p([run('! (Critical): ', { b: true }), run(CRIT.hint)]));
     body.push(p('References', { style: 'Heading2' }));
     for (const r of REFERENCES) body.push(p(r));
-    const mark = xml(doc.marking);
-    const hf = (tag, extra) => XHEAD + `<w:${tag} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${mark}</w:t></w:r></w:p>${extra || ''}</w:${tag}>`;
-    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="' + OREL + '"';
-    const document = XHEAD + `<w:document ${W}><w:body>${body.join('')}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
-    const styles = XHEAD + `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80"/></w:pPr></w:pPrDefault></w:docDefaults>`
-      + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
-      + '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="120"/></w:pPr><w:rPr><w:b/><w:color w:val="1F5A8A"/><w:sz w:val="36"/></w:rPr></w:style>'
-      + '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="1F5A8A"/><w:sz w:val="28"/></w:rPr></w:style>'
-      + '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/></w:rPr></w:style>'
-      + '</w:styles>';
-    const footExtra = `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:t xml:space="preserve">${xml(stampLine(doc, info))} · page </w:t></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
-    return zip([
-      { name: '[Content_Types].xml', data: XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
-        + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
-        + '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>' },
-      { name: '_rels/.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/officeDocument" Target="word/document.xml"/></Relationships>` },
-      { name: 'word/_rels/document.xml.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${OREL}/header" Target="header1.xml"/><Relationship Id="rId3" Type="${OREL}/footer" Target="footer1.xml"/></Relationships>` },
-      { name: 'word/document.xml', data: document },
-      { name: 'word/styles.xml', data: styles },
-      { name: 'word/header1.xml', data: hf('hdr') },
-      { name: 'word/footer1.xml', data: hf('ftr', footExtra) }]);
+    return O.document({ body, marking: doc.marking, footer: stampLine(doc, info) });
   }
 
   /* The same report as a self-contained HTML page, for the print preview (print or save as PDF). `info.figure` is an
@@ -1052,9 +1492,16 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
     });
   }
 
+  /* ---------------- the HTA editor (core/hta.js) ----------------
+     fromHta: a new analysis of an HTA. toHta: this analysis's HTA, for the HTA editor. refresh: take an edited HTA,
+     keeping each task's classification and errors where its id is still there; dropped lists analysed tasks it lost. */
+  const fromHta = h => normalise(HTA.handOver(HTA.normalise(h), FORMAT, VERSION));
+  const toHta = doc => HTA.takeBack(doc);
+  function refresh(doc, h) { const r = HTA.refresh(doc, HTA.normalise(h), ['type', 'noCredible', 'errors'], newTask); r.doc = normalise(r.doc); return r; }
+
   return { FORMAT, VERSION, TYPES, TYPE_ORDER, MODES, PROB, CRIT, REMEDY, REVIEW, REFERENCES, METHOD, modesOf, typeOfMode,
     newDoc, newTask, normalise, walk, find, numOf, isBottom, addChild, addSibling, remove, indent, outdent, move, canMoveTo, moveTo, numbers, renumber, addError,
-    parseOutline, outline, validate, rows, summary, inputsHash, stamp, stampLine, table, htaTable, csv, xlsx, docx, reportHtml, sysml, zip, crc32, example };
+    parseOutline, outline, fromHta, toHta, refresh, validate, rows, summary, inputsHash, stamp, stampLine, table, htaTable, csv, xlsx, docx, reportHtml, sysml, zip, crc32, example };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SHERPA;
 
@@ -2568,7 +3015,101 @@ const HFE_ENV = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
-const BUILD = '2fd60ba1175c';
+/* ---------------- How it works: the method guide every method tool carries (PLT-12) ----------------
+   A help button opens a short, step-by-step explainer of the method: what it is for, its steps and where each is done in
+   the tool (with a "Show me" that points at the control), good practice, what comes out, and the references. It is
+   written for a colleague who has not used the method or the tool before. A first visit offers it once, in a small card.
+
+   HFE_GUIDE.mount({ tool, button, guide: { name, what, when, steps: [{ title, text, where, target }], practice: [..],
+   outputs: [..], references: [..] }, actions: [{ label, run }] }). `target` is a CSS selector in the page; `actions` are
+   buttons at the foot (open the example, open the reference tables). Uses the page's design tokens (--panel, --accent ...).
+   Storage is wrapped: claude.ai previews and private windows throw. */
+const HFE_GUIDE = (() => {
+  const CSS = `
+.hg-modal{position:fixed;inset:0;background:var(--overlay,rgba(20,28,36,.36));display:flex;align-items:center;justify-content:center;z-index:85;padding:16px}
+.hg-dlg{background:var(--panel,#fff);color:var(--ink,#1c2530);border:1px solid var(--rule-strong,#c4ccd5);border-radius:6px;box-shadow:var(--shadow,0 6px 22px rgba(0,0,0,.12));max-width:780px;width:100%;max-height:90vh;overflow:auto;padding:18px 22px 16px}
+.hg-dlg h2{font-size:17px;margin:0 0 4px}
+.hg-dlg .hg-what{color:var(--ink,#1c2530);line-height:1.5;margin:0 0 4px}
+.hg-dlg .hg-when{color:var(--muted,#5b6672);line-height:1.5;margin:0 0 12px}
+.hg-steps{list-style:none;margin:0;padding:0;counter-reset:hg}
+.hg-steps li{position:relative;padding:8px 10px 8px 44px;border:1px solid var(--rule,#dde1e6);border-radius:5px;margin-bottom:6px;background:var(--panel-2,#f4f6f8)}
+.hg-steps li::before{counter-increment:hg;content:counter(hg);position:absolute;left:10px;top:8px;width:24px;height:24px;border-radius:50%;background:var(--accent,#1f5a8a);color:var(--accent-ink,#fff);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12.5px}
+.hg-steps b{display:block;margin-bottom:2px}
+.hg-steps p{margin:0;color:var(--muted,#5b6672);line-height:1.5}
+.hg-steps .hg-where{margin-top:4px;color:var(--ink,#1c2530);font-size:12px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.hg-steps .hg-where::before{content:'In this tool';font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--accent,#1f5a8a);font-weight:700}
+.hg-show{border:1px solid var(--rule-strong,#c4ccd5);background:var(--panel,#fff);border-radius:4px;padding:0 7px;cursor:pointer;font:inherit;font-size:11.5px;line-height:18px;color:inherit}
+.hg-show:hover{border-color:var(--accent,#1f5a8a)}
+.hg-dlg h3{font-size:13px;margin:14px 0 4px}
+.hg-dlg ul.hg-list{margin:0;padding-left:18px;color:var(--muted,#5b6672);line-height:1.5}
+.hg-refs{font-size:11.5px;color:var(--muted,#5b6672);line-height:1.45}
+.hg-refs p{margin:2px 0}
+.hg-foot{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.hg-foot button{border:1px solid var(--rule-strong,#c4ccd5);background:var(--panel,#fff);color:inherit;border-radius:4px;padding:3px 10px;cursor:pointer;font:inherit}
+.hg-foot button.hg-primary{background:var(--accent,#1f5a8a);color:var(--accent-ink,#fff);border-color:var(--accent,#1f5a8a)}
+.hg-card{position:fixed;left:14px;bottom:34px;z-index:75;max-width:330px;background:var(--panel,#fff);color:var(--ink,#1c2530);border:1px solid var(--accent,#1f5a8a);border-radius:6px;box-shadow:var(--shadow,0 6px 22px rgba(0,0,0,.12));padding:10px 12px;font-size:12.5px;line-height:1.45}
+.hg-card p{margin:0 0 8px}
+.hg-card .hg-foot{margin-top:0;justify-content:flex-start}
+.hg-pulse{outline:3px solid var(--sel,#d97a00)!important;outline-offset:2px!important;animation:hgp 1s ease-in-out 3;position:relative;z-index:60}
+@keyframes hgp{50%{outline-color:transparent}}
+@media print{.hg-modal,.hg-card{display:none!important}}`;
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* not available */ } } };
+
+  function html(g, actions) {
+    return `<div class="hg-dlg" role="dialog" aria-modal="true" aria-labelledby="hg-title">
+      <h2 id="hg-title">How ${esc(g.name)} works</h2>
+      <p class="hg-what">${esc(g.what)}</p>${g.when ? `<p class="hg-when">${esc(g.when)}</p>` : ''}
+      <ol class="hg-steps">${g.steps.map((s, i) => `<li><b>${esc(s.title)}</b><p>${esc(s.text)}</p>${s.where ? `<div class="hg-where"><span>${esc(s.where)}</span>${s.target ? `<button class="hg-show" data-hg-show="${i}">Show me</button>` : ''}</div>` : ''}</li>`).join('')}</ol>
+      ${g.practice && g.practice.length ? `<h3>Good practice</h3><ul class="hg-list">${g.practice.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+      ${g.outputs && g.outputs.length ? `<h3>What comes out</h3><ul class="hg-list">${g.outputs.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+      ${g.references && g.references.length ? `<h3>Read more</h3><div class="hg-refs">${g.references.map(r => `<p>${esc(r)}</p>`).join('')}</div>` : ''}
+      <div class="hg-foot">${actions.map((a, i) => `<button data-hg-act="${i}">${esc(a.label)}</button>`).join('')}<button class="hg-primary" data-hg-close>Close</button></div></div>`;
+  }
+
+  function mount(o) {
+    if (!document.getElementById('hg-style')) { const st = document.createElement('style'); st.id = 'hg-style'; st.textContent = CSS; document.head.appendChild(st); }
+    const g = o.guide, actions = o.actions || [], key = `hfe-lab.guide.${o.tool}.seen`;
+    let modal = null, card = null, back = null;
+    function close() { if (modal) { modal.remove(); modal = null; } if (back && back.focus) back.focus(); }
+    function open() {
+      dismissCard(); close(); back = document.activeElement;
+      modal = document.createElement('div'); modal.className = 'hg-modal'; modal.innerHTML = html(g, actions);
+      modal.addEventListener('click', e => {
+        if (e.target === modal || e.target.closest('[data-hg-close]')) return close();
+        const sh = e.target.closest('[data-hg-show]'); if (sh) { close(); return point(g.steps[+sh.dataset.hgShow].target); }
+        const a = e.target.closest('[data-hg-act]'); if (a) { close(); actions[+a.dataset.hgAct].run(); }
+      });
+      modal.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+      document.body.appendChild(modal); store.set(key, '1');
+      const c = modal.querySelector('[data-hg-close]'); if (c) c.focus({ preventScroll: true }); modal.querySelector('.hg-dlg').scrollTop = 0;
+    }
+    // point at a control: scroll it into view and make it pulse; a tab or view is opened first if `target` names one
+    function point(sel) {
+      const el = document.querySelector(sel); if (!el) return;
+      if (el.getAttribute('role') === 'tab' || el.closest('.seg')) { /* leave the page as it is: just point */ }
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      el.classList.remove('hg-pulse'); void el.offsetWidth; el.classList.add('hg-pulse');
+      setTimeout(() => el.classList.remove('hg-pulse'), 3200);
+    }
+    function dismissCard() { if (card) { card.remove(); card = null; store.set(key, '1'); } }
+    const btn = typeof o.button === 'string' ? document.querySelector(o.button) : o.button;
+    if (btn) { btn.addEventListener('click', e => { e.stopImmediatePropagation(); open(); }, true); btn.title = `How ${g.name} works: a step-by-step guide`; btn.setAttribute('aria-label', btn.title); }
+    // the first visit: offer the guide once, unless the page is driven by a test or embedded with ?guide=0
+    const q = new URLSearchParams(location.search);
+    if (!store.get(key) && q.get('guide') !== '0' && !navigator.webdriver) {
+      card = document.createElement('div'); card.className = 'hg-card'; card.setAttribute('role', 'note');
+      card.innerHTML = `<p><b>New to ${esc(g.name)}?</b> ${esc(g.teaser || 'A two-minute guide to the method, and where each step is done here.')}</p><div class="hg-foot"><button class="hg-primary" data-hg-open>Show me how it works</button><button data-hg-no>Not now</button></div>`;
+      card.addEventListener('click', e => { if (e.target.closest('[data-hg-open]')) open(); else if (e.target.closest('[data-hg-no]')) dismissCard(); });
+      document.body.appendChild(card);
+    }
+    if (q.get('guide') === '1') open();
+    return { open, close, point };
+  }
+  return { mount };
+})();
+
+const BUILD = '5da1dac3ec47';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Synthetic 3D, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Synthetic 3D with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -2987,6 +3528,8 @@ $('#v-table').onclick = () => setView('table'); $('#v-hta').onclick = () => setV
    draft 'hfe-sysml.draft' (or its example). Nothing here changes a result. */
 const WS_URL = (document.querySelector('meta[name="hfe-workspace"]') || {}).content || 'https://hfe-lab.dev/workspace/';
 const SYSML_URL = (document.querySelector('meta[name="hfe-sysml"]') || {}).content || 'https://hfe-lab.dev/sysml/';
+const HTA_URL = (document.querySelector('meta[name="hfe-hta"]') || {}).content || 'https://hfe-lab.dev/hta/';
+const HEART_URL = (document.querySelector('meta[name="hfe-heart"]') || {}).content || 'https://hfe-lab.dev/heart/';
 const ENVS = HFE_ENV.list.filter(e => HFE_ENV.loadable(e));
 const LIVE = { live: false, env: null, role: null, envName: '', nodes: [], picked: null };
 let chan = null; try { chan = new BroadcastChannel('hfe-lab'); } catch { /* not available */ }
@@ -3133,12 +3676,55 @@ function exportAs(kind) {
   if (kind === 'csv') download(base + '.csv', S.csv(A.doc), 'text/csv');
   if (kind === 'sysml') download(slug(A.doc.title) + '-hta.sysml', S.sysml(A.doc));
   if (kind === 'html') download(base + '.html', S.reportHtml(A.doc, { ...info, figure: htaSvg(true) }), 'text/html');
+  if (kind === 'hta') download(slug(A.doc.title) + '.hta.json', JSON.stringify({ ...S.toHta(A.doc), inputsHash: HFE_HTA.inputsHash(S.toHta(A.doc)) }, null, 2), 'application/json');
   if (kind === 'svg') download(slug(A.doc.title) + '-hta.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + htaSvg(true), 'image/svg+xml');
-  toast('Exported ' + { docx: 'the Word report', xlsx: 'the Excel workbook', csv: 'the table as CSV', sysml: 'the HTA as SysML v2', html: 'the report page', svg: 'the HTA diagram' }[kind]);
+  toast('Exported ' + { docx: 'the Word report', xlsx: 'the Excel workbook', csv: 'the table as CSV', sysml: 'the HTA as SysML v2', hta: 'the task analysis for the HTA editor', html: 'the report page', svg: 'the HTA diagram' }[kind]);
 }
 $('#f-save').onclick = save;
 $('#f-open').onclick = () => $('#file').click();
-$('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { setDoc(await f.text(), f.name); toast('Opened ' + f.name); } catch (err) { toast(err.message || 'That file is not a SHERPA analysis.'); } };
+/* An HTA from the HTA editor (a .hta.json file, or handed over with ?from=hta). When it is this analysis's HTA (most of
+   this analysis's tasks are in it, by id and name), take its tasks and keep the classification and errors of each task
+   still there; otherwise start a new analysis of it. Either way Undo brings the analysis back. */
+function takeHta(h, name) {
+  const H = HFE_HTA.normalise(h), names = new Map(HFE_HTA.walk(H).map(w => [w.task.id, w.task.name.trim()]));
+  const mine = S.walk(A.doc).filter(w => w.depth), same = mine.filter(w => names.get(w.task.id) === w.task.name.trim()).length;
+  snap(true); const u = A.undo;
+  if (mine.length && same * 2 >= mine.length) {
+    const r = S.refresh(A.doc, H), keep = A.sel; setDoc(r.doc, A.fname); A.undo = u; if (S.find(A.doc, keep)) select(keep);
+    toast(`HTA updated from ${name}: ${r.kept} tasks kept their analysis${r.added ? `, ${r.added} new to classify` : ''}${r.dropped.length ? `; ${r.dropped.length} analysed task${r.dropped.length > 1 ? 's are' : ' is'} no longer in the HTA (${r.dropped.map(x => x.num).join(', ')}), so ${r.dropped.length > 1 ? 'their' : 'its'} errors were dropped` : ''}.`, true);
+  } else {
+    setDoc(S.fromHta(H), (H.title ? slug(H.title) : 'analysis') + '.sherpa.json'); A.undo = u;
+    toast(`New SHERPA analysis of ${name}: ${S.walk(A.doc).length} tasks. Classify the bottom-level ones next.`, true);
+  }
+}
+function openText(text, name) {
+  let j; try { j = JSON.parse(text); } catch { throw new Error('That file is not JSON.'); }
+  if (j && j.format === HFE_HTA.FORMAT) return takeHta(j, name);
+  snap(true); const u = A.undo; setDoc(j, name); A.undo = u; toast('Opened ' + name);
+}
+$('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { openText(await f.text(), f.name); } catch (err) { toast(err.message || 'That file is not a SHERPA analysis.'); } };
+/* The HTA editor: hand this analysis's HTA over ('hfe-lab.handoff', opened with ?from=sherpa) and take it back (?from=hta). */
+$('#to-hta').onclick = () => {
+  if (!store.set('hfe-lab.handoff', JSON.stringify({ from: 'sherpa', at: Date.now(), name: A.fname, doc: S.toHta(A.doc) }))) return toast('This browser will not pass the HTA on (storage is blocked here). Export it as a task analysis and open that in the HTA editor.');
+  const url = HTA_URL + (HTA_URL.includes('?') ? '&' : '?') + 'from=sherpa';
+  const w = window.open(url, 'hfe-hta');
+  if (w) { w.focus(); toast('Opened the HTA in the HTA editor. Analyse in SHERPA there brings it back, keeping these errors.'); } else toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + url);
+};
+/* HEART quantifies this analysis's errors: it goes over in localStorage, as the HTA does, and HEART opens with ?from=sherpa.
+   HEART keeps the quantification of each error whose task and error ids are still here. */
+$('#to-heart').onclick = () => {
+  const n = S.walk(A.doc).reduce((k, w) => k + w.task.errors.length, 0); if (!n) return toast('Add the credible errors first: HEART quantifies them.');
+  if (!store.set('hfe-lab.handoff', JSON.stringify({ from: 'sherpa', to: 'heart', at: Date.now(), name: A.fname, doc: { ...A.doc, inputsHash: S.inputsHash(A.doc) } }))) return toast('This browser will not pass the analysis on (storage is blocked here). Save it and open the file in HEART.');
+  const url = HEART_URL + (HEART_URL.includes('?') ? '&' : '?') + 'from=sherpa';
+  const w = window.open(url, 'hfe-heart');
+  if (w) { w.focus(); toast(`Opened in HEART: ${n} error${n > 1 ? 's' : ''} to quantify.`); } else toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + url);
+};
+function takeHandoff() {
+  let h = null; try { h = JSON.parse(store.get('hfe-lab.handoff') || 'null'); } catch { /* bad JSON */ }
+  if (!h || h.from !== 'hta' || !h.doc || Date.now() - h.at > 10 * 60 * 1000) return false;
+  try { localStorage.removeItem('hfe-lab.handoff'); } catch { /* not available */ }
+  takeHta(h.doc, `the HTA editor (${h.doc.title || 'untitled'})`); return true;
+}
 $('#f-new').onclick = () => { snap(true); const u = A.undo; setDoc(S.newDoc(), 'untitled.sherpa.json'); A.undo = u; toast('New analysis. Undo brings the last one back.'); };
 $('#f-example').onclick = () => { snap(true); const u = A.undo; setDoc(S.example(), 'lost-datalink.sherpa.json'); A.undo = u; };
 const menu = $('#xmenu');
@@ -3174,7 +3760,6 @@ function setTheme(t) { document.documentElement.dataset.theme = t; store.set('hf
 $('#theme').onclick = () => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); renderView(); };
 $('#tax').innerHTML = `<table class="tax"><tbody>${S.TYPE_ORDER.map(k => `<tr><td style="vertical-align:top;white-space:nowrap"><span class="ty ${k}">${k}</span> <b>${S.TYPES[k].name}</b></td><td>${S.modesOf(k).map(m => `${m} ${esc(S.MODES[m])}`).join(' · ')}</td></tr>`).join('')}</tbody></table>`;
 $('#refs').textContent = S.REFERENCES.join(' ');
-$('#help').onclick = () => { $('#about').hidden = false; $('#about-close').focus(); };
 $('#about-close').onclick = () => { $('#about').hidden = true; };
 for (const m of ['about', 'report', 'paste']) $('#' + m).addEventListener('click', e => { if (e.target.id === m) $('#' + m).hidden = true; });
 if (/(^|\.)hfe-lab\.dev$|\.github\.io$/.test(location.hostname)) { const m = $('#logo'), a = document.createElement('a'); a.href = '/'; a.className = 'logo'; a.innerHTML = m.innerHTML; a.title = 'HFE Lab home'; m.replaceWith(a); }
@@ -3182,8 +3767,28 @@ if (/(^|\.)hfe-lab\.dev$|\.github\.io$/.test(location.hostname)) { const m = $('
   const q = new URLSearchParams(location.search); let draft = null;
   if (!q.has('example')) { try { draft = JSON.parse(store.get('hfe-sherpa.draft') || 'null'); } catch { /* bad draft */ } }
   try { if (draft && draft.doc) setDoc(draft.doc, draft.fname); else setDoc(S.example(), 'lost-datalink.sherpa.json'); } catch { setDoc(S.example(), 'lost-datalink.sherpa.json'); }
+  if (q.get('from') === 'hta') takeHandoff();
   const v = q.get('view') || store.get('hfe-sherpa.view'); if (['table', 'hta', 'sum'].includes(v)) setView(v);
 }
-window.__sherpaApp = { A, S, setDoc, select, setView, changed, LIVE, htaSvg, exportAs };
+/* How it works: the guide behind the help button (apps/common/guide.js); the error mode tables, links and keys stay in
+   the reference dialog it opens. */
+const GUIDE = HFE_GUIDE.mount({ tool: 'sherpa', button: '#help', guide: {
+  name: 'SHERPA',
+  what: 'SHERPA (Systematic Human Error Reduction and Prediction Approach) predicts the errors an operator could make in a task, judges which matter, and proposes remedies. It works through a hierarchical task analysis step by step, with a fixed list of error modes for each kind of behaviour.',
+  when: 'Use it in design and safety reviews to find credible human errors early, rank them, and show what the design, training or procedures do about them. It is a structured judgement, not a measurement: pair it with HEART to put numbers on the errors that matter.',
+  teaser: 'A two-minute guide to predicting errors with SHERPA, and where each step is done here.',
+  steps: [
+    { title: 'Build the hierarchical task analysis', text: 'Break the overall goal into tasks and subtasks, each with a plan. A good HTA is most of a good SHERPA: build it here, paste it as text, or bring it from the HTA editor.', where: 'The outline on the left, HTA as text, or Edit in HTA for plans, actors and times.', target: '#outline' },
+    { title: 'Classify each bottom-level task', text: 'Say what kind of behaviour the task needs: action, retrieval, checking, information communication or selection. The error modes follow from it.', where: 'Task tab: Behaviour type.', target: '#p-task' },
+    { title: 'Identify the credible errors', text: 'Go through the error modes of that type and keep the ones that could really happen here, describing each in this task\'s terms. If none is credible, say so: the table shows every step was looked at.', where: 'Task tab: click an error mode to add it; or the Table view.', target: '#v-table' },
+    { title: 'Describe the consequence and the recovery', text: 'Say what happens if the error is made, and the later step, if any, at which it can be noticed and put right.', where: 'Each error: Consequence and Recovery (a step number, or None).', target: '#p-task' },
+    { title: 'Rate probability and criticality', text: 'Probability is ordinal: low (not known to occur), medium (has occurred), high (occurs often). Mark an error critical when it would lead to the serious outcome the scope defines.', where: 'Each error: P (L, M, H) and Critical. The Summary shows them against each other.', target: '#v-sum' },
+    { title: 'Propose remedial measures', text: 'For each error that matters, propose how to prevent it or catch it: equipment (the design), training, procedures or organisational measures. Every critical error needs one.', where: 'Each error: Remedial measures, by category.', target: '#p-task' },
+    { title: 'Review, then report', text: 'Clear the Problems list, have the analysis reviewed, and export it. Link the errors to the displays and controls in 3D and to the SysML model so the design team can find them.', where: 'Problems and Analysis tabs; Report and Export; Links tab.', target: '#t-probs' }],
+  practice: ['Analyse the task as it is done, with people who do it, not only as the procedure says.', 'Keep error descriptions specific to the task: "LOS toggle selected instead of SATCOM", not "wrong selection".', 'Define what "critical" means in the scope before rating anything.', 'Two analysts working separately and then comparing catch more errors than one.', 'SHERPA predictions are judgements: record the sources and the review, and treat probabilities as ordinal.'],
+  outputs: ['The SHERPA table in Word, Excel and CSV, with the stamp and protective marking', 'A summary of errors by type, probability against criticality, and the critical errors to review first', 'The HTA as SysML v2 actions and as a .hta.json for the other method tools'],
+  references: S.REFERENCES },
+  actions: [{ label: 'Error modes, links and keys', run: () => { $('#about').hidden = false; $('#about-close').focus(); } }, { label: 'Open the example', run: () => $('#f-example').click() }] });
+window.__sherpaApp = { A, S, setDoc, select, setView, changed, LIVE, htaSvg, exportAs, openText, takeHandoff, takeHta, GUIDE };
 </script>
 </body></html>
