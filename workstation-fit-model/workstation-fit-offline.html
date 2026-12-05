@@ -6992,7 +6992,7 @@ const HFE_KIT = (() => {
   const EOD = { colour: '#666a45', roughness: 0.9, weave: 'ripstop' }, EODBLACK = { colour: '#25282a', roughness: 0.8, weave: 'ripstop' }, EODBLACK2 = { colour: '#34373a', roughness: 0.9, weave: 'webbing' }, EODWEB = { colour: '#878a70', roughness: 0.9 }, EODBUCKLE = { colour: '#1c1d1e', roughness: 0.45 };
   const TORSO = '^(pelvis|spine\\d|trunk|buttock[LR])$';   // the bones a suit's body is fitted round
   const EODSRC = 'Generic bomb suit, modelled by HFE Lab from the manikin\'s own base mesh (pipeline/eod_suit; jacket, trousers, helmet, collar, plates and shin guards) and drawn as a sized shell over a nominal body for the size, from public descriptions and photographs. Masses after Gao Y. et al. (2023) Modeling of interface loads for EOD suit wearers, arXiv:2302.14028 (component weights of a commercial suit), and DTIC ADA618081 (Explosive ordnance disposal ensembles: biophysical characteristics, about 35 kg for an ensemble); helmet, plates, cooling, ranges of motion and visor field are indicative estimates, not measured.';
-  const SAGE = { colour: '#66704f', roughness: 0.9 };
+  const SAGE = { colour: '#66704f', roughness: 0.9 }, ORANGE = { colour: '#d8602a', roughness: 0.85 };
   // a shirt tucked into the trousers stops below their waistband (their top is about hip + 115 to 150 mm at rest)
   const tucked = [{ bones: '^(pelvis|spine|trunk|buttock|thigh)', below: ['hip', 80] }];
   const items = {
@@ -7096,6 +7096,16 @@ const HFE_KIT = (() => {
     'flight-suit-lower': {
       name: 'Flight suit (lower), sage green', kind: 'garment', mesh: 'cargo-trousers', massKg: 0.55, segs: { trunk: 7, thigh: 7, shank: 8 },
       cut: [{ bones: '^foot' }, { bones: '^shank', below: ['ankle', 40] }], material: SAGE, source: SRC,
+    },
+    // launch and entry: an orange coverall in the colour of the Shuttle crews' launch and entry suits, drawn like the
+    // flight suit (a generic coverall: the real pressure suit's bulk, helmet, gloves and harness are not modelled)
+    'orange-coverall-upper': {
+      name: 'Coverall (upper), orange', kind: 'garment', mesh: 'shirt-tie', omit: ['tie'], massKg: 0.6, segs: { trunk: 9, upperarm: 9, forearm: 8 },
+      cut: tucked, material: ORANGE, source: SRC,
+    },
+    'orange-coverall-lower': {
+      name: 'Coverall (lower), orange', kind: 'garment', mesh: 'cargo-trousers', massKg: 0.6, segs: { trunk: 8, thigh: 8, shank: 9 },
+      cut: [{ bones: '^foot' }, { bones: '^shank', below: ['ankle', 40] }], material: ORANGE, source: SRC,
     },
     'flying-boots': {
       name: 'Flying boots, black', kind: 'footwear', mesh: 'boots', bind: 'skin', massKg: 1.8, shoe: 35, segs: { shank: 9, foot: 10 },
@@ -7298,7 +7308,7 @@ const HFE_KIT = (() => {
     'raf-trousers': 'trousers-thin', 'black-shoes': 'shoes', 'desert-boots': 'boots', 'ddpm-shirt-rolled': 'shirt-ss-dress',
     'ddpm-sleeve-roll': null, 'ddpm-trousers': 'trousers-thick', 'thermal-fleece': 'sweatshirt-ls', 'windproof-smock': 'coat-sb-thin',
     'cold-weather-boots': 'boots', 'cold-weather-gloves': null, 'overwhite-smock': 'shirt-ls-thin', 'overwhite-trousers': 'trousers-thin',
-    'flight-suit-upper': 'coveralls', 'flight-suit-lower': null, 'flying-boots': 'boots',
+    'flight-suit-upper': 'coveralls', 'flight-suit-lower': null, 'flying-boots': 'boots', 'orange-coverall-upper': 'coveralls', 'orange-coverall-lower': null,
     'arctic-under-shirt': 'shirt-ls-thin', 'arctic-under-trousers': 'trousers-thick', 'arctic-under-fleece': 'sweatshirt-ls', 'arctic-under-smock': 'coat-sb-thin',
     'arctic-webbing': null, 'arctic-boots': 'boots', 'arctic-trousers': 'trousers-thin', 'arctic-gloves': null, 'arctic-smock': 'shirt-ls-thin',
     'arctic-balaclava': null, 'arctic-helmet': null, 'arctic-goggles': null, 'arctic-bergen': null,
@@ -7317,6 +7327,7 @@ const HFE_KIT = (() => {
     arctic: { name: 'Arctic, snow overwhites', items: ['mtp-shirt', 'mtp-trousers', 'cold-weather-boots', 'belt-webbing', 'thermal-fleece', 'windproof-smock', 'cold-weather-gloves', 'overwhite-trousers', 'overwhite-smock'], note: 'As MTP cold weather, with white snow overwhites (smock and trousers) outside. Indicative values.' },
     'desert-inf': { name: 'Infantry, desert, fully kitted (Op Herrick)', items: ['desert-boots', 'desert-trousers', 'desert-shirt', 'desert-kneepads', 'desert-gloves', 'desert-shemagh', 'desert-pelvic', 'desert-osprey', 'desert-pouch-load', 'desert-daysack', 'desert-helmet', 'desert-specs'], note: 'Helmand, 2011: MTP under body armour combat shirt (Union flag, tactical recognition flash) and trousers, Osprey Mk4-style plate carrier with pouches, radio and a lance corporal\'s rank slide and name tape, Mk7-style helmet in an MTP cover with scrim and night-vision mount, ballistic spectacles, a shemagh, tan gloves, knee pads and desert boots, and a daysack with a manpack radio and water. Stiffens the trunk and limits looking up. Our own generic models after public photographs; values indicative.' },
     'arctic-rm': { name: 'Royal Marine, arctic, fully kitted', items: ['arctic-under-shirt', 'arctic-under-trousers', 'arctic-under-fleece', 'arctic-under-smock', 'arctic-webbing', 'arctic-boots', 'arctic-trousers', 'arctic-gloves', 'arctic-smock', 'arctic-balaclava', 'arctic-helmet', 'arctic-goggles', 'arctic-bergen'], note: 'Cold weather warfare, Norway: white snow overwhites (smock and trousers, cloth-simulated) over MTP, fleece, windproof smock and belt kit (not drawn), a combat helmet with a white cover, tinted ski goggles, a white balaclava and face mask, black gloves, laced cold weather boots and a loaded Bergen. Limits looking up and the field of view. Our own generic models after public photographs; values indicative.' },
+    'orange-coverall': { name: 'Coverall, orange (launch and entry style)', items: ['orange-coverall-upper', 'orange-coverall-lower', 'flying-boots'], note: 'A one-piece orange coverall in the colour of the Space Shuttle crews\' launch and entry suits, with black boots. Generic: the pressure suit\'s bulk, helmet, gloves, parachute harness and patches are not modelled. Indicative values.' },
     'flight-suit': { name: 'Flight suit, green (aircrew)', items: ['flight-suit-upper', 'flight-suit-lower', 'flying-boots'], note: 'Aircrew: a one-piece sage green flying coverall as worn by Army Air Corps, RAF and Fleet Air Arm aircrew, with black flying boots. Helmet, life preserver and harness are not yet modelled. Indicative values.' },
     eod: { name: 'EOD bomb suit (generic)', shell: 'eod', items: ['eod-boots', 'eod-cooling-vest', 'eod-trousers', 'eod-shin-guards', 'eod-jacket', 'eod-pouches', 'eod-collar', 'eod-chest-plate', 'eod-groin-plate', 'eod-gloves', 'eod-helmet'], note: 'Explosive ordnance disposal: a generic heavy bomb suit over a cooling vest (combat clothing under it is not drawn): olive armoured jacket and trousers with black elbow, knee and shin armour, a tall flared collar, a long black chest-to-groin apron and back panel, hip pouches and a cooling unit, thin gloves, black boots and a full-face helmet with a visor. Limits joint ranges, the field of view and clearance. Masses after public component weights; ranges and visor field indicative.' },
     'raf-blues': { name: 'RAF blues (working dress)', items: ['raf-shirt', 'raf-trousers', 'black-shoes', 'raf-jumper'], note: 'RAF blue-grey jumper and trousers over a light blue shirt, with black shoes.' },
@@ -9870,7 +9881,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Synthetic 3D', build: '02d5d7c21cd0' };
+const TOOL = { name: 'HFE Lab Synthetic 3D', build: '27e79698347d' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -11209,9 +11220,10 @@ var XC = null;
   const MAPMAX = 150;                       // mm: the map shades up to this distance; beyond it the surface keeps its colour
   const EX_PARTS = /^(hand|forearm)/;       // parts left out against surfaces they rest on
   // STEP and IGES tessellation: largest chordal deviation (mm) and angular deflection (radians)
-  // the model library (pipeline/robot): [GLB name in the site's models/, name shown]
-  // the rigged quadruped (pipeline/robot) is poseable: its row gets preset poses, joint angles and body height, pitch, roll
-  const LIB_MODELS = [['quadruped', 'Quadruped robot (poseable)']];
+  // the model library (pipeline/robot, pipeline/shuttle): [GLB name in the site's models/, name shown, where it starts (z, mm)]
+  // the rigged quadruped (pipeline/robot) is poseable: its row gets preset poses, joint angles and body height, pitch, roll.
+  // The Shuttle flight deck is in the chair frame with the commander's seat at the origin, so it starts round the manikin
+  const LIB_MODELS = [['quadruped', 'Quadruped robot (poseable)', 900], ['shuttleFlightDeck', 'Space Shuttle flight deck (indicative)', 0]];
   const TOLS = { coarse: { mm: 5, ang: 0.8, label: 'Coarse (5 mm)' }, normal: { mm: 1, ang: 0.5, label: 'Normal (1 mm)' }, fine: { mm: 0.2, ang: 0.25, label: 'Fine (0.2 mm)' } };
   XC = { on: false, map: false, lib: null, loading: null, cad: [], res: null, ms: 0, seq: 0, group: groups.cad, lines: null };
   let BVH = null;                           // the three-mesh-bvh module
@@ -11562,15 +11574,15 @@ var XC = null;
   // the model library: GLBs from pipeline/ hosted next to the site page (like the chair models), fetched when added and then
   // kept in this browser like an imported file. Copies without the hosted models (claude.ai, offline) import the .glb instead
   async function addLibModel(key) {
-    const name = (LIB_MODELS.find(([k]) => k === key) || [])[1]; if (!name) return;
+    const [, name, z0 = 900] = LIB_MODELS.find(([k]) => k === key) || []; if (!name) return;
     if (!siteModelsAvailable()) { toast('The model library is on hfe-lab.dev. Here, import the model\'s .glb with Import CAD.'); return; }
     try {
       toast(`Loading ${name}…`);
       const dir = document.querySelector('meta[name="swf-models"]').content || 'models/';
       const r = await fetch(`${dir}${key}.glb`, { cache: 'force-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status);
       const buf = await r.arrayBuffer(), src = await parseGlb(buf.slice(0));
-      // beside the seat, to the right, so it doesn't start inside the desk or the manikin
-      await addCad(name, src, { units: 'mm', z: 900, pose: src.rig ? 'stand' : undefined }, buf, { info: { format: 'GLB', tol: src.hfe && src.hfe.tol_mm } });
+      // beside the seat, to the right, so it doesn't start inside the desk or the manikin (a cabin starts round the manikin)
+      await addCad(name, src, { units: 'mm', z: z0, pose: src.rig ? 'stand' : undefined }, buf, { info: { format: 'GLB', tol: src.hfe && src.hfe.tol_mm } });
       toast(`Added ${name}`);
     } catch (e) { toast(`Could not load ${name}: ${e.message}`); }
   }
