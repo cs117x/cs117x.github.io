@@ -7,7 +7,7 @@
 :root{
   --bg:#e9ecef; --chrome:#dfe3e7; --area:#d5dade; --header:#eef0f3; --panel:#ffffff; --panel-2:#f4f6f8;
   --field:#ffffff; --field-hover:#f0f3f6; --ink:#1c2530; --muted:#5b6672; --faint:#8a949e; --rule:#dde1e6; --rule-strong:#c4ccd5;
-  --accent:#1f5a8a; --accent-ink:#ffffff; --accent-soft:#e1ebf5; --sel:#d97a00;
+  --accent:#2b3440; --accent-ink:#ffffff; --accent-soft:#e1ecfc; --sel:#d97a00;
   --ok:#2b7a43; --warn:#9f6000; --bad:#bb382c; --ok-bg:#e7f3ea; --warn-bg:#fbf0de; --bad-bg:#fae6e4; --info-bg:#eef1f4;
   --overlay:rgba(20,28,36,.36); --shadow:0 6px 22px rgba(0,0,0,.12);
   --f-sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;
@@ -17,7 +17,7 @@
 :root[data-theme="dark"]{
   --bg:#161616; --chrome:#1f1f1f; --area:#191919; --header:#303030; --panel:#2b2b2b; --panel-2:#323232;
   --field:#1d1d1d; --field-hover:#3d3d3d; --ink:#e6e6e6; --muted:#b4b4b4; --faint:#828282; --rule:#1c1c1c; --rule-strong:#4a4a4a;
-  --accent:#4c9bff; --accent-ink:#000000; --accent-soft:rgba(76,155,255,.16); --sel:#ff9d1c;
+  --accent:#e6e6e6; --accent-ink:#000000; --accent-soft:rgba(230,230,230,.16); --sel:#ff9d1c;
   --ok:#3fd07e; --warn:#ffb22e; --bad:#ff5c50; --ok-bg:rgba(63,208,126,.13); --warn-bg:rgba(255,178,46,.13); --bad-bg:rgba(255,92,80,.15); --info-bg:#333333;
   --overlay:rgba(0,0,0,.66); --shadow:0 6px 24px rgba(0,0,0,.5);
   color-scheme:dark;
@@ -216,7 +216,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       <div class="tp probs" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Edit</span><span class="sp"></span><span id="sb-build">Build 24ee581ac990</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Edit</span><span class="sp"></span><span id="sb-build">Build 12a667368efc</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1869,7 +1869,7 @@ const HFE_ENV = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
-const BUILD = '24ee581ac990';
+const BUILD = '12a667368efc';
 const H = HFE_HMI;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

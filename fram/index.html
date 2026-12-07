@@ -10,7 +10,7 @@
     + '<title>HFE Lab: desktop only</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><style>'
     + 'html,body{margin:0;height:100%;background:#fff;color:#1c2530;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}'
     + 'main{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:32px max(24px,env(safe-area-inset-left,0px));max-width:30rem;margin:0 auto}'
-    + '.m{font-weight:700;color:#1f5a8a;font-size:15px}h1{font-size:26px;line-height:1.2;font-weight:600;margin:0}p{margin:0;font-size:15px;line-height:1.5;color:#5b6672}'
+    + '.m{font-weight:700;color:#2b3440;font-size:15px}h1{font-size:26px;line-height:1.2;font-weight:600;margin:0}p{margin:0;font-size:15px;line-height:1.5;color:#5b6672}'
     + '</style></head><body><main id="hfe-gate"><div class="m">HFE Lab</div><h1>Open HFE Lab on a desktop or laptop.</h1>'
     + '<p>These tools need a mouse and a screen of at least 1920 × 1080. They are not built for phones or small tablets.</p>'
     + '<p>hfe-lab.dev</p></main></body>';
@@ -24,7 +24,7 @@
 :root{
   --bg:#e9ecef; --chrome:#dfe3e7; --area:#d5dade; --header:#eef0f3; --panel:#ffffff; --panel-2:#f4f6f8;
   --field:#ffffff; --field-hover:#f0f3f6; --ink:#1c2530; --muted:#5b6672; --faint:#8a949e; --rule:#dde1e6; --rule-strong:#c4ccd5;
-  --accent:#1f5a8a; --accent-ink:#ffffff; --accent-soft:#e1ebf5; --sel:#d97a00;
+  --accent:#2b3440; --accent-ink:#ffffff; --accent-soft:#e1ecfc; --sel:#d97a00;
   --ok:#2b7a43; --warn:#9f6000; --bad:#bb382c; --ok-bg:#e7f3ea; --warn-bg:#fbf0de; --bad-bg:#fae6e4; --info-bg:#eef1f4;
   --tA:#2f6fb0; --tR:#2b7a43; --tC:#8a5a00; --tI:#7a3fa0; --tS:#a0403a;
   --overlay:rgba(20,28,36,.36); --shadow:0 6px 22px rgba(0,0,0,.12);
@@ -35,7 +35,7 @@
 :root[data-theme="dark"]{
   --bg:#161616; --chrome:#1f1f1f; --area:#191919; --header:#303030; --panel:#2b2b2b; --panel-2:#323232;
   --field:#1d1d1d; --field-hover:#3d3d3d; --ink:#e6e6e6; --muted:#b4b4b4; --faint:#828282; --rule:#1c1c1c; --rule-strong:#4a4a4a;
-  --accent:#4c9bff; --accent-ink:#000000; --accent-soft:rgba(76,155,255,.16); --sel:#ff9d1c;
+  --accent:#e6e6e6; --accent-ink:#000000; --accent-soft:rgba(230,230,230,.16); --sel:#ff9d1c;
   --ok:#3fd07e; --warn:#ffb22e; --bad:#ff5c50; --ok-bg:rgba(63,208,126,.13); --warn-bg:rgba(255,178,46,.13); --bad-bg:rgba(255,92,80,.15); --info-bg:#333333;
   --tA:#6aa8ff; --tR:#4fd08a; --tC:#ffc04d; --tI:#c792ff; --tS:#ff8a7a;
   --overlay:rgba(0,0,0,.66); --shadow:0 6px 24px rgba(0,0,0,.5);
@@ -411,7 +411,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.fram.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 320c8c71bb77</span></footer>
+  <footer class="status"><span id="sb-file">untitled.fram.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build cb93219233cd</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -1810,21 +1810,21 @@ const HFE_GUIDE = (() => {
 .hg-dlg .hg-when{color:var(--muted,#5b6672);line-height:1.5;margin:0 0 12px}
 .hg-steps{list-style:none;margin:0;padding:0;counter-reset:hg}
 .hg-steps li{position:relative;padding:8px 10px 8px 44px;border:1px solid var(--rule,#dde1e6);border-radius:5px;margin-bottom:6px;background:var(--panel-2,#f4f6f8)}
-.hg-steps li::before{counter-increment:hg;content:counter(hg);position:absolute;left:10px;top:8px;width:24px;height:24px;border-radius:50%;background:var(--accent,#1f5a8a);color:var(--accent-ink,#fff);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12.5px}
+.hg-steps li::before{counter-increment:hg;content:counter(hg);position:absolute;left:10px;top:8px;width:24px;height:24px;border-radius:50%;background:var(--accent,#2b3440);color:var(--accent-ink,#fff);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12.5px}
 .hg-steps b{display:block;margin-bottom:2px}
 .hg-steps p{margin:0;color:var(--muted,#5b6672);line-height:1.5}
 .hg-steps .hg-where{margin-top:4px;color:var(--ink,#1c2530);font-size:12px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-.hg-steps .hg-where::before{content:'In this tool';font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--accent,#1f5a8a);font-weight:700}
+.hg-steps .hg-where::before{content:'In this tool';font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--accent,#2b3440);font-weight:700}
 .hg-show{border:1px solid var(--rule-strong,#c4ccd5);background:var(--panel,#fff);border-radius:4px;padding:0 7px;cursor:pointer;font:inherit;font-size:11.5px;line-height:18px;color:inherit}
-.hg-show:hover{border-color:var(--accent,#1f5a8a)}
+.hg-show:hover{border-color:var(--accent,#2b3440)}
 .hg-dlg h3{font-size:13px;margin:14px 0 4px}
 .hg-dlg ul.hg-list{margin:0;padding-left:18px;color:var(--muted,#5b6672);line-height:1.5}
 .hg-refs{font-size:11.5px;color:var(--muted,#5b6672);line-height:1.45}
 .hg-refs p{margin:2px 0}
 .hg-foot{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
 .hg-foot button{border:1px solid var(--rule-strong,#c4ccd5);background:var(--panel,#fff);color:inherit;border-radius:4px;padding:3px 10px;cursor:pointer;font:inherit}
-.hg-foot button.hg-primary{background:var(--accent,#1f5a8a);color:var(--accent-ink,#fff);border-color:var(--accent,#1f5a8a)}
-.hg-card{position:fixed;left:14px;bottom:34px;z-index:75;max-width:330px;background:var(--panel,#fff);color:var(--ink,#1c2530);border:1px solid var(--accent,#1f5a8a);border-radius:6px;box-shadow:var(--shadow,0 6px 22px rgba(0,0,0,.12));padding:10px 12px;font-size:12.5px;line-height:1.45}
+.hg-foot button.hg-primary{background:var(--accent,#2b3440);color:var(--accent-ink,#fff);border-color:var(--accent,#2b3440)}
+.hg-card{position:fixed;left:14px;bottom:34px;z-index:75;max-width:330px;background:var(--panel,#fff);color:var(--ink,#1c2530);border:1px solid var(--accent,#2b3440);border-radius:6px;box-shadow:var(--shadow,0 6px 22px rgba(0,0,0,.12));padding:10px 12px;font-size:12.5px;line-height:1.45}
 .hg-card p{margin:0 0 8px}
 .hg-card .hg-foot{margin-top:0;justify-content:flex-start}
 .hg-pulse{outline:3px solid var(--sel,#d97a00)!important;outline-offset:2px!important;animation:hgp 1s ease-in-out 3;position:relative;z-index:60}
@@ -1886,7 +1886,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '320c8c71bb77';
+const BUILD = 'cb93219233cd';
 const F = HFE_FRAM, H = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
