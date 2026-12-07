@@ -361,7 +361,7 @@ details.card>summary .sub{font-weight:400;color:var(--muted);font-size:12px}
     </div>
     <input type="file" id="file" accept=".json,application/json" hidden>
     <span class="spacer"></span>
-    <span class="pill" id="ws-pill" title="Synthetic 3D in another tab of this site"><i></i><span id="ws-text">Synthetic 3D not open</span></span>
+    <span class="pill" id="ws-pill" title="Workspace Visualiser in another tab of this site"><i></i><span id="ws-text">Workspace Visualiser not open</span></span>
     <button class="tb" id="theme" title="Light or dark theme" aria-label="Light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
     <button class="tb" id="help" title="How HEART works" aria-label="How HEART works"><svg class="i"><use href="#i-help"/></svg></button>
   </header>
@@ -394,7 +394,7 @@ details.card>summary .sub{font-weight:400;color:var(--muted);font-size:12px}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 4bc5c58de5b4</span></footer>
+  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 8cb47cc478df</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -1065,7 +1065,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
   }
 
   /* The HTA as SysML v2 textual notation: one action a task, nested as in the HTA, its plan, actor and equipment as doc
-     comments, and links to Synthetic 3D as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
+     comments, and links to Workspace Visualiser as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
   function sysml(doc) {
     const q = s => "'" + str(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
     const c = s => str(s).replace(/\*\//g, '* /');
@@ -1179,7 +1179,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HTA;
 
 /* ---------------- SHERPA: hierarchical task analysis and human error prediction (SHR-01 to SHR-08) ----------------
-   Shared by the SHERPA GUI (apps/sherpa/); no DOM, unit-tested in Node by tests/sherpa.test.js. Uses core/evidence.js
+   Shared by SHERPA (apps/sherpa/); no DOM, unit-tested in Node by tests/sherpa.test.js. Uses core/evidence.js
    for the inputs hash (inlined before this file by tools/build.py, or required in Node).
 
    The method is the Systematic Human Error Reduction and Prediction Approach (Embrey, 1986), as described in the open
@@ -1378,7 +1378,7 @@ const HFE_SHERPA = (() => {
     const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
     const s = summary(doc);
     return [
-      ['Tool', `HFE Lab SHERPA GUI, build ${info.build || 'unknown'}`],
+      ['Tool', `HFE Lab SHERPA, build ${info.build || 'unknown'}`],
       ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`],
       ['System and task', doc.system || 'Not recorded'],
       ...(doc.source ? [['Task analysis', `${doc.source.title || 'Untitled'} (.hta.json); inputs sha256 ${doc.source.inputsHash || 'not recorded'}`]] : []),
@@ -1390,7 +1390,7 @@ const HFE_SHERPA = (() => {
       ['Protective marking', doc.marking || 'Not set'],
       ['Generated', when]];
   }
-  const stampLine = (doc, info = {}) => `HFE Lab SHERPA GUI build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${(info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString())).slice(0, 16).replace('T', ' ')} UTC`;
+  const stampLine = (doc, info = {}) => `HFE Lab SHERPA build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${(info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString())).slice(0, 16).replace('T', ' ')} UTC`;
 
   /* ---------------- exports ---------------- */
   const COLS = [['num', 'Task step'], ['task', 'Task'], ['typeName', 'Behaviour'], ['mode', 'Error mode'], ['description', 'Error description'], ['consequence', 'Consequence'],
@@ -1487,7 +1487,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
   }
 
   /* The HTA as SysML v2 textual notation: one action a task, nested as in the HTA, its plan and errors as doc comments,
-     and links to Synthetic 3D as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
+     and links to Workspace Visualiser as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
   function sysml(doc) {
     const q = s => "'" + str(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
     const c = s => str(s).replace(/\*\//g, '* /');
@@ -2700,7 +2700,7 @@ const HFE_ENV = (() => {
   /* ---------------- drawing and solid shape of a fixture ----------------
      object(THREE, f, mat, opts): a THREE object for fixture f in its parent's frame, using mat(name) for materials
      (display faces ask for 'display' and their bezels for 'frame'). opts.RoundedBox: the RoundedBoxGeometry class, for
-     boxes with round set. Used by Synthetic 3D and the landing page, so both draw the same geometry.
+     boxes with round set. Used by Workspace Visualiser and the landing page, so both draw the same geometry.
      prismSdf(f): the signed distance (mm, negative inside) of a prism fixture in its own frame, for collision. */
   const R_ = d => d * Math.PI / 180;
   function shapeFrom(THREE, pts, flipU) { const s = new THREE.Shape(); pts.forEach(([u, v], i) => (i ? s.lineTo : s.moveTo).call(s, flipU ? -u : u, v)); return s; }
@@ -2880,7 +2880,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '4bc5c58de5b4';
+const BUILD = '8cb47cc478df';
 const Q = HFE_HEART, SH = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -2989,7 +2989,7 @@ function renderSheet() {
   }
   const w = Q.find(A.doc, it.task), a = Q.assess(it), g = Q.GTT[it.gtt];
   const used = new Set(it.epcs.map(e => e.n));
-  const evid = (e) => { const ev = e.evidence || {}, ws = ev.ws; return `<div class="evd"><input data-e="${e.n}" data-k="evidence" value="${esc(ev.text || '')}" placeholder="Evidence: a finding, a document, an observation (optional)">${ws ? `<span class="ev3d" title="${esc(ws.env + (ws.role ? ' · ' + ws.role : '') + (ws.node ? ' · ' + ws.node : ''))}">3D: ${esc(ws.node || ws.env)}<button data-act="show-ev" data-n="${e.n}" title="Show in Synthetic 3D">↗</button><button data-act="unlink-ev" data-n="${e.n}" title="Remove the 3D link" aria-label="Remove the 3D link">×</button></span>` : `<button class="mini" data-act="cite3d" data-n="${e.n}" title="Cite an object in Synthetic 3D as evidence: the object selected there, or this task's 3D link">Cite 3D</button>`}</div>`; };
+  const evid = (e) => { const ev = e.evidence || {}, ws = ev.ws; return `<div class="evd"><input data-e="${e.n}" data-k="evidence" value="${esc(ev.text || '')}" placeholder="Evidence: a finding, a document, an observation (optional)">${ws ? `<span class="ev3d" title="${esc(ws.env + (ws.role ? ' · ' + ws.role : '') + (ws.node ? ' · ' + ws.node : ''))}">3D: ${esc(ws.node || ws.env)}<button data-act="show-ev" data-n="${e.n}" title="Show in Workspace Visualiser">↗</button><button data-act="unlink-ev" data-n="${e.n}" title="Remove the 3D link" aria-label="Remove the 3D link">×</button></span>` : `<button class="mini" data-act="cite3d" data-n="${e.n}" title="Cite an object in Workspace Visualiser as evidence: the object selected there, or this task's 3D link">Cite 3D</button>`}</div>`; };
   const rows = it.epcs.map(e => { const d = Q.EPC_BY[e.n]; return `<tr data-row="${e.n}"><td class="n" title="${esc(d.name)}">${e.n}</td><td><b title="${esc(d.name)}">${esc(Q.EPC_SHORT[e.n])}</b>${Q.COUNTED[e.n] ? `<div class="cnt muted">${Q.COUNTED[e.n]} <input type="number" min="${e.n === 34 ? 0.5 : 1}" step="${e.n === 34 ? 0.5 : 1}" data-e="${e.n}" data-k="count" value="${e.count}"></div>` : ''}<textarea data-e="${e.n}" data-k="why" rows="1" placeholder="Why it applies, and why this proportion">${esc(e.why)}</textarea>${evid(e)}</td>
     <td class="mx" data-mx="${e.n}">×${Q.fmtX(Q.epcMax(e))}</td><td><div class="ap"><input type="range" min="0" max="1" step="0.05" data-e="${e.n}" data-k="apoa" value="${e.apoa}" aria-label="Assessed proportion of affect for EPC ${e.n}"><input type="number" min="0" max="1" step="0.05" data-e="${e.n}" data-k="apoa" value="${e.apoa}" aria-label="Assessed proportion of affect for EPC ${e.n}"></div></td><td class="ef" data-ef="${e.n}">×${Q.fmtX(Q.effect(e))}</td><td style="width:26px"><button class="x" data-act="rm-epc" data-n="${e.n}" title="Remove this condition" aria-label="Remove EPC ${e.n}">×</button></td></tr>`; }).join('');
   const psfTable = part => { const lv = part === 'D' ? it.sparh.d : it.sparh.a, P = Q.sparhPart(lv, part);
@@ -3091,9 +3091,9 @@ WS.addEventListener('click', e => {
   if (act === 'cite3d') {
     const ep = it.epcs.find(x => x.n === +b.dataset.n), w = Q.find(A.doc, it.task), tl = w && w.task.links && w.task.links.ws;
     const ws = LIVE.picked ? { env: LIVE.picked.env || '', role: LIVE.picked.role || '', node: LIVE.picked.node } : tl ? { ...tl } : null;
-    if (!ws) return toast('Select an object in Synthetic 3D (open on this site), or link the task to 3D in SHERPA, then cite it here.');
+    if (!ws) return toast('Select an object in Workspace Visualiser (open on this site), or link the task to 3D in SHERPA, then cite it here.');
     snap(true); ep.evidence = { text: (ep.evidence && ep.evidence.text) || '', ws }; changed();
-    return toast(`Cited ${LIVE.picked ? LIVE.picked.label : ws.node || ws.env} from Synthetic 3D. Say what it shows in the evidence text.`);
+    return toast(`Cited ${LIVE.picked ? LIVE.picked.label : ws.node || ws.env} from Workspace Visualiser. Say what it shows in the evidence text.`);
   }
   if (act === 'show-ev') { const ep = it.epcs.find(x => x.n === +b.dataset.n); if (ep && ep.evidence && ep.evidence.ws) showIn3D({ ...ep.evidence.ws, label: `EPC ${ep.n}: ${Q.EPC_SHORT[ep.n]}` }); return; }
   if (act === 'unlink-ev') { const ep = it.epcs.find(x => x.n === +b.dataset.n); snap(true); delete ep.evidence.ws; if (!ep.evidence.text.trim()) delete ep.evidence; return changed(); }
@@ -3228,8 +3228,8 @@ function showTables() {
 }
 $('#tab-close').onclick = () => { $('#tables').hidden = true; };
 
-/* ---------------- links: Synthetic 3D (evidence only) ----------------
-   An EPC can cite an object in Synthetic 3D as its evidence (a display hidden from view, a reach in gloves). The
+/* ---------------- links: Workspace Visualiser (evidence only) ----------------
+   An EPC can cite an object in Workspace Visualiser as its evidence (a display hidden from view, a reach in gloves). The
    workspace posts 'results' and 'selected' on the 'hfe-lab' BroadcastChannel; Show in 3D sends 'focus'. Nothing in 3D
    sets a number here: the analyst chooses the conditions and their proportions. */
 const WS_URL = (document.querySelector('meta[name="hfe-workspace"]') || {}).content || 'https://hfe-lab.dev/workspace/';
@@ -3254,7 +3254,7 @@ function showIn3D(l) {
     chan.postMessage({ type: 'focus', env: l.env, role: l.role, node: l.node, label: l.label });
     let w = null; try { w = window.open('', 'hfe-workspace'); } catch { /* blocked */ }
     try { if (w && w.location.href === 'about:blank') w.location = url; } catch { /* the workspace is already there */ }
-    if (w) w.focus(); toast('Showing it in Synthetic 3D'); return;
+    if (w) w.focus(); toast('Showing it in Workspace Visualiser'); return;
   }
   const w = window.open(url, 'hfe-workspace');
   if (!w) toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + url);
@@ -3348,7 +3348,7 @@ const GUIDE = HFE_GUIDE.mount({ tool: 'heart', button: '#help', guide: {
     { title: 'Be clear what the error is', text: 'One error, its consequence, and the conditions it happens in. A vague error gets a vague number.', where: 'Error tab. Errors from SHERPA keep its wording; change them there and update.', target: '#t-item' },
     { title: 'Choose the generic task type', text: 'Pick the type (A to H, or M) that best describes the task, not the error, and say why. It sets the nominal probability and its 5th to 95th bounds.', where: 'Worksheet, step 1.', target: '#v-ws' },
     { title: 'Choose the error-producing conditions', text: 'Add only the conditions that are clearly present and supported by evidence, usually two to four. Watch for two that describe the same thing.', where: 'Worksheet, step 2: find a condition and add it. Problems warns about overlaps.', target: '#v-ws' },
-    { title: 'Rate how much of each is present', text: 'The assessed proportion of affect (0 to 1) says how much of the worst case of that condition applies here. Give a reason for each, and cite evidence: a document, an observation, or a finding in Synthetic 3D such as a display hidden from view.', where: 'Worksheet, step 2: the slider, the reason and Evidence (Cite 3D is optional).', target: '#v-ws' },
+    { title: 'Rate how much of each is present', text: 'The assessed proportion of affect (0 to 1) says how much of the worst case of that condition applies here. Give a reason for each, and cite evidence: a document, an observation, or a finding in Workspace Visualiser such as a display hidden from view.', where: 'Worksheet, step 2: the slider, the reason and Evidence (Cite 3D is optional).', target: '#v-ws' },
     { title: 'Read the result and what drives it', text: 'HEP = nominal × the product of (max − 1) × proportion + 1. The condition with the largest effect is where a remedy helps most.', where: 'Worksheet, step 3: the HEP, its bounds and the largest effect.', target: '#v-ws' },
     { title: 'Cross-check it', text: 'Rate the same error with SPAR-H, and ask three or more experts for their estimates in rounds (Delphi). If the methods differ by more than a factor of 10, look again at both and say which you use and why.', where: 'Worksheet: Cross-check SPAR-H and Cross-check expert judgement.', target: '#v-ws' },
     { title: 'Review and report', text: 'Clear the Problems list, have the numbers reviewed, then report them with their reasons. Take the remedies back into SHERPA and the design.', where: 'Problems tab, Summary view, Report and Export.', target: '#x-report' }],

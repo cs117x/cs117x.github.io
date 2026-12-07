@@ -15,7 +15,7 @@
     + '<p>These tools need a mouse and a screen of at least 1920 × 1080. They are not built for phones or small tablets.</p>'
     + '<p>hfe-lab.dev</p></main></body>';
 })();
-</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow, noarchive"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f5a8a"><title>SHERPA GUI</title></head><body>
+</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow, noarchive"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f5a8a"><title>SHERPA</title></head><body>
 <meta name="hfe-workspace" content="/workspace/">
 <meta name="hfe-sysml" content="/sysml/">
 <meta name="hfe-hta" content="/hta/">
@@ -267,7 +267,7 @@ h4:first-child{margin-top:0}
 <div class="shell" id="shell">
   <header class="topbar">
     <span class="logo" id="logo"><i></i>HFE Lab</span>
-    <span class="app">SHERPA GUI</span>
+    <span class="app">SHERPA</span>
     <button class="tb" id="f-new" title="New analysis"><svg class="i"><use href="#i-new"/></svg>New</button>
     <button class="tb" id="f-open" title="Open a .sherpa.json analysis, or a .hta.json task analysis to analyse (Ctrl+O)"><svg class="i"><use href="#i-open"/></svg>Open</button>
     <button class="tb" id="f-save" title="Save as .sherpa.json (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg>Save</button>
@@ -288,7 +288,7 @@ h4:first-child{margin-top:0}
     </div>
     <input type="file" id="file" accept=".json,application/json" hidden>
     <span class="spacer"></span>
-    <span class="pill" id="ws-pill" title="Synthetic 3D in another tab of this site"><i></i><span id="ws-text">Synthetic 3D not open</span></span>
+    <span class="pill" id="ws-pill" title="Workspace Visualiser in another tab of this site"><i></i><span id="ws-text">Workspace Visualiser not open</span></span>
     <button class="tb" id="theme" title="Light or dark theme" aria-label="Light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
     <button class="tb" id="help" title="Help: the method, the taxonomy and the links" aria-label="Help"><svg class="i"><use href="#i-help"/></svg></button>
   </header>
@@ -326,7 +326,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 64f01b4ad31f</span></footer>
+  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 7ecbf64b3936</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -358,14 +358,14 @@ h4:first-child{margin-top:0}
 
 <div class="modal" id="about" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="about-t">
-    <h2 id="about-t">SHERPA GUI</h2>
+    <h2 id="about-t">SHERPA</h2>
     <p>The Systematic Human Error Reduction and Prediction Approach (Embrey, 1986), as described in the open literature (Stanton et al., 2013). Predict the errors an operator could make in a task, judge which matter, and record what would prevent them, with the analysis traced to the workstation, its screens and the system model. Everything runs in this page: nothing is sent anywhere.</p>
     <h3>Steps</h3>
     <p><b>1 Task analysis.</b> Break the overall goal into tasks and subtasks on the left. Give each parent a plan: the order and conditions for its subtasks. <b>2 Classify</b> each bottom-level task by behaviour type. <b>3 Errors:</b> for each task, add the credible error modes of its type and describe each one. <b>4 Consequence. 5 Recovery:</b> the task step at which the error can be put right, or none. <b>6 Probability:</b> low, medium or high. <b>7 Criticality:</b> whether it would lead to a serious incident; say what serious means in the scope. <b>8 Remedial measures:</b> equipment, training, procedures or organisational.</p>
     <h3>Error modes</h3>
     <div id="tax"></div>
     <h3>Links</h3>
-    <p>A task can point at an object in Synthetic 3D (environment, seat and object, such as a display), a screen or widget of an HMI Builder prototype, and an element of a SysML v2 model. While the workspace is open in another tab of this site, <b>Use the object selected in 3D</b> takes the object you last clicked there. <b>Show in 3D</b> opens the workspace on it. SysML v2 export writes the HTA as nested actions with the 3D links as <code>HFE::WorkspaceLink</code> metadata, so the SysML v2 Editor can show them.</p>
+    <p>A task can point at an object in Workspace Visualiser (environment, seat and object, such as a display), a screen or widget of an HMI Builder prototype, and an element of a SysML v2 model. While the workspace is open in another tab of this site, <b>Use the object selected in 3D</b> takes the object you last clicked there. <b>Show in 3D</b> opens the workspace on it. SysML v2 export writes the HTA as nested actions with the 3D links as <code>HFE::WorkspaceLink</code> metadata, so the SysML v2 Editor can show them.</p>
     <h3>Outputs</h3>
     <p>Every report, workbook and file carries a stamp: the tool build, the analysis's inputs hash (SHA-256 of everything but its title, marking and review), coverage, review status and the protective marking, which also heads every page. The CSV is the bare table. Analyses are saved as <code>.sherpa.json</code>.</p>
     <h3>Keys</h3>
@@ -1022,7 +1022,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
   }
 
   /* The HTA as SysML v2 textual notation: one action a task, nested as in the HTA, its plan, actor and equipment as doc
-     comments, and links to Synthetic 3D as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
+     comments, and links to Workspace Visualiser as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
   function sysml(doc) {
     const q = s => "'" + str(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
     const c = s => str(s).replace(/\*\//g, '* /');
@@ -1136,7 +1136,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HTA;
 
 /* ---------------- SHERPA: hierarchical task analysis and human error prediction (SHR-01 to SHR-08) ----------------
-   Shared by the SHERPA GUI (apps/sherpa/); no DOM, unit-tested in Node by tests/sherpa.test.js. Uses core/evidence.js
+   Shared by SHERPA (apps/sherpa/); no DOM, unit-tested in Node by tests/sherpa.test.js. Uses core/evidence.js
    for the inputs hash (inlined before this file by tools/build.py, or required in Node).
 
    The method is the Systematic Human Error Reduction and Prediction Approach (Embrey, 1986), as described in the open
@@ -1335,7 +1335,7 @@ const HFE_SHERPA = (() => {
     const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
     const s = summary(doc);
     return [
-      ['Tool', `HFE Lab SHERPA GUI, build ${info.build || 'unknown'}`],
+      ['Tool', `HFE Lab SHERPA, build ${info.build || 'unknown'}`],
       ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`],
       ['System and task', doc.system || 'Not recorded'],
       ...(doc.source ? [['Task analysis', `${doc.source.title || 'Untitled'} (.hta.json); inputs sha256 ${doc.source.inputsHash || 'not recorded'}`]] : []),
@@ -1347,7 +1347,7 @@ const HFE_SHERPA = (() => {
       ['Protective marking', doc.marking || 'Not set'],
       ['Generated', when]];
   }
-  const stampLine = (doc, info = {}) => `HFE Lab SHERPA GUI build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${(info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString())).slice(0, 16).replace('T', ' ')} UTC`;
+  const stampLine = (doc, info = {}) => `HFE Lab SHERPA build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${(info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString())).slice(0, 16).replace('T', ' ')} UTC`;
 
   /* ---------------- exports ---------------- */
   const COLS = [['num', 'Task step'], ['task', 'Task'], ['typeName', 'Behaviour'], ['mode', 'Error mode'], ['description', 'Error description'], ['consequence', 'Consequence'],
@@ -1444,7 +1444,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
   }
 
   /* The HTA as SysML v2 textual notation: one action a task, nested as in the HTA, its plan and errors as doc comments,
-     and links to Synthetic 3D as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
+     and links to Workspace Visualiser as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
   function sysml(doc) {
     const q = s => "'" + str(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
     const c = s => str(s).replace(/\*\//g, '* /');
@@ -1542,7 +1542,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SHERPA
    HFE-Lab trace links are ordinary SysML v2 metadata, defined in the built-in library package HFE (LIBRARY below):
      @HFE::WorkspaceLink { env = "gcs-container"; role = "pilot"; node = "ws.scr.0"; }   ties an element to a 3D object
      @HFE::Evidence { check = "viewDist"; env = "gcs-container"; role = "pilot"; }      ties a requirement or a
-         verification to a Synthetic 3D check, whose live result becomes verification evidence
+         verification to a Workspace Visualiser check, whose live result becomes verification evidence
 
    API (global HFE_SYSML; module.exports in Node):
      parse(text, opt)           -> model { roots, all, diags, byId, lib }   opt.context = { envs, checks, nodes } for link checks
@@ -1952,8 +1952,8 @@ standard library package VerificationCases {
   enum def VerdictKind { enum pass; enum fail; enum inconclusive; enum error; }
 }
 library package HFE {
-  doc /* HFE-Lab trace links. WorkspaceLink ties a model element to an object in Synthetic 3D;
-     Evidence ties a requirement or verification case to a Synthetic 3D check, whose result is shown
+  doc /* HFE-Lab trace links. WorkspaceLink ties a model element to an object in Workspace Visualiser;
+     Evidence ties a requirement or verification case to a Workspace Visualiser check, whose result is shown
      as verification evidence. */
   metadata def WorkspaceLink {
     attribute env : ScalarValues::String;   doc /* environment id, for example gcs-container */
@@ -2087,12 +2087,12 @@ library package HFE {
     const C = ctx || {};
     if (f.env && C.envs) {
       const E = C.envs[f.env];
-      if (!E) warnAt(at('env'), `No environment '${f.env}' in Synthetic 3D. Known: ${Object.keys(C.envs).join(', ')}`, 'warning');
+      if (!E) warnAt(at('env'), `No environment '${f.env}' in Workspace Visualiser. Known: ${Object.keys(C.envs).join(', ')}`, 'warning');
       else if (f.role && E.roles && !E.roles.includes(f.role)) warnAt(at('role'), `'${f.env}' has no role '${f.role}'. Roles: ${E.roles.join(', ')}`, 'warning');
     }
-    if (!link && f.check && C.checks && !C.checks.includes(String(f.check).split('#')[0])) warnAt(at('check'), `No Synthetic 3D check '${f.check}'`, 'warning');
+    if (!link && f.check && C.checks && !C.checks.includes(String(f.check).split('#')[0])) warnAt(at('check'), `No Workspace Visualiser check '${f.check}'`, 'warning');
     if (link && f.node && !/^(man|ws|env|zones|cad|ann)(\.|$)/.test(f.node)) warnAt(at('node'), `'${f.node}' is not a scene node id (they start man., ws., env., zones. or cad.)`, 'warning');
-    if (link && f.node && C.nodes && C.nodes.env === (f.env || C.nodes.env) && !C.nodes.ids.includes(f.node)) warnAt(at('node'), `Synthetic 3D has no object '${f.node}'`, 'warning');
+    if (link && f.node && C.nodes && C.nodes.env === (f.env || C.nodes.env) && !C.nodes.ids.includes(f.node)) warnAt(at('node'), `Workspace Visualiser has no object '${f.node}'`, 'warning');
   }
   const KIND_WORD = el => (el.kind === 'usecase' ? 'use case' : el.kind === 'enumLiteral' ? 'enumeration value' : el.kind) + (el.def ? ' def' : '');
 
@@ -2264,7 +2264,7 @@ library package HFE {
   /* ---------- traceability: requirements, what satisfies them, links to the 3D workspace, and evidence ---------- */
   const RANK = { bad: 3, warn: 2, ok: 1 };
   function rowsFor(results, check, env, role) {
-    if (!results || !results.rows) return { rows: [], why: 'No results from Synthetic 3D yet' };
+    if (!results || !results.rows) return { rows: [], why: 'No results from Workspace Visualiser yet' };
     if (env && results.env && env !== results.env) return { rows: [], why: `The results are for ${results.env}, not ${env}` };
     if (role && results.role && role !== results.role) return { rows: [], why: `The results are for the ${results.role} seat, not ${role}` };
     const c = String(check);
@@ -2946,7 +2946,7 @@ const HFE_ENV = (() => {
   /* ---------------- drawing and solid shape of a fixture ----------------
      object(THREE, f, mat, opts): a THREE object for fixture f in its parent's frame, using mat(name) for materials
      (display faces ask for 'display' and their bezels for 'frame'). opts.RoundedBox: the RoundedBoxGeometry class, for
-     boxes with round set. Used by Synthetic 3D and the landing page, so both draw the same geometry.
+     boxes with round set. Used by Workspace Visualiser and the landing page, so both draw the same geometry.
      prismSdf(f): the signed distance (mm, negative inside) of a prism fixture in its own frame, for collision. */
   const R_ = d => d * Math.PI / 180;
   function shapeFrom(THREE, pts, flipU) { const s = new THREE.Shape(); pts.forEach(([u, v], i) => (i ? s.lineTo : s.moveTo).call(s, flipU ? -u : u, v)); return s; }
@@ -3126,8 +3126,8 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '64f01b4ad31f';
-const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Synthetic 3D, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Synthetic 3D with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
+const BUILD = '7ecbf64b3936';
+const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -3541,7 +3541,7 @@ function setView(v) {
 if (typeof ResizeObserver === 'function') { let tw = 0; new ResizeObserver(es => { const w = Math.round(es[es.length - 1].contentRect.width); if (w && w !== tw) autoSize($('#view-table')); tw = w; }).observe($('#view-table')); }
 $('#v-table').onclick = () => setView('table'); $('#v-hta').onclick = () => setView('hta'); $('#v-sum').onclick = () => setView('sum');
 
-/* ---------------- links: Synthetic 3D, HMI Builder, SysML v2 ----------------
+/* ---------------- links: Workspace Visualiser, HMI Builder, SysML v2 ----------------
    Same-origin pages talk over the 'hfe-lab' BroadcastChannel. The workspace posts 'results' (with its scene objects) and
    'selected' (the object clicked); this page sends 'focus' to it, as the SysML v2 Editor does, and 'sysml-select' to the
    SysML v2 Editor. The HMI Builder's prototype is read from localStorage 'hfe-lab.hmi', the SysML model from the editor's
@@ -3581,12 +3581,12 @@ function renderLinks() {
   const sys = sysmlElements(), hit = L.sysml && sys.find(x => x.qn === L.sysml);
   const disp = H && hm.screen ? (H.displays || []).find(x => x.screen === hm.screen) : null;
   P.innerHTML = `<p class="muted" style="margin-top:0">Links for <b>${w.num} ${esc(t.name)}</b>: what the operator looks at or uses in the task. They travel in every export.</p>
-    <div class="lcard"><h4><svg class="i"><use href="#i-cube"/></svg>Synthetic 3D</h4><div class="form">
+    <div class="lcard"><h4><svg class="i"><use href="#i-cube"/></svg>Workspace Visualiser</h4><div class="form">
       <label for="l-env">Environment</label><select id="l-env" data-l="ws.env"><option value="">None</option>${ENVS.map(e => `<option value="${e.id}"${e.id === ws.env ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
       ${ws.env ? `<label for="l-role">Seat</label><select id="l-role" data-l="ws.role"><option value="">Default</option>${((E && E.roles) || []).map(r => `<option value="${r.id}"${r.id === ws.role ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
       <label for="l-node">Object</label><input id="l-node" class="mono" data-l="ws.node" list="dl-nodes" value="${esc(ws.node)}" placeholder="ws.scr.0">` : ''}
       </div><datalist id="dl-nodes">${nodes.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-      <div class="row">${LIVE.picked ? `<button class="btn" data-act="pick" title="${esc(LIVE.picked.env + ' · ' + LIVE.picked.node)}">Use the object selected in 3D: ${esc(LIVE.picked.label)}</button>` : '<span class="muted">Click an object in Synthetic 3D (open in another tab) to link it here.</span>'}
+      <div class="row">${LIVE.picked ? `<button class="btn" data-act="pick" title="${esc(LIVE.picked.env + ' · ' + LIVE.picked.node)}">Use the object selected in 3D: ${esc(LIVE.picked.label)}</button>` : '<span class="muted">Click an object in Workspace Visualiser (open in another tab) to link it here.</span>'}
       ${ws.env ? '<button class="btn primary" data-act="show3d">Show in 3D</button>' : ''}</div></div>
     <div class="lcard"><h4>HMI Builder</h4><div class="form">
       <label for="l-scr">Screen</label><input id="l-scr" class="mono" data-l="hmi.screen" list="dl-scr" value="${esc(hm.screen)}" placeholder="screen id">
@@ -3626,7 +3626,7 @@ function showIn3D(l) {
     chan.postMessage({ type: 'focus', env: l.env, role: l.role, node: l.node, label: l.label });
     let w = null; try { w = window.open('', 'hfe-workspace'); } catch { /* blocked */ }
     try { if (w && w.location.href === 'about:blank') w.location = url; } catch { /* the workspace is already there */ }
-    if (w) w.focus(); toast('Showing it in Synthetic 3D'); return;
+    if (w) w.focus(); toast('Showing it in Workspace Visualiser'); return;
   }
   const w = window.open(url, 'hfe-workspace');
   if (!w) toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + url);
@@ -3686,7 +3686,7 @@ function download(name, data, type) {
 const slug = s => (String(s || 'sherpa').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sherpa');
 function save() {
   const name = A.fname && A.fname !== 'untitled.sherpa.json' ? A.fname : slug(A.doc.title) + '.sherpa.json';
-  const out = { ...A.doc, inputsHash: S.inputsHash(A.doc), savedBy: { tool: 'HFE Lab SHERPA GUI', build: BUILD, at: new Date().toISOString() } };
+  const out = { ...A.doc, inputsHash: S.inputsHash(A.doc), savedBy: { tool: 'HFE Lab SHERPA', build: BUILD, at: new Date().toISOString() } };
   download(name, JSON.stringify(out, null, 2), 'application/json'); A.fname = name; renderStatus(); toast('Saved ' + name);
 }
 function exportAs(kind) {

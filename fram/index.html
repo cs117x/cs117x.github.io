@@ -411,7 +411,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.fram.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 34d9a187662f</span></footer>
+  <footer class="status"><span id="sb-file">untitled.fram.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 320c8c71bb77</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -1083,7 +1083,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
   }
 
   /* The HTA as SysML v2 textual notation: one action a task, nested as in the HTA, its plan, actor and equipment as doc
-     comments, and links to Synthetic 3D as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
+     comments, and links to Workspace Visualiser as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
   function sysml(doc) {
     const q = s => "'" + str(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
     const c = s => str(s).replace(/\*\//g, '* /');
@@ -1886,7 +1886,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '34d9a187662f';
+const BUILD = '320c8c71bb77';
 const F = HFE_FRAM, H = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

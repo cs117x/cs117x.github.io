@@ -21,7 +21,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HFE Lab</title>
-<meta name="description" content="Human factors engineering tools: Synthetic 3D (workspace visualisation), SysML v2 Editor, HMI Builder and UI Components Library.">
+<meta name="description" content="Human factors engineering tools: Workspace Visualiser, SysML v2 Editor, HMI Builder and UI Components Library.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -29,7 +29,7 @@
 <meta name="theme-color" content="#1f5a8a">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://hfe-lab.dev/">
-<meta property="og:title" content="HFE Lab · Synthetic 3D">
+<meta property="og:title" content="HFE Lab · Workspace Visualiser">
 <meta property="og:description" content="Interactive 3D fit checks in a library of environments, using link-segment manikins built from real anthropometric records.">
 <meta property="og:image" content="https://hfe-lab.dev/social.png">
 <meta property="og:image:width" content="1280">
@@ -108,18 +108,18 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
     </ul>
     <div class="cards">
       <h2 class="grp">Physical ergonomics</h2>
-      <a class="card" href="/workspace/"><span class="t">Synthetic 3D</span><span class="mat" title="Maturity: stage 4 of 5"><span class="dial s4" aria-hidden="true"></span>Beta</span><span class="go" aria-hidden="true">→</span></a>
+      <a class="card" href="/workspace/"><span class="t">Workspace Visualiser</span><span class="mat" title="Maturity: stage 4 of 5"><span class="dial s4" aria-hidden="true"></span>Beta</span><span class="go" aria-hidden="true">→</span></a>
       <h2 class="grp">Systems engineering and interface design</h2>
       <a class="card" href="/sysml/"><span class="t">SysML v2 Editor</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
       <a class="card" href="/hmi/"><span class="t">HMI Builder</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
       <a class="card dev" href="/ui-components/"><span class="t">UI Components Library</span><span class="mat" title="Maturity: stage 2 of 5"><span class="dial s2" aria-hidden="true"></span>In development</span><span class="go" aria-hidden="true">→</span></a>
       <h2 class="grp">Task analysis and human error</h2>
       <a class="card" href="/hta/"><span class="t">HTA Editor</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
-      <a class="card" href="/sherpa/"><span class="t">SHERPA GUI</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
+      <a class="card" href="/sherpa/"><span class="t">SHERPA</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
       <a class="card" href="/heart/"><span class="t">HEART</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
       <a class="card" href="/fram/"><span class="t">FRAM</span><span class="mat" title="Maturity: stage 3 of 5"><span class="dial s3" aria-hidden="true"></span>Early release</span><span class="go" aria-hidden="true">→</span></a>
     </div>
-    <p class="alt"><a href="/workspace/workspace-visualisation-offline.html" download="synthetic-3d-offline.html">Download Synthetic 3D for offline use</a></p>
+    <p class="alt"><a href="/workspace/workspace-visualisation-offline.html" download="workspace-visualiser-offline.html">Download Workspace Visualiser for offline use</a></p>
   </section>
   <figure class="figure">
     <canvas id="c" role="img" aria-label="Cutaway of a Boeing 737-800 flight deck, without its seats, seen from behind the pilots' positions: the main instrument panel with live flight, navigation and engine displays, the glareshield, overhead panel and the throttle pedestal, swinging gently from side to side"></canvas>
@@ -150,7 +150,7 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
       <a class="go" href="/workspace/?env=gcs-container">Map a display →</a>
     </figure></li>
     <li><figure>
-      <a class="shot" href="gallery/sysml.webp"><img src="gallery/sysml.webp" width="1200" height="900" loading="lazy" decoding="async" alt="A SysML v2 requirements diagram whose requirements carry live pass, marginal and fail evidence from Synthetic 3D"></a>
+      <a class="shot" href="gallery/sysml.webp"><img src="gallery/sysml.webp" width="1200" height="900" loading="lazy" decoding="async" alt="A SysML v2 requirements diagram whose requirements carry live pass, marginal and fail evidence from Workspace Visualiser"></a>
       <span class="t">Requirements with live evidence</span>
       <a class="go" href="/sysml/?example">Open the example model →</a>
     </figure></li>
@@ -174,7 +174,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 /* ---------------- HMI prototypes: model, logic, drawing and measurement (HMI-01 to HMI-05) ----------------
    An HMI prototype is plain JSON (format 'hfe-lab/hmi'): screens made of widgets, variables, simple logic, and the
-   displays in Synthetic 3D each screen is shown on. The same code draws a screen in the HMI Builder and on a
+   displays in Workspace Visualiser each screen is shown on. The same code draws a screen in the HMI Builder and on a
    display in the 3D workspace, so what is assessed in 3D is exactly what was built. No dependencies: it runs in the
    browser and is unit-tested in Node (tests/hmi.test.js).
 
@@ -183,7 +183,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
        vars:     [{ name, type: 'number' | 'bool' | 'text', init, unit? }]
        screens:  [{ id, name, w, h, bg, widgets: [...] }]          w and h are design pixels
        start:    screen id shown first
-       displays: [{ env, role, node, screen }]                     where screens appear in Synthetic 3D
+       displays: [{ env, role, node, screen }]                     where screens appear in Workspace Visualiser
        scenarios: []                                                reserved for timed scenario playback (HMI-07) }
 
    Widgets: { id, type, x, y, w, h, visibleWhen?, ...type properties (TYPES below) }. A mock-up drawn elsewhere (a PNG or
@@ -1208,7 +1208,7 @@ const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.localClippingEnabled = true;
 const scene = new THREE.Scene(); scene.add(turn);
-// Lighting as Synthetic 3D's Realistic view: a studio light from three's RoomEnvironment (image-based: soft fill and
+// Lighting as Workspace Visualiser's Realistic view: a studio light from three's RoomEnvironment (image-based: soft fill and
 // reflections from every side, no download), filmic (ACES) tone mapping, one soft key light with shadows, and ambient
 // occlusion (GTAO) to darken corners, gaps and recesses. LOOK=0 in the address gives the plain lights instead.
 if (LOOK) {
