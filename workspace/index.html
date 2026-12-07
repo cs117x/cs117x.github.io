@@ -6573,7 +6573,6 @@ async function setRealistic(on) {
       LOOK3D.libs = { RoomEnvironment: re.RoomEnvironment, EffectComposer: ec.EffectComposer, RenderPass: rp.RenderPass, GTAOPass: gt.GTAOPass, OutputPass: op.OutputPass };
     } catch { on = false; if (typeof toast === 'function') toast('Realistic lighting could not load here.'); }
   }
-  try { localStorage.setItem('hfe-render', on ? 'realistic' : 'plain'); } catch { /* private window or preview */ }
   $$('[id^="r-"]').forEach(b => b.setAttribute('aria-pressed', String(b.id === (on ? 'r-real' : 'r-plain'))));
   LOOK3D.on = on;
   if (on) loadLookAssets();
@@ -9794,7 +9793,6 @@ function bind() {
   $('#th-light').onclick = () => setTheme('light'); $('#th-dark').onclick = () => setTheme('dark');
   $('#p-ortho').onclick = () => setProj('ortho'); $('#p-persp').onclick = () => setProj('persp');
   $('#r-plain').onclick = () => setRealistic(false); $('#r-real').onclick = () => setRealistic(true);
-  try { if (localStorage.getItem('hfe-render') === 'realistic') setRealistic(true); } catch { /* storage blocked */ }
   for (const m of ['solid', 'wire', 'links', 'bones']) $('#m-' + m).onclick = () => { S.mk = m; $$('[id^="m-"]').forEach(b => b.setAttribute('aria-pressed', b.id === 'm-' + m)); update(); };
   $('#show-ann').onchange = e => { S.ann = e.target.checked; update(); };
   $('#show-ws').onchange = e => { S.showWs = e.target.checked; update(); };
@@ -9898,7 +9896,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Synthetic 3D', build: '27e79698347d' };
+const TOOL = { name: 'HFE Lab Synthetic 3D', build: '7543bf0d87f2' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {

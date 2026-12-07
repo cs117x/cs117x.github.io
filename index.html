@@ -72,8 +72,7 @@ h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;te
 .alt{margin:14px 0 0;font-size:13px}
 .alt a{color:var(--accent);font-weight:600}
 .figure{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
-canvas{width:100%;height:min(76vh,700px);display:block;cursor:grab;touch-action:pan-y}
-canvas.dragging{cursor:grabbing}
+canvas{width:100%;height:min(76vh,700px);display:block}
 @media (max-width:860px){canvas{height:min(70vh,520px)}}
 figcaption a{color:inherit}
 figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;border-top:1px solid var(--rule);padding-top:8px}
@@ -124,7 +123,7 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
   </section>
   <figure class="figure">
     <canvas id="c" role="img" aria-label="Cutaway of a Boeing 737-800 flight deck, without its seats, seen from behind the pilots' positions: the main instrument panel with live flight, navigation and engine displays, the glareshield, overhead panel and the throttle pedestal, swinging gently from side to side"></canvas>
-    <figcaption><span>Boeing 737-800 flight deck in section</span><span>Model: <a href="https://sketchfab.com/3d-models/boeing-737-800-cockpit-d463256f98654b36af019d2d88bd5bbe">“Boeing 737-800 Cockpit”</a> by <a href="https://sketchfab.com/hakai315">hakai315</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified and cut away. Drag to turn.</span></figcaption>
+    <figcaption><span>Boeing 737-800 flight deck in section</span><span>Model: <a href="https://sketchfab.com/3d-models/boeing-737-800-cockpit-d463256f98654b36af019d2d88bd5bbe">“Boeing 737-800 Cockpit”</a> by <a href="https://sketchfab.com/hakai315">hakai315</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified and cut away.</span></figcaption>
   </figure>
 </main>
 <section class="kit" aria-labelledby="kit-h">
@@ -1251,24 +1250,20 @@ function size() {
   cam.updateProjectionMatrix(); if (LOOK) composerFor(w, h); draw();
 }
 // it swings gently either side of the view from behind the pilots, never more than LIMIT either way (behind the section
-// there is only the hull); a drag turns it within the same limit
+// there is only the hull); it does not respond to dragging, which felt laggy
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LIMIT = rad(30), SWAY = rad(18);
-let off = Math.max(-LIMIT, Math.min(LIMIT, num('angle', 0))), t = 0, drag = null, last = performance.now();
+let off = Math.max(-LIMIT, Math.min(LIMIT, num('angle', 0))), t = 0, last = performance.now();
 function draw() {
   turn.rotation.y = Math.max(-LIMIT, Math.min(LIMIT, off + (reduce ? 0 : SWAY * Math.sin(t))));
   turn.updateMatrixWorld(true); clip.copy(clip0).applyMatrix4(cabin.matrixWorld);
   if (composer) composer.render(); else renderer.render(scene, cam);
 }
 function loop(now) {
-  const dt = Math.min(now - last, 50); last = now; if (!drag && !reduce) t += dt * 0.00022;
+  const dt = Math.min(now - last, 50); last = now; if (!reduce) t += dt * 0.00022;
   if (!reduce && now - hmiT > 100) { hmiT = now; drawScreens(now); }      // the displays update ten times a second
   draw(); requestAnimationFrame(loop);
 }
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); });
-canvas.addEventListener('pointermove', e => { if (!drag) return; off = Math.max(-LIMIT, Math.min(LIMIT, off + (e.clientX - drag.x) * 0.008)); drag.x = e.clientX; draw(); });
-const end = () => { drag = null; canvas.classList.remove('dragging'); };
-canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 new ResizeObserver(size).observe(canvas); size();
 requestAnimationFrame(loop);
 </script>
