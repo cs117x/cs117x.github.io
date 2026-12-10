@@ -1160,10 +1160,17 @@ cabin.position.set(DECK.x, -DECK.y0, (DECK.z0 + DECK.z1) / 2);
 const clip0 = new THREE.Plane(new V3(0, 0, 1), -CUT), clip = clip0.clone();   // keep the model's z >= CUT
 const DECK_URL = '/workspace/models/b737Cockpit.glb';
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-loader.load(DECK_URL, gl => {
-  gl.scene.traverse(o => { if (o.material) { o.material.clippingPlanes = [clip]; o.material.clipShadows = true; o.castShadow = o.receiveShadow = true; } });
-  cabin.add(gl.scene); cabin.add(screens); draw();
-}, undefined, () => {});
+// served gzipped beside the page (tools/build.py: lossless, 4.4 MB to 1.9 MB) and unpacked with the browser's own
+// DecompressionStream; the plain .glb where that is missing, or when the server has already unpacked it
+(async () => {
+  const gz = typeof DecompressionStream !== 'undefined', r = await fetch(gz ? DECK_URL + '.gz' : DECK_URL); if (!r.ok) throw new Error('HTTP ' + r.status);
+  let buf = await r.arrayBuffer(); const b = new Uint8Array(buf, 0, 2);
+  if (b[0] === 0x1f && b[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  loader.parse(buf, '', gl => {
+    gl.scene.traverse(o => { if (o.material) { o.material.clippingPlanes = [clip]; o.material.clipShadows = true; o.castShadow = o.receiveShadow = true; } });
+    cabin.add(gl.scene); cabin.add(screens); draw();
+  }, () => {});
+})().catch(() => {});
 
 // Live displays on the main panel, drawn by the HMI Builder's own code (core/hmi.js): its glass cockpit preset's primary
 // flight and navigation displays, mirrored for each pilot, and an engine page of our own between them. They are our
