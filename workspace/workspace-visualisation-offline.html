@@ -119,7 +119,7 @@
   --zone-n:#2b7a43; --zone-m:#9f6000; --wire:#53708c; --env-wall:#d6dbe0; --env-floor:#d3d8dd; --env-edge:#9aa5b0; --env-door:#c3cad1; --env-console:#d8cfb9; --env-rack:#8f8a7e; --env-glow:#2d5a7a;
   --ck-1:#59636d; --ck-2:#6f7a85; --ck-black:#23272b; --ck-yellow:#e2b32a; --ck-lcd:#25463a; --ck-seat:#4d5a4a;
   --cube-face:#f1f4f7; --cube-hover:#d5e3f0; --cube-edge:#98a3af; --cube-text:#36424f;
-  --overlay:rgba(20,28,36,.36); --float:rgba(255,255,255,.94); --shadow:0 6px 22px rgba(0,0,0,.12);
+  --overlay:rgba(20,28,36,.36); --float:rgba(255,255,255,.94); --navbar:rgba(255,255,255,.62); --shadow:0 6px 22px rgba(0,0,0,.12);
   --f-sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;
   --r:4px; --props-w:384px; --checks-h:30vh;
 }
@@ -134,7 +134,7 @@
   --zone-n:#3fd07e; --zone-m:#ffb22e; --wire:#6fa8ff; --env-wall:#16191c; --env-floor:#202428; --env-edge:#4a525a; --env-door:#2a3036; --env-console:#4a463e; --env-rack:#2c2b28; --env-glow:#1d3d57;
   --ck-1:#3e464e; --ck-2:#535d67; --ck-black:#191c1f; --ck-yellow:#d6a623; --ck-lcd:#1f4a3a; --ck-seat:#3f4a3d;
   --cube-face:#2e2e2e; --cube-hover:#1b3352; --cube-edge:#5c5c5c; --cube-text:#dcdcdc;
-  --overlay:rgba(0,0,0,.66); --float:rgba(43,43,43,.94); --shadow:0 6px 24px rgba(0,0,0,.5);
+  --overlay:rgba(0,0,0,.66); --float:rgba(43,43,43,.94); --navbar:rgba(43,43,43,.6); --shadow:0 6px 24px rgba(0,0,0,.5);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -223,9 +223,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .split:hover,.split.drag{background:var(--accent)}
 
 /* ---- viewport ---- */
-.viewport{display:grid;grid-template-rows:30px minmax(0,1fr);background:var(--area);min-height:0;min-width:0}
-.vp-head{display:flex;align-items:center;gap:6px;padding:0 6px;background:var(--header);border-bottom:1px solid var(--rule);min-width:0;overflow-x:auto;scrollbar-width:none}
-.vp-head::-webkit-scrollbar{display:none}
+.viewport{display:grid;grid-template-rows:minmax(0,1fr);background:var(--area);min-height:0;min-width:0}
 .vp-body{display:grid;grid-template-columns:minmax(0,1fr);min-height:0}
 .tool{width:30px;height:30px;display:grid;place-items:center;border:1px solid transparent;border-radius:4px;background:transparent;cursor:pointer;color:var(--muted)}
 .tool:hover{background:var(--field-hover);color:var(--ink)}
@@ -251,15 +249,46 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .chk input{accent-color:var(--accent)}
 .stage{position:relative;background:var(--scene-bg);min-height:0;min-width:0;overflow:hidden}
 .stage canvas{display:block}
-.label-layer{position:absolute;inset:0;pointer-events:none}
-.viewcube{position:absolute;top:8px;right:8px;width:100px;height:100px;cursor:grab;touch-action:none;z-index:2}
+.label-layer{position:absolute;inset:0;pointer-events:none;z-index:1}
+/* ---- view cube (Fusion 360 style: faces, edges and corners to click, home, step arrows, menu) ---- */
+.viewcube{position:absolute;top:6px;right:6px;width:124px;height:124px;cursor:grab;touch-action:none;z-index:2}
 .viewcube.dragging{cursor:grabbing}
-.viewcube canvas{width:100px!important;height:100px!important}
-.cube-home{position:absolute;top:8px;right:112px;z-index:2;width:26px;height:26px;display:grid;place-items:center;border:1px solid var(--rule-strong);background:var(--float);border-radius:var(--r);cursor:pointer;color:var(--muted)}
-.cube-home:hover{color:var(--accent);border-color:var(--accent)}
+.viewcube canvas{width:124px!important;height:124px!important;display:block}
+.vc-btn{position:absolute;z-index:1;display:grid;place-items:center;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0;border-radius:4px;opacity:.75}
+.vc-btn:hover,.vc-btn:focus-visible{color:var(--accent);opacity:1;background:var(--navbar)}
+.vc-home{top:0;left:0;width:22px;height:22px}
+.vc-menu{bottom:0;right:0;width:22px;height:18px}
+.vc-arr{width:18px;height:18px}
+.vc-arr[hidden]{display:none}
+.vc-arr.n{top:0;left:53px}.vc-arr.s{bottom:0;left:53px}.vc-arr.w{left:0;top:53px}.vc-arr.e{right:0;top:53px}
+.vc-arr svg{width:10px;height:10px;fill:currentColor;stroke:none}
+.vc-pop{position:absolute;top:124px;right:0;z-index:5;min-width:200px;background:var(--float);border:1px solid var(--rule-strong);border-radius:5px;box-shadow:var(--shadow);padding:4px 0;font-size:12px;cursor:default}
+.vc-pop button{display:flex;width:100%;border:0;background:transparent;text-align:left;padding:4px 12px;cursor:pointer;color:var(--ink);font-size:12px;gap:8px}
+.vc-pop button:hover{background:var(--accent-soft)}
+.vc-pop button[aria-checked="true"]::before{content:"\2713";width:10px}
+.vc-pop button[aria-checked="false"]::before{content:"";width:10px}
+.vc-pop hr{border:0;border-top:1px solid var(--rule);margin:4px 0}
+
+/* ---- display bar: floating, see-through, bottom centre of the view (as Fusion 360) ---- */
+.navbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:1px;padding:3px 5px;background:var(--navbar);border:1px solid var(--rule-strong);border-radius:7px;box-shadow:var(--shadow);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background .15s}
+.navbar:hover,.navbar:focus-within{background:var(--float)}
+.nb{position:relative;display:inline-grid;place-items:center;width:30px;height:28px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--muted);cursor:pointer;padding:0}
+.nb.fly{width:36px;grid-template-columns:16px 6px;column-gap:2px}
+.nb:hover{background:var(--field-hover);color:var(--ink)}
+.nb[aria-pressed="true"],.nb[aria-expanded="true"]{background:var(--accent-soft);color:var(--ink);border-color:var(--rule-strong)}
+.nb svg.i{width:17px;height:17px}
+.nb-car{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-bottom:4px solid currentColor;opacity:.7}
+.nb-sep{width:1px;height:20px;background:var(--rule-strong);margin:0 4px}
+.nb-grp{position:relative;display:inline-flex}
+.nb-pop{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:8px 10px 10px;background:var(--float);border:1px solid var(--rule-strong);border-radius:6px;box-shadow:var(--shadow);white-space:nowrap}
+.nb-pop[hidden]{display:none}
+.nb-h{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.nb-h+.seg,.nb-h+.ovl{margin-top:-2px}
+.nb-pop .ovl{padding:2px 6px;align-self:stretch}
+.nb-note{margin:0;font-size:11px;color:var(--faint);max-width:220px;white-space:normal}
 
 /* ---- object browser (Fusion/SolidWorks-style tree) ---- */
-.browser{position:absolute;top:8px;left:8px;z-index:3;width:250px;max-height:calc(100% - 16px);display:flex;flex-direction:column;background:var(--float);border:1px solid var(--rule-strong);border-radius:5px;box-shadow:var(--shadow);backdrop-filter:blur(6px);font-size:12px;user-select:none}
+.browser{position:absolute;top:8px;left:8px;z-index:3;width:250px;max-height:calc(100% - 62px);display:flex;flex-direction:column;background:var(--float);border:1px solid var(--rule-strong);border-radius:5px;box-shadow:var(--shadow);backdrop-filter:blur(6px);font-size:12px;user-select:none}
 .browser.min{width:auto}
 .br-head{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 8px;border-bottom:1px solid var(--rule);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .browser.min .br-head{border-bottom:0}
@@ -571,6 +600,13 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
   <symbol id="i-look" viewBox="0 0 16 16"><circle cx="8" cy="7.2" r="4.6"/><path d="M3.6 6c1.6.2 3.6-.6 4.9-2.4 1 1.6 2.4 2.4 3.9 2.4M6.3 7.6v.3M9.7 7.6v.3M6.6 9.8c.8.6 2 .6 2.8 0M5.2 11.2 4.4 14.6M10.8 11.2l.8 3.4"/></symbol>
   <symbol id="i-ana" viewBox="0 0 16 16"><path d="M2 2.5v11h12"/><path d="M4.5 10.5 7 7.5l2.2 1.8L13 4.5"/><circle cx="13" cy="4.5" r=".9" fill="currentColor"/></symbol>
   <symbol id="i-temp" viewBox="0 0 16 16"><path d="M6.5 9.6V2.8a1.5 1.5 0 0 1 3 0v6.8a3 3 0 1 1-3 0z"/><path d="M8 5.5v5.2"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 16 16"><path d="M1.8 5.2V1.8h3.4M10.8 1.8h3.4v3.4M14.2 10.8v3.4h-3.4M5.2 14.2H1.8v-3.4"/><rect x="5" y="5" width="6" height="6" rx=".6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2l6 5.5V14H10V10H6v4H2z" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 16 16"><path d="M8 1.8 14 5v6.2L8 14.4 2 11.2V5zM2 5l6 3.2L14 5M8 8.2v6.2"/><path d="M2 5l6 3.2L14 5 8 1.8z" fill="currentColor" opacity=".25" stroke="none"/></symbol>
+  <symbol id="i-vstyle" viewBox="0 0 16 16"><path d="M8 1.8 14 5v6.2L8 14.4 2 11.2V5zM8 8.2v6.2M2 5l6 3.2L14 5"/><path d="M8 8.2 14 5v6.2L8 14.4z" fill="currentColor" opacity=".45" stroke="none"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.2v1.8M8 13v1.8M1.2 8H3M13 8h1.8M3.2 3.2l1.3 1.3M11.5 11.5l1.3 1.3M3.2 12.8l1.3-1.3M11.5 4.5l1.3-1.3"/></symbol>
+  <symbol id="i-shadow" viewBox="0 0 16 16"><circle cx="6.5" cy="6" r="3.6"/><ellipse cx="9.5" cy="13" rx="5" ry="1.5" fill="currentColor" opacity=".45" stroke="none"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2 14.5 5.2 8 8.4 1.5 5.2zM1.5 8 8 11.2 14.5 8M1.5 10.8 8 14l6.5-3.2"/></symbol>
   <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 7.2v4M8 4.8v.2"/></symbol>
 </svg>
 
@@ -631,6 +667,17 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
         <hr>
         <button role="menuitemcheckbox" data-click="#p-ortho" data-checked="#p-ortho">Orthographic</button>
         <button role="menuitemcheckbox" data-click="#p-persp" data-checked="#p-persp">Perspective</button>
+        <hr>
+        <div class="lbl">Display</div>
+        <button role="menuitemcheckbox" data-click="#m-solid" data-checked="#m-solid">Solid manikin</button>
+        <button role="menuitemcheckbox" data-click="#m-wire" data-checked="#m-wire">Wireframe manikin</button>
+        <button role="menuitemcheckbox" data-click="#m-links" data-checked="#m-links">Links (skeleton)</button>
+        <button role="menuitemcheckbox" data-click="#m-bones" data-checked="#m-bones">Bones</button>
+        <hr>
+        <button role="menuitemcheckbox" data-click="#r-plain" data-checked="#r-plain">Plain lighting</button>
+        <button role="menuitemcheckbox" data-click="#r-real" data-checked="#r-real">Realistic lighting</button>
+        <button role="menuitemcheckbox" data-click="#nb-shadow" data-checked="#nb-shadow">Shadows</button>
+        <button role="menuitemcheckbox" data-click="#nb-grid" data-checked="#nb-grid">Floor grid</button>
         <hr>
         <button role="menuitem" data-click="#tool-sec">Section…</button>
         <button role="menuitem" data-click="#tool-meas">Measure…</button>
@@ -703,36 +750,57 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
   <div class="work" id="work">
     <div class="center" id="center">
       <section class="viewport" aria-label="3D view">
-        <div class="vp-head">
-          <div class="seg" role="group" aria-label="View">
-            <button id="v-right" aria-pressed="true">Right</button>
-            <button id="v-front" aria-pressed="false">Front</button>
-            <button id="v-top" aria-pressed="false">Top</button>
-            <button id="v-iso" aria-pressed="false">Iso</button>
-          </div>
-          <div class="seg" role="group" aria-label="Projection">
-            <button id="p-ortho" aria-pressed="true" title="Orthographic">Ortho</button>
-            <button id="p-persp" aria-pressed="false" title="Perspective">Persp</button>
-          </div>
-          <label class="ovl" title="Dimensions, angles and check labels"><input type="checkbox" id="show-ann" checked><span class="dot"></span>Annotations</label>
-          <label class="ovl"><input type="checkbox" id="show-zones" checked><span class="dot"></span>Reach zones</label>
-          <label class="ovl"><input type="checkbox" id="show-ws" checked><span class="dot"></span>Workstation</label>
-          <span class="tb-spacer"></span>
-          <div class="seg" role="group" aria-label="Manikin display">
-            <button id="m-solid" aria-pressed="true">Solid</button>
-            <button id="m-wire" aria-pressed="false">Wire</button>
-            <button id="m-links" aria-pressed="false" title="See-through body with the link-segment skeleton and joint centres">Links</button>
-            <button id="m-bones" aria-pressed="false" title="See-through body with the bones (OpenSim geometry, drawn only)">Bones</button>
-          </div>
-          <div class="seg" role="group" aria-label="Lighting">
-            <button id="r-plain" aria-pressed="true" title="Plain lighting: flat and even, best for reading geometry">Plain</button>
-            <button id="r-real" aria-pressed="false" title="Realistic lighting: studio light, soft shadows and ambient occlusion. Appearance only; no result changes.">Realistic</button>
-          </div>
-          <button class="btn" id="open-cfg" title="Screens and desk objects">Edit layout</button>
-          <button class="btn icon" id="exp-png" title="Save view as PNG" aria-label="Save view as PNG"><svg class="i"><use href="#i-camera"/></svg></button>
-        </div>
         <div class="vp-body">
           <div class="stage" id="stage"><div class="label-layer" id="labels"></div>
+            <!-- display bar: floating at the bottom centre of the view (as Fusion 360's navigation and display bar) -->
+            <div class="navbar" id="navbar" role="toolbar" aria-label="View and display">
+              <button class="nb" id="nb-fit" title="Fit: zoom to the whole scene, keeping this direction" aria-label="Fit to view"><svg class="i"><use href="#i-fit"/></svg></button>
+              <button class="nb" id="nb-home" title="Home view" aria-label="Home view"><svg class="i"><use href="#i-home"/></svg></button>
+              <div class="nb-grp"><button class="nb fly" id="nb-view" aria-haspopup="true" aria-expanded="false" aria-controls="nbf-view" title="Viewpoint"><svg class="i"><use href="#i-cube"/></svg><span class="nb-car" aria-hidden="true"></span></button>
+                <div class="nb-pop" id="nbf-view" role="group" aria-label="Viewpoint" hidden><div class="nb-h">Viewpoint</div>
+                  <div class="seg" role="group" aria-label="View">
+                    <button id="v-right" aria-pressed="true">Right</button>
+                    <button id="v-front" aria-pressed="false">Front</button>
+                    <button id="v-top" aria-pressed="false">Top</button>
+                    <button id="v-iso" aria-pressed="false">Iso</button>
+                  </div>
+                  <div class="nb-h">Projection</div>
+                  <div class="seg" role="group" aria-label="Projection">
+                    <button id="p-ortho" aria-pressed="true" title="Orthographic: true sizes, no perspective">Orthographic</button>
+                    <button id="p-persp" aria-pressed="false" title="Perspective: as the eye sees it">Perspective</button>
+                  </div>
+                </div></div>
+              <span class="nb-sep" aria-hidden="true"></span>
+              <div class="nb-grp"><button class="nb fly" id="nb-style" aria-haspopup="true" aria-expanded="false" aria-controls="nbf-style" title="Visual style"><svg class="i"><use href="#i-vstyle"/></svg><span class="nb-car" aria-hidden="true"></span></button>
+                <div class="nb-pop" id="nbf-style" role="group" aria-label="Visual style" hidden><div class="nb-h">Manikin display</div>
+                  <div class="seg" role="group" aria-label="Manikin display">
+                    <button id="m-solid" aria-pressed="true" title="Solid body">Solid</button>
+                    <button id="m-wire" aria-pressed="false" title="Wireframe body">Wire</button>
+                    <button id="m-links" aria-pressed="false" title="See-through body with the link-segment skeleton and joint centres">Links</button>
+                    <button id="m-bones" aria-pressed="false" title="See-through body with the bones (OpenSim geometry, drawn only)">Bones</button>
+                  </div>
+                </div></div>
+              <div class="nb-grp"><button class="nb fly" id="nb-light" aria-haspopup="true" aria-expanded="false" aria-controls="nbf-light" title="Lighting"><svg class="i"><use href="#i-sun"/></svg><span class="nb-car" aria-hidden="true"></span></button>
+                <div class="nb-pop" id="nbf-light" role="group" aria-label="Lighting" hidden><div class="nb-h">Lighting</div>
+                  <div class="seg" role="group" aria-label="Lighting">
+                    <button id="r-plain" aria-pressed="true" title="Plain lighting: flat and even, best for reading geometry">Plain</button>
+                    <button id="r-real" aria-pressed="false" title="Realistic lighting: studio light, soft shadows and ambient occlusion. Appearance only; no result changes.">Realistic</button>
+                  </div>
+                  <p class="nb-note">Appearance only: lighting never changes a result.</p>
+                </div></div>
+              <button class="nb" id="nb-shadow" aria-pressed="false" title="Shadows" aria-label="Shadows"><svg class="i"><use href="#i-shadow"/></svg></button>
+              <button class="nb" id="nb-grid" aria-pressed="true" title="Floor grid" aria-label="Floor grid"><svg class="i"><use href="#i-grid"/></svg></button>
+              <div class="nb-grp"><button class="nb fly" id="nb-show" aria-haspopup="true" aria-expanded="false" aria-controls="nbf-show" title="Show in the view"><svg class="i"><use href="#i-layers"/></svg><span class="nb-car" aria-hidden="true"></span></button>
+                <div class="nb-pop" id="nbf-show" role="group" aria-label="Show in the view" hidden><div class="nb-h">Show</div>
+                  <label class="ovl" title="Dimensions, angles and check labels"><input type="checkbox" id="show-ann" checked><span class="dot"></span>Annotations</label>
+                  <label class="ovl"><input type="checkbox" id="show-zones" checked><span class="dot"></span>Reach zones</label>
+                  <label class="ovl"><input type="checkbox" id="show-ws" checked><span class="dot"></span>Workstation</label>
+                  <label class="ovl"><input type="checkbox" id="nb-browser" checked><span class="dot"></span>Object browser</label>
+                </div></div>
+              <span class="nb-sep" aria-hidden="true"></span>
+              <button class="nb" id="exp-png" title="Save the view as PNG" aria-label="Save view as PNG"><svg class="i"><use href="#i-camera"/></svg></button>
+              <button id="open-cfg" hidden>Edit layout</button>
+            </div>
             <div class="browser" id="browser">
               <div class="br-head"><span>Browser</span><button class="btn small" id="br-min" aria-expanded="true" title="Collapse the browser">–</button></div>
               <div class="br-sets" id="br-sets" role="group" aria-label="Annotation sets">
@@ -913,7 +981,8 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
       <p>Link-segment manikin from individual anthropometric records. Posture is solved from the workstation geometry; all dimensions in mm.</p>
       <h3 style="font-size:13px;margin-top:12px">Mouse and keys</h3>
       <ul id="keys-list">
-        <li>Left-drag to orbit, scroll to zoom, right-drag (or Shift-drag) to pan. Drag the view cube to turn, or click a face, edge or corner to snap to it.</li>
+        <li>Left-drag to orbit, scroll to zoom, right-drag (or Shift-drag) to pan. Drag the view cube to turn, or click a face, edge or corner to snap to it. When the view is square to a face, the arrows round the cube turn it to the next face. The house goes to the home view; the menu under the cube sets a new home.</li>
+        <li>The display bar at the bottom of the view holds fit, home, viewpoint and projection, the manikin display, lighting, shadows, the floor grid and what is shown.</li>
         <li>The browser at the top left of the viewport lists every object. Use the eye to show or hide it; hover a row to outline the object.</li>
         <li>F11 (Windows) or Ctrl+Cmd+F (Mac) toggles full screen; Esc leaves it.</li>
         <li>Section (ribbon, or View menu): cut the view with a plane across X, Y or Z, normal to the current view, or keep only a box. Cut faces are hatched: the manikin at 45°, the workstation at 135°. Open surfaces in imported models are closed with straight edges, so their hatching is approximate.</li>
@@ -6649,6 +6718,30 @@ function lookUV(o, tile) {
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.userData.lookUV = key;
 }
+/* shadows: on or off for each lighting (display bar). Plain starts without, Realistic with. Appearance only. */
+const SHADOWS = { plain: false, real: true };
+try { const v = JSON.parse(localStorage.getItem('hfe-ws-shadows') || 'null'); if (v) { SHADOWS.plain = !!v.plain; SHADOWS.real = v.real !== false; } } catch { /* storage blocked */ }
+const shadowsOn = () => SHADOWS[LOOK3D.on ? 'real' : 'plain'];
+function applyShadows(render = true) {
+  const on = shadowsOn();
+  if (on && !LOOK3D.catcher) {
+    // shadow catcher: the floor shadow where an environment has no floor of its own (just below y = 0, so real floors win)
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(10000, 10000), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    c.rotation.x = -Math.PI / 2; c.position.y = -0.5; c.receiveShadow = true; c.renderOrder = -1; scene.add(c); LOOK3D.catcher = c;
+    scene.add(sun.target);
+    sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 3; sun.shadow.radius = 4;
+  }
+  if (LOOK3D.catcher) LOOK3D.catcher.visible = on;
+  const was = renderer.shadowMap.enabled;
+  renderer.shadowMap.enabled = on; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = on;
+  const b = document.getElementById('nb-shadow'); if (b) { b.setAttribute('aria-pressed', String(on)); b.title = `Shadows (${LOOK3D.on ? 'realistic' : 'plain'} lighting): ${on ? 'on' : 'off'}`; }
+  if (render && was !== on) { scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); }); requestRender(); }
+}
+function toggleShadows() {
+  const k = LOOK3D.on ? 'real' : 'plain'; SHADOWS[k] = !SHADOWS[k];
+  try { localStorage.setItem('hfe-ws-shadows', JSON.stringify(SHADOWS)); } catch { /* storage blocked */ }
+  applyShadows();
+}
 async function setRealistic(on) {
   on = !!on;
   if (on && !LOOK3D.libs) {
@@ -6662,18 +6755,10 @@ async function setRealistic(on) {
   LOOK3D.on = on;
   if (on) loadLookAssets();
   if (on && !LOOK3D.env) { const pm = new THREE.PMREMGenerator(renderer); LOOK3D.env = pm.fromScene(new LOOK3D.libs.RoomEnvironment(renderer), 0.04).texture; pm.dispose(); }
-  if (on && !LOOK3D.catcher) {
-    // shadow catcher: the floor shadow where an environment has no floor of its own (just below y = 0, so real floors win)
-    const c = new THREE.Mesh(new THREE.PlaneGeometry(10000, 10000), new THREE.ShadowMaterial({ opacity: 0.22 }));
-    c.rotation.x = -Math.PI / 2; c.position.y = -0.5; c.receiveShadow = true; c.renderOrder = -1; scene.add(c); LOOK3D.catcher = c;
-    scene.add(sun.target);
-    sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 3; sun.shadow.radius = 4;
-  }
-  if (LOOK3D.catcher) LOOK3D.catcher.visible = on;
   scene.environment = on ? (LOOK3D.loaded ? LOOK3D.loaded.env : LOOK3D.env) : null;
   applyLookMaps(on); if (!on) kitLookOff();
   renderer.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = on ? 0.85 : 1;
-  renderer.shadowMap.enabled = on; renderer.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = on;
+  applyShadows(false);
   hemi.intensity = on ? 0.5 : 1.25; sun.intensity = on ? 2.1 : 1.35; fill.intensity = on ? 0.3 : 0.45;
   scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
   requestRender();
@@ -6701,8 +6786,8 @@ function kitLookOff() { for (const m of LOOK_KIT) { m.normalMap = null; m.roughn
 // ambient occlusion pass draws without the per-material clipping planes and would shade the cut-away parts.
 function prepShadows() {
   const shell = new Set([MATS.envWall, MATS.envWallBack, MATS.envDoor, MATS.envGlass, MATS.glass, MATS.ghost]);
-  if (LOOK3D.loaded && LOOK3D.mats !== MATS) applyLookMaps(true);
-  const tiles = new Map(); if (LOOK3D.loaded) for (const R of Object.values(LOOK_ROLES)) for (const k of R.mats) if (MATS[k]) tiles.set(MATS[k], R.tile);
+  if (LOOK3D.on && LOOK3D.loaded && LOOK3D.mats !== MATS) applyLookMaps(true);
+  const tiles = new Map(); if (LOOK3D.on && LOOK3D.loaded) for (const R of Object.values(LOOK_ROLES)) for (const k of R.mats) if (MATS[k]) tiles.set(MATS[k], R.tile);
   let clipped = false;
   for (const g of Object.values(groups)) g.traverse(o => {
     if (!o.isMesh) return;
@@ -6753,8 +6838,8 @@ function composerFor() {
 }
 // one frame of the 3D view, in the lighting chosen
 function renderFrame() {
-  if (!LOOK3D.on) { renderer.render(scene, cam); return; }
-  const clipped = prepShadows(); fitShadow();
+  if (!LOOK3D.on) { if (shadowsOn()) { prepShadows(); fitShadow(); } renderer.render(scene, cam); return; }
+  const clipped = prepShadows(); if (shadowsOn()) fitShadow();
   if (clipped) renderer.render(scene, cam); else composerFor().render();
 }
 const groups = { body: new THREE.Group(), ws: new THREE.Group(), zones: new THREE.Group(), ann: new THREE.Group(), env: new THREE.Group(), cad: new THREE.Group() };
@@ -9387,46 +9472,148 @@ function resize() {
 }
 new ResizeObserver(resize).observe(stage);
 
-/* ---------------- view cube ---------------- */
+/* ---------------- view cube (Fusion 360 style) ----------------
+   A chamfered cube: 6 faces, 12 edges and 8 corners, each its own piece to hover and click (26 views). Home at the top
+   left, a menu at the bottom right, and step arrows round the cube when the view is square to a face. Drag to orbit. */
 const cubeWrap = document.createElement('div'); cubeWrap.className = 'viewcube'; cubeWrap.title = 'Drag to orbit. Click a face, edge or corner to view from there.'; stage.append(cubeWrap);
-const homeBtn = document.createElement('button'); homeBtn.className = 'cube-home'; homeBtn.title = 'Home view'; homeBtn.setAttribute('aria-label', 'Home view');
-homeBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.5 8 2l6 5.5V14H10V10H6v4H2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-stage.append(homeBtn); homeBtn.onclick = () => setView('right');
+const CUBE_PX = 124, CUBE_C = 0.32;   // size in pixels; chamfer as a share of the half-size
 const cubeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-cubeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); cubeRenderer.setSize(100, 100); cubeWrap.append(cubeRenderer.domElement);
-const cubeScene = new THREE.Scene(); const cubeCam = new THREE.OrthographicCamera(-1.8, 1.8, 1.8, -1.8, 0.1, 20);
-const CUBE_LABELS = ['FRONT', 'BACK', 'TOP', 'BOTTOM', 'RIGHT', 'LEFT'];
-const FACE_ROT = [0, 0, 90, 90, 0, 0];
-let cubeMats = [], cube = null, cubeEdges = null, cubeHover = -1;
-function faceTexture(i, hover) {
+cubeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); cubeRenderer.setSize(CUBE_PX, CUBE_PX); cubeWrap.append(cubeRenderer.domElement);
+const cubeScene = new THREE.Scene(); const cubeCam = new THREE.OrthographicCamera(-1.78, 1.78, 1.78, -1.78, 0.1, 20);
+const vcBtn = (cls, label, svg) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'vc-btn ' + cls; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = svg; cubeWrap.append(b); return b; };
+const homeBtn = vcBtn('vc-home', 'Home view', '<svg class="i" aria-hidden="true"><use href="#i-home"/></svg>');
+const TRI = { n: 'M5 1 9 8H1z', s: 'M5 9 1 2h8z', w: 'M1 5 8 1v8z', e: 'M9 5 2 9V1z' };
+const cubeArrows = Object.fromEntries(Object.entries({ n: 'up', s: 'down', w: 'left', e: 'right' }).map(([k, w]) =>
+  [k, vcBtn('vc-arr ' + k, `Turn the view ${w} to the next face`, `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="${TRI[k]}"/></svg>`)]));
+const cubeMenuBtn = vcBtn('vc-menu', 'View cube menu', '<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" style="fill:currentColor"><path d="M1 3h8L5 8z"/></svg>');
+cubeMenuBtn.setAttribute('aria-haspopup', 'menu'); cubeMenuBtn.setAttribute('aria-expanded', 'false');
+const cubePop = document.createElement('div'); cubePop.className = 'vc-pop'; cubePop.setAttribute('role', 'menu'); cubePop.hidden = true;
+cubePop.innerHTML = '<button role="menuitem" data-vc="home">Go home</button><button role="menuitem" data-vc="fit">Fit to view</button><hr>' +
+  '<button role="menuitemradio" data-vc="ortho">Orthographic</button><button role="menuitemradio" data-vc="persp">Perspective</button><hr>' +
+  '<button role="menuitem" data-vc="sethome">Set current view as home</button><button role="menuitem" data-vc="resethome">Reset home</button>';
+cubeWrap.append(cubePop);
+// pieces: every direction with components in {-1, 0, 1}; faces carry their labels; TOP and BOTTOM read upright from the Right (home) view
+const CUBE_FACES = [
+  { d: [1, 0, 0], label: 'FRONT', up: [0, 1, 0] }, { d: [-1, 0, 0], label: 'BACK', up: [0, 1, 0] },
+  { d: [0, 1, 0], label: 'TOP', up: [0, 0, -1] }, { d: [0, -1, 0], label: 'BOTTOM', up: [0, 0, 1] },
+  { d: [0, 0, 1], label: 'RIGHT', up: [0, 1, 0] }, { d: [0, 0, -1], label: 'LEFT', up: [0, 1, 0] }];
+const AXW = [['front', 'back'], ['top', 'bottom'], ['right', 'left']];
+function cubeName(d) {   // "Front", "Front top edge", "Front top right corner"
+  const w = d.map((c, i) => c ? AXW[i][c > 0 ? 0 : 1] : null).filter(Boolean), n = w.length;
+  const t = w.join(' '); return t[0].toUpperCase() + t.slice(1) + (n === 2 ? ' edge' : n === 3 ? ' corner' : '');
+}
+let cubePieces = [], cubeLines = null, cubeHover = null;
+function faceTexture(label, hover) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
   x.fillStyle = tok(hover ? '--cube-hover' : '--cube-face'); x.fillRect(0, 0, 256, 256);
-  x.translate(128, 128); x.rotate(rad(FACE_ROT[i]));
-  x.fillStyle = tok('--cube-text'); x.font = `600 46px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(CUBE_LABELS[i], 0, 2);
+  x.fillStyle = tok('--cube-text'); x.font = `600 ${label.length > 5 ? 50 : 56}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, 128, 132);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function makeCube() {
-  if (cube) { cubeScene.remove(cube); cube.geometry.dispose(); cubeMats.forEach(m => { m.map.dispose(); m.dispose(); }); }
-  cubeMats = CUBE_LABELS.map((l, i) => new THREE.MeshBasicMaterial({ map: faceTexture(i, i === cubeHover) }));
-  cube = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), cubeMats); cubeScene.add(cube);
-  if (cubeEdges) { cubeScene.remove(cubeEdges); cubeEdges.geometry.dispose(); }
-  cubeEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.005, 2.005, 2.005)), new THREE.LineBasicMaterial({ color: col('--cube-edge') }));
-  cubeScene.add(cubeEdges);
+function cubePieceGeo(d) {
+  const k = 1 - CUBE_C, nz = d.map(c => c !== 0).filter(Boolean).length, pts = [];
+  const P = (f) => new V3(...[0, 1, 2].map(f));
+  if (nz === 2) {   // edge: a quad between the two faces' borders
+    const [i, j] = [0, 1, 2].filter(a => d[a]), m = [0, 1, 2].find(a => !d[a]);
+    for (const [ai, aj] of [[1, k], [k, 1]]) for (const sm of [-1, 1]) pts.push(P(a => a === i ? d[i] * ai : a === j ? d[j] * aj : sm * k));
+    const [p0, p1, p2, p3] = pts; pts.length = 0; pts.push(p0, p1, p3, p0, p3, p2);
+  } else {   // corner: a triangle
+    for (let a = 0; a < 3; a++) pts.push(P(b => b === a ? d[b] : d[b] * k));
+  }
+  const g = new THREE.BufferGeometry().setFromPoints(pts); g.computeVertexNormals(); return g;
 }
-function renderCube() { if (!cube || !controls) return; cubeCam.position.copy(viewDir()).multiplyScalar(6); cubeCam.up.copy(cam.up); cubeCam.lookAt(0, 0, 0); cubeRenderer.render(cubeScene, cubeCam); }
+function makeCube() {
+  for (const p of cubePieces) { cubeScene.remove(p.mesh); p.mesh.geometry.dispose(); if (p.mesh.material.map) p.mesh.material.map.dispose(); p.mesh.material.dispose(); }
+  cubePieces = [];
+  const faceCol = col('--cube-face'), edgeCol = col('--cube-face').lerp(col('--cube-edge'), 0.35);
+  for (const F of CUBE_FACES) {
+    const n = new V3(...F.d), up = new V3(...F.up), right = new V3().crossVectors(up, n);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * (1 - CUBE_C), 2 * (1 - CUBE_C)), new THREE.MeshBasicMaterial({ map: faceTexture(F.label, false) }));
+    mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, n)); mesh.position.copy(n);
+    cubePieces.push({ d: F.d, mesh, label: F.label }); cubeScene.add(mesh);
+  }
+  for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) {
+    const d = [x, y, z], nz = d.filter(Boolean).length; if (nz < 2) continue;
+    const mesh = new THREE.Mesh(cubePieceGeo(d), new THREE.MeshBasicMaterial({ color: edgeCol, side: THREE.DoubleSide }));
+    cubePieces.push({ d, mesh, base: edgeCol }); cubeScene.add(mesh);
+  }
+  for (const p of cubePieces) p.mesh.userData.piece = p;
+  // outline: each face's square and each corner's triangle (the edges' long sides are the squares' sides)
+  if (cubeLines) { cubeScene.remove(cubeLines); cubeLines.geometry.dispose(); cubeLines.material.dispose(); }
+  const seg = [], k = 1 - CUBE_C, e = 1.004;
+  for (const F of CUBE_FACES) {
+    const ax = F.d.findIndex(Boolean), o = [0, 1, 2].filter(a => a !== ax), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const at = ([u, v]) => { const c = [0, 0, 0]; c[ax] = F.d[ax] * e; c[o[0]] = u * k; c[o[1]] = v * k; return new V3(...c); };
+    for (let i = 0; i < 4; i++) seg.push(at(corners[i]), at(corners[(i + 1) % 4]));
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    const d = [x, y, z], t = [0, 1, 2].map(a => new V3(...d.map((c, b) => (b === a ? c : c * k) * e)));
+    seg.push(t[0], t[1], t[1], t[2], t[2], t[0]);
+  }
+  cubeLines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(seg), new THREE.LineBasicMaterial({ color: col('--cube-edge') }));
+  cubeScene.add(cubeLines); cubeHover = null;
+}
+// screen axes of the main camera, and whether the view is square to a face (then the step arrows show)
+const _cr = new V3(), _cu = new V3();
+function renderCube() {
+  if (!cubePieces.length || !controls) return;
+  const dir = viewDir();
+  cubeCam.position.copy(dir).multiplyScalar(6); cubeCam.up.copy(cam.up); cubeCam.lookAt(0, 0, 0); cubeRenderer.render(cubeScene, cubeCam);
+  const square = Math.max(Math.abs(dir.x), Math.abs(dir.y), Math.abs(dir.z)) > 0.9995;
+  for (const b of Object.values(cubeArrows)) b.hidden = !square;
+}
+function snapAxis(v) {   // the nearest face direction to a vector
+  const a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)], i = a.indexOf(Math.max(...a)), d = [0, 0, 0]; d[i] = Math.sign(v.getComponent(i)); return d;
+}
+// fly to a cube direction; straight up or down keeps the turn the view had, so the side it came from stays at the bottom
+function cubeFly(d) {
+  const dir = new V3(...d);
+  if (!d[0] && !d[2]) { const h = viewDir().setY(0); if (h.lengthSq() < 1e-8) h.set(-1, 0, 0); dir.addScaledVector(h.normalize(), 0.002); }
+  const name = Object.keys(VIEWS).find(k => VIEWS[k].clone().normalize().distanceTo(dir.clone().normalize()) < 0.01) || '';
+  flyTo(dir, name, false);
+}
+function cubeStep(k) {
+  cam.updateMatrixWorld(); _cr.setFromMatrixColumn(cam.matrixWorld, 0); _cu.setFromMatrixColumn(cam.matrixWorld, 1);
+  const v = k === 'n' ? _cu : k === 's' ? _cu.clone().negate() : k === 'e' ? _cr : _cr.clone().negate();
+  cubeFly(snapAxis(v));
+}
+for (const [k, b] of Object.entries(cubeArrows)) b.onclick = () => cubeStep(k);
+/* home view: the Right view unless the user set another (kept in this browser only) */
+function homeDir() { try { const h = JSON.parse(localStorage.getItem('hfe-ws-home') || 'null'); if (Array.isArray(h) && h.length === 3 && h.every(isFinite)) return new V3(...h).normalize(); } catch { /* storage blocked */ } return null; }
+function goHome() { const h = homeDir(); if (!h) { setView('right'); return; } const name = Object.keys(VIEWS).find(k => VIEWS[k].clone().normalize().distanceTo(h) < 0.01) || ''; flyTo(h, name, true); }
+homeBtn.onclick = goHome;
+function cubeMenu(open) {
+  cubePop.hidden = !open; cubeMenuBtn.setAttribute('aria-expanded', String(open));
+  if (open) for (const b of cubePop.querySelectorAll('[role="menuitemradio"]')) b.setAttribute('aria-checked', String(S.proj === b.dataset.vc));
+}
+cubeMenuBtn.onclick = e => { e.stopPropagation(); cubeMenu(cubePop.hidden); };
+cubePop.addEventListener('click', e => {
+  const b = e.target.closest('[data-vc]'); if (!b) return; const a = b.dataset.vc; cubeMenu(false);
+  if (a === 'home') goHome(); else if (a === 'fit') fitView();
+  else if (a === 'ortho' || a === 'persp') $('#p-' + a).click();
+  else if (a === 'sethome') { try { localStorage.setItem('hfe-ws-home', JSON.stringify(viewDir().toArray().map(v => +v.toFixed(5)))); } catch { /* storage blocked */ } toast('Home view set to this direction.'); }
+  else if (a === 'resethome') { try { localStorage.removeItem('hfe-ws-home'); } catch { /* storage blocked */ } toast('Home view reset to the Right view.'); }
+});
+document.addEventListener('pointerdown', e => { if (!cubePop.hidden && !cubePop.contains(e.target) && e.target !== cubeMenuBtn) cubeMenu(false); });
+// fit: zoom to the whole scene from the direction the view has now
+function fitView() { flyTo(viewDir(), S.view, true); }
 const cubeRay = new THREE.Raycaster(), cubePtr = new THREE.Vector2();
 function cubeHit(ev) {
   const r = cubeRenderer.domElement.getBoundingClientRect();
   cubePtr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-  cubeRay.setFromCamera(cubePtr, cubeCam); return cubeRay.intersectObject(cube)[0] || null;
+  cubeRay.setFromCamera(cubePtr, cubeCam); const h = cubeRay.intersectObjects(cubePieces.map(p => p.mesh))[0];
+  return h ? h.object.userData.piece : null;
 }
-function setCubeHover(f) {
-  if (f === cubeHover) return; const prev = cubeHover; cubeHover = f;
-  for (const i of [prev, f]) if (i >= 0) { cubeMats[i].map.dispose(); cubeMats[i].map = faceTexture(i, i === f); cubeMats[i].needsUpdate = true; }
+function setCubeHover(p) {
+  if (p === cubeHover) return; const prev = cubeHover; cubeHover = p;
+  for (const q of [prev, p]) {
+    if (!q) continue; const m = q.mesh.material, on = q === p;
+    if (q.label) { m.map.dispose(); m.map = faceTexture(q.label, on); m.needsUpdate = true; } else m.color.copy(on ? col('--cube-hover') : q.base);
+  }
+  cubeWrap.title = p ? cubeName(p.d) + '. Click to view from here; drag to orbit.' : 'Drag to orbit. Click a face, edge or corner to view from there.';
   renderCube();
 }
 let cubeDrag = null;
-cubeWrap.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; cubeWrap.setPointerCapture(ev.pointerId); cubeDrag = { x: ev.clientX, y: ev.clientY, moved: false }; flight++; });
+cubeWrap.addEventListener('pointerdown', ev => { if (ev.button !== 0 || ev.target.closest('button, .vc-pop')) return; cubeWrap.setPointerCapture(ev.pointerId); cubeDrag = { x: ev.clientX, y: ev.clientY, moved: false }; flight++; });
 cubeWrap.addEventListener('pointermove', ev => {
   if (cubeDrag) {
     const dx = ev.clientX - cubeDrag.x, dy = ev.clientY - cubeDrag.y;
@@ -9438,19 +9625,15 @@ cubeWrap.addEventListener('pointermove', ev => {
     off.setFromSpherical(sph); cam.position.copy(tg).add(off); cam.lookAt(tg); controls.update(); renderNow();
     return;
   }
-  const h = cubeHit(ev); setCubeHover(h ? h.face.materialIndex : -1);
+  if (ev.target.closest('button, .vc-pop')) { setCubeHover(null); return; }
+  setCubeHover(cubeHit(ev));
 });
 cubeWrap.addEventListener('pointerup', ev => {
   const d = cubeDrag; cubeDrag = null; cubeWrap.classList.remove('dragging');
   if (!d || d.moved) return;
-  const h = cubeHit(ev); if (!h) return;
-  const p = h.point, sn = c => Math.abs(c) > 0.62 ? Math.sign(c) : 0;
-  const dir = new V3(sn(p.x), sn(p.y), sn(p.z)); if (dir.lengthSq() === 0) return;
-  if (dir.x === 0 && dir.z === 0) dir.x = dir.y > 0 ? -0.002 : 0.002;
-  const name = Object.keys(VIEWS).find(k => VIEWS[k].clone().normalize().distanceTo(dir.clone().normalize()) < 0.01) || '';
-  flyTo(dir, name, false);
+  const p = cubeHit(ev); if (p) cubeFly(p.d);
 });
-cubeWrap.addEventListener('pointerleave', () => { if (!cubeDrag) setCubeHover(-1); });
+cubeWrap.addEventListener('pointerleave', () => { if (!cubeDrag) setCubeHover(null); });
 
 /* ---------------- UI: manikin ---------------- */
 function popOptions() {
@@ -9924,6 +10107,17 @@ function bind() {
   $('#th-light').onclick = () => setTheme('light'); $('#th-dark').onclick = () => setTheme('dark');
   $('#p-ortho').onclick = () => setProj('ortho'); $('#p-persp').onclick = () => setProj('persp');
   $('#r-plain').onclick = () => setRealistic(false); $('#r-real').onclick = () => setRealistic(true);
+  // display bar: fly-outs open upwards; a choice closes its fly-out, a tick box leaves it open
+  const nbClose = except => $$('#navbar .fly').forEach(b => { if (b !== except) { b.setAttribute('aria-expanded', 'false'); $('#' + b.getAttribute('aria-controls')).hidden = true; } });
+  $$('#navbar .fly').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const open = b.getAttribute('aria-expanded') !== 'true'; nbClose(b); b.setAttribute('aria-expanded', String(open)); $('#' + b.getAttribute('aria-controls')).hidden = !open; }));
+  $$('#navbar .nb-pop .seg').forEach(g => g.addEventListener('click', e => { if (e.target.closest('button') && e.isTrusted) setTimeout(() => nbClose(), 120); }));
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#navbar')) nbClose(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#navbar .fly[aria-expanded="true"]')) { const b = $('#navbar .fly[aria-expanded="true"]'); nbClose(); b.focus(); } });
+  $('#nb-fit').onclick = () => fitView(); $('#nb-home').onclick = () => goHome();
+  $('#nb-shadow').onclick = () => toggleShadows();
+  $('#nb-grid').onclick = () => toggleNode('grid');
+  $('#nb-browser').onchange = e => { $('#browser').hidden = !e.target.checked; };
+  applyShadows(false);
   for (const m of ['solid', 'wire', 'links', 'bones']) $('#m-' + m).onclick = () => { S.mk = m; $$('[id^="m-"]').forEach(b => b.setAttribute('aria-pressed', b.id === 'm-' + m)); update(); };
   $('#show-ann').onchange = e => { S.ann = e.target.checked; update(); };
   $('#show-ws').onchange = e => { S.showWs = e.target.checked; update(); };
@@ -10029,7 +10223,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'b5681c727fa8' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '2a8193f2c595' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -10708,7 +10902,7 @@ var SEC = null, MEAS = null;
   /* ---------- styles and panels (built here to keep the tool's markup small) ---------- */
   const css = document.createElement('style');
   css.textContent = `
-.tpanels{position:absolute;top:116px;right:8px;z-index:3;width:252px;display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 124px);overflow:auto;font-size:12px}
+.tpanels{position:absolute;top:136px;right:8px;z-index:3;width:252px;display:flex;flex-direction:column;gap:8px;max-height:calc(100% - 196px);overflow:auto;font-size:12px}
 .tpanel{background:var(--float);border:1px solid var(--rule-strong);border-radius:5px;box-shadow:var(--shadow);backdrop-filter:blur(6px)}
 .tpanel .br-head .btn{margin-left:auto}
 .tp-body{padding:8px;display:flex;flex-direction:column;gap:7px}
@@ -15435,6 +15629,7 @@ function applyVisibility(root) {
   if (MEAS) MEAS.group.traverse(set);   // placed measurements (core/section.js)
   groups.body.visible = nodeVisible('man');
   if (grid) grid.visible = nodeVisible('grid');
+  const gb = document.getElementById('nb-grid'); if (gb) gb.setAttribute('aria-pressed', String(!VIS.hidden.has('grid')));
 }
 /* ---------------- annotation sets (OUT-07, OUT-08) ----------------
    Every annotation in the 3D view has its own node, shown or hidden from the browser. An annotation set is a named
@@ -15663,7 +15858,7 @@ function openMenu(btn) {
   }
 }
 function shellAct(act) {
-  if (act === 'browser') { $('#browser').hidden = !$('#browser').hidden; }
+  if (act === 'browser') { $('#browser').hidden = !$('#browser').hidden; $('#nb-browser').checked = !$('#browser').hidden; }
   else if (act === 'checks') showAnalysis();
   else if (act === 'fs') { if (document.fullscreenElement || document.webkitFullscreenElement) FS.exit(); else goFullScreen(); }
   else if (act === 'hmi-clear') HMI3D.clear();
@@ -15826,7 +16021,7 @@ const SYSLINK = (() => {
   function focus(node, label) {
     if (!node) return;
     for (let i = node.lastIndexOf('.'); i > 0; i = node.lastIndexOf('.', i - 1)) VIS.collapsed.delete(node.slice(0, i));
-    $('#browser').hidden = false; renderTree();
+    $('#browser').hidden = false; $('#nb-browser').checked = true; renderTree();
     const row = document.querySelector(`.tn[data-id="${CSS.escape(node)}"]`);
     $$('.tn.linked').forEach(r => r.classList.remove('linked'));
     if (row) { row.classList.add('linked'); row.scrollIntoView({ block: 'nearest' }); }
