@@ -437,14 +437,14 @@ h4:first-child{margin-top:0}
     <span class="tb-sep"></span>
     <button class="tb" id="x-report" title="Preview the report, then print it or save it as PDF"><svg class="i"><use href="#i-doc"/></svg>Report</button>
     <button class="tb" id="x-menu" title="Export: Word, Excel, CSV, the diagram, FMV" aria-haspopup="true">Export ▾</button>
-    <button class="tb" id="from-hta" title="Add foreground functions from the tasks of an HTA">Functions from HTA</button>
+    <button class="tb" id="send-menu" title="Bring in work from another tool" aria-haspopup="true">Bring in ▾</button>
     <span class="tb-sep"></span>
     <button class="tb" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
     <button class="tb" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="i"><use href="#i-redo"/></svg></button>
     <div class="seg" role="group" aria-label="View" style="margin-left:6px">
       <button id="v-model" aria-pressed="true" title="The model: functions as hexagons, couplings between their aspects">Model</button>
-      <button id="v-table" aria-pressed="false" title="Every function and coupling as a table; rate the couplings here">Tables</button>
-      <button id="v-ana" aria-pressed="false" title="Hubs, feedback loops, unsupplied aspects and where variability can meet">Analysis</button>
+      <button id="v-table" aria-pressed="false" title="Every function and coupling as a table; rate the couplings here">Table</button>
+      <button id="v-ana" aria-pressed="false" title="Hubs, feedback loops, unsupplied aspects and where variability can meet">Summary</button>
     </div>
     <input type="file" id="file" accept=".json,.xfmv,.xml,application/json,text/xml" hidden>
     <span class="spacer"></span>
@@ -487,7 +487,7 @@ h4:first-child{margin-top:0}
       <div class="tabs" role="tablist">
         <button role="tab" id="t-sel" aria-selected="true" aria-controls="p-sel">Function</button>
         <button role="tab" id="t-scn" aria-selected="false" aria-controls="p-scn">Scenarios <span class="cnt" id="c-scn">0</span></button>
-        <button role="tab" id="t-doc" aria-selected="false" aria-controls="p-doc">Model</button>
+        <button role="tab" id="t-doc" aria-selected="false" aria-controls="p-doc">Details</button>
         <button role="tab" id="t-probs" aria-selected="false" aria-controls="p-probs">Problems <span class="cnt" id="c-probs">0</span></button>
       </div>
       <div class="tp" id="p-sel" role="tabpanel"></div>
@@ -496,9 +496,12 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.fram.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 9a248eebb75e</span></footer>
+  <footer class="status"><span id="sb-file">untitled.fram.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 6329b41d937c</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="menu" id="sendmenu" hidden role="menu">
+  <button id="from-hta" role="menuitem"><span>Functions from an HTA</span><small>Adds foreground functions from the tasks of an HTA</small></button>
+</div>
 <div class="menu" id="xmenu" hidden role="menu">
   <button data-x="docx" role="menuitem"><span>Word report (.docx)</span><small>Stamp, purpose, functions, couplings, analysis, scenarios, references</small></button>
   <button data-x="xlsx" role="menuitem"><span>Excel workbook (.xlsx)</span><small>Functions, Couplings, Scenarios and Evidence sheets</small></button>
@@ -1971,7 +1974,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '9a248eebb75e';
+const BUILD = '6329b41d937c';
 const F = HFE_FRAM, H = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -2346,7 +2349,7 @@ function renderDocPanel() {
     <label for="d-reviewer">Reviewer</label><input id="d-reviewer" data-d="review.reviewer" value="${esc(d.review.reviewer)}">
     <span class="hint">The marking is not set by the tool: choose it for the content. It heads and foots every page of the report and the workbook.</span></div>
     <datalist id="dl-mark"><option value="OFFICIAL"><option value="OFFICIAL-SENSITIVE"><option value="UNCLASSIFIED"></datalist>
-    <h4>Task analysis</h4><p class="muted" style="margin:0 0 6px">${src ? `Functions can be keyed to the tasks of <b>${esc(src.title || 'untitled')}</b> (.hta.json), inputs ${esc((src.inputsHash || '').slice(0, 12))}. Open a newer version with Functions from HTA: functions keep their task while its id is there.` : 'None. Use Functions from HTA to add a function for each task of an HTA, keyed to its task ids.'}</p>
+    <h4>Task analysis</h4><p class="muted" style="margin:0 0 6px">${src ? `Functions can be keyed to the tasks of <b>${esc(src.title || 'untitled')}</b> (.hta.json), inputs ${esc((src.inputsHash || '').slice(0, 12))}. Open a newer version with Bring in, Functions from an HTA: functions keep their task while its id is there.` : 'None. Use Functions from HTA to add a function for each task of an HTA, keyed to its task ids.'}</p>
     <h4>Stamp</h4><table class="stamp"><tbody>${F.stamp(d, { build: BUILD }).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
 }
 $('#p-doc').addEventListener('input', e => {
@@ -2436,6 +2439,10 @@ const menu = $('#xmenu');
 $('#x-menu').onclick = e => { e.stopPropagation(); if (!menu.hidden) { menu.hidden = true; return; } const r = $('#x-menu').getBoundingClientRect(); menu.style.left = Math.min(r.left, innerWidth - 270) + 'px'; menu.style.top = r.bottom + 4 + 'px'; menu.hidden = false; };
 menu.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { menu.hidden = true; exportAs(b.dataset.x); } });
 document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#xmenu')) menu.hidden = true; });
+const sendMenu = $('#sendmenu');
+$('#send-menu').onclick = e => { e.stopPropagation(); menu.hidden = true; if (!sendMenu.hidden) { sendMenu.hidden = true; return; } const r = $('#send-menu').getBoundingClientRect(); sendMenu.style.left = Math.min(r.left, innerWidth - 270) + 'px'; sendMenu.style.top = r.bottom + 4 + 'px'; sendMenu.hidden = false; };
+sendMenu.addEventListener('click', e => { if (e.target.closest('button')) sendMenu.hidden = true; });
+document.addEventListener('click', e => { if (!sendMenu.hidden && !e.target.closest('#sendmenu')) sendMenu.hidden = true; });
 $('#x-report').onclick = () => { $('#rep-frame').srcdoc = F.reportHtml(A.doc, { build: BUILD, when: new Date() }); $('#report').hidden = false; };
 $('#rep-print').onclick = () => { try { $('#rep-frame').contentWindow.focus(); $('#rep-frame').contentWindow.print(); } catch { toast('Printing is blocked here. Export the report as a web page and print that.'); } };
 $('#rep-docx').onclick = () => exportAs('docx');
@@ -2465,13 +2472,13 @@ const GUIDE = HFE_GUIDE.mount({ tool: 'fram', button: '#help', guide: {
   when: 'Use it for complex, tightly coupled work where things usually go right and an accident has no single cause: to look at how work may go before a change (risk), or to understand how an event happened (investigation). Use SHERPA and HEART for individual errors in a task; use FRAM for how the functions of the whole system affect one another.',
   teaser: 'A two-minute guide to building a FRAM model, and where each step is done here.',
   steps: [
-    { title: 'Say what the model is for', text: 'An event that happened, or work as it may go. Set where it starts and stops. The purpose decides which functions are in the foreground.', where: 'Model tab: purpose and scope.', target: '#t-doc' },
-    { title: 'Identify the functions', text: 'Name each with a verb: what has to be done, not who does it. Say whether it is human, technological or organisational. Functions that only supply others and are taken as stable are background functions.', where: 'Double-click the model, + Function, or Functions from HTA to start from the tasks of an HTA.', target: '#fn-add' },
+    { title: 'Say what the model is for', text: 'An event that happened, or work as it may go. Set where it starts and stops. The purpose decides which functions are in the foreground.', where: 'Details tab: purpose and scope.', target: '#t-doc' },
+    { title: 'Identify the functions', text: 'Name each with a verb: what has to be done, not who does it. Say whether it is human, technological or organisational. Functions that only supply others and are taken as stable are background functions.', where: 'Double-click the model, + Function, or Bring in, Functions from an HTA to start from the tasks of an HTA.', target: '#fn-add' },
     { title: 'Describe each function by its six aspects', text: 'Input starts it; Output is its result; Precondition must be true first; Resource is needed or used while it runs; Control supervises or regulates it; Time is when or in what order. Only describe the aspects that matter for the purpose.', where: 'Function tab: Aspects. Pick another function\'s Output from the list to couple them.', target: '#t-sel' },
     { title: 'Couple the functions', text: 'A coupling is an Output of one function that is an aspect of another, matched by name. Look for aspects nothing supplies: a function is missing, or the names differ.', where: 'Drag from a hexagon\'s O to an aspect of another. Analysis lists aspects no function supplies.', target: '#v-model' },
     { title: 'Characterise the variability', text: 'For each foreground function, how can its output vary in normal work: too early, too late, not at all; precise, acceptable or imprecise? Say where that comes from: within the function, or its working conditions.', where: 'Function tab: Variability of its output.', target: '#t-sel' },
-    { title: 'Rate how variability travels', text: 'For each coupling from a varying output, does the downstream function amplify it, absorb it, or damp it (a check, a buffer, a wait)? Give the reason.', where: 'Select a coupling, or rate them all in Tables.', target: '#v-table' },
-    { title: 'Look for resonance', text: 'Which outputs do many functions depend on (hubs)? Which functions feed each other (loops)? Where can variability from several functions meet? Run a scenario: set how each function went, and see where it travels.', where: 'Analysis view, Scenarios tab, and Show variability on the model.', target: '#v-ana' },
+    { title: 'Rate how variability travels', text: 'For each coupling from a varying output, does the downstream function amplify it, absorb it, or damp it (a check, a buffer, a wait)? Give the reason.', where: 'Select a coupling, or rate them all in the Table view.', target: '#v-table' },
+    { title: 'Look for resonance', text: 'Which outputs do many functions depend on (hubs)? Which functions feed each other (loops)? Where can variability from several functions meet? Run a scenario: set how each function went, and see where it travels.', where: 'Summary view, Scenarios tab, and Show variability on the model.', target: '#v-ana' },
     { title: 'Propose how to manage it', text: 'Monitor the variability that matters, damp what can harm (barriers, design, procedures) and facilitate what helps people adjust well. Then report, and review the model with the people who do the work.', where: 'Function tab: Measures. Report and Export (Word, Excel, the diagram, FMV).', target: '#x-report' }],
   practice: ['Model work as done, not as imagined: talk to the people who do it.', 'Name functions with verbs, and keep the model to the purpose: a few well-described functions beat many vague ones.', 'Variability is normal and often what makes work succeed: look for how it combines, not for who failed.', 'Couplings are found by name, so name an Output once and reuse that exact name.', 'Record a reason for every rating, and review the model with practitioners.', 'Save the .fram.json with the report: its inputs hash ties every output to it. The .xfmv opens in the FRAM Model Visualiser.'],
   outputs: ['The model diagram (SVG), with variability and a scenario trace', 'Tables of functions, aspects and couplings with rated effects', 'Hubs, feedback loops, unsupplied aspects and where variability meets', 'Measures to monitor, damp and facilitate', 'Word, Excel and CSV with the stamp and protective marking; .xfmv for FMV'],

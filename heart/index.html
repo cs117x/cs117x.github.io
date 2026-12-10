@@ -469,7 +469,7 @@ details.card>summary .sub{font-weight:400;color:var(--muted);font-size:12px}
     <span class="tb-sep"></span>
     <button class="tb" id="x-report" title="Preview the report, then print it or save it as PDF"><svg class="i"><use href="#i-doc"/></svg>Report</button>
     <button class="tb" id="x-menu" title="Export: Word, Excel, CSV, chart" aria-haspopup="true">Export ▾</button>
-    <button class="tb" id="to-sherpa" title="Open SHERPA, where the errors and their remedies are">SHERPA ▸</button>
+    <button class="tb" id="send-menu" title="Go back to the tools this quantification came from" aria-haspopup="true">Send to ▾</button>
     <span class="tb-sep"></span>
     <button class="tb" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
     <button class="tb" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="i"><use href="#i-redo"/></svg></button>
@@ -505,7 +505,7 @@ details.card>summary .sub{font-weight:400;color:var(--muted);font-size:12px}
     <section class="insp" aria-label="Inspector">
       <div class="tabs" role="tablist">
         <button role="tab" id="t-item" aria-selected="true" aria-controls="p-item">Error</button>
-        <button role="tab" id="t-doc" aria-selected="false" aria-controls="p-doc">Analysis</button>
+        <button role="tab" id="t-doc" aria-selected="false" aria-controls="p-doc">Details</button>
         <button role="tab" id="t-probs" aria-selected="false" aria-controls="p-probs">Problems <span class="cnt" id="c-probs">0</span></button>
       </div>
       <div class="tp" id="p-item" role="tabpanel"></div>
@@ -513,9 +513,12 @@ details.card>summary .sub{font-weight:400;color:var(--muted);font-size:12px}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 7fc15dbd0703</span></footer>
+  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 3e42c076417b</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="menu" id="sendmenu" hidden role="menu">
+  <button id="to-sherpa" role="menuitem"><span>Errors in SHERPA</span><small>Opens SHERPA, where the errors and remedies are</small></button>
+</div>
 <div class="menu" id="xmenu" hidden role="menu">
   <button data-x="docx" role="menuitem"><span>Word report (.docx)</span><small>Stamp, method, results, conditions with reasons, cross-checks, tables, references</small></button>
   <button data-x="xlsx" role="menuitem"><span>Excel workbook (.xlsx)</span><small>HEART, EPCs, Cross-checks, Tables and Evidence sheets</small></button>
@@ -2999,7 +3002,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '7fc15dbd0703';
+const BUILD = '3e42c076417b';
 const Q = HFE_HEART, SH = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -3103,7 +3106,7 @@ function logStrip(a, W = 560) {
 function renderSheet() {
   const V = $('#view-ws'), it = cur();
   if (!it) {
-    V.innerHTML = `<div class="empty-state"><h3>No error selected</h3><p>HEART puts a number on a human error: start from the errors SHERPA found (open a .sherpa.json, or use Quantify in HEART in SHERPA), or open a .hta.json and add the errors here.</p><div class="row"><button class="btn primary" data-act="open">Open an analysis</button><button class="btn" data-act="example">Open the example</button><button class="btn" data-act="guide">How HEART works</button></div></div>`;
+    V.innerHTML = `<div class="empty-state"><h3>No error selected</h3><p>HEART puts a number on a human error: start from the errors SHERPA found (open a .sherpa.json, or use Send to, Quantify in HEART in SHERPA), or open a .hta.json and add the errors here.</p><div class="row"><button class="btn primary" data-act="open">Open an analysis</button><button class="btn" data-act="example">Open the example</button><button class="btn" data-act="guide">How HEART works</button></div></div>`;
     return;
   }
   const w = Q.find(A.doc, it.task), a = Q.assess(it), g = Q.GTT[it.gtt];
@@ -3315,7 +3318,7 @@ function renderDocPanel() {
     <label for="d-reviewer">Reviewer</label><input id="d-reviewer" data-d="review.reviewer" value="${esc(d.review.reviewer)}">
     <span class="hint">The marking is not set by the tool: choose it for the content. It heads and foots every page of the report and the workbook.</span></div>
     <datalist id="dl-mark"><option value="OFFICIAL"><option value="OFFICIAL-SENSITIVE"><option value="UNCLASSIFIED"></datalist>
-    <h4>Errors and tasks from</h4><p class="muted" style="margin:0 0 6px">${src ? `${src.format === SH.FORMAT ? 'The SHERPA analysis' : 'The task analysis'} <b>${esc(src.title || 'untitled')}</b>, inputs ${esc((src.inputsHash || '').slice(0, 12))}. Open its newer version (or use Quantify in HEART in SHERPA) to update: each error keeps its quantification while its task and SHERPA error are still there.` : 'Not from a SHERPA analysis or HTA. Open a .sherpa.json or .hta.json to bring in tasks and errors.'}</p>
+    <h4>Errors and tasks from</h4><p class="muted" style="margin:0 0 6px">${src ? `${src.format === SH.FORMAT ? 'The SHERPA analysis' : 'The task analysis'} <b>${esc(src.title || 'untitled')}</b>, inputs ${esc((src.inputsHash || '').slice(0, 12))}. Open its newer version (or use Send to, Quantify in HEART in SHERPA) to update: each error keeps its quantification while its task and SHERPA error are still there.` : 'Not from a SHERPA analysis or HTA. Open a .sherpa.json or .hta.json to bring in tasks and errors.'}</p>
     <h4>Stamp</h4><table class="stamp"><tbody>${Q.stamp(d, { build: BUILD }).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
 }
 $('#p-doc').addEventListener('input', e => {
@@ -3436,6 +3439,10 @@ const menu = $('#xmenu');
 $('#x-menu').onclick = e => { e.stopPropagation(); if (!menu.hidden) { menu.hidden = true; return; } const r = $('#x-menu').getBoundingClientRect(); menu.style.left = Math.min(r.left, innerWidth - 270) + 'px'; menu.style.top = r.bottom + 4 + 'px'; menu.hidden = false; };
 menu.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { menu.hidden = true; exportAs(b.dataset.x); } });
 document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#xmenu')) menu.hidden = true; });
+const sendMenu = $('#sendmenu');
+$('#send-menu').onclick = e => { e.stopPropagation(); menu.hidden = true; if (!sendMenu.hidden) { sendMenu.hidden = true; return; } const r = $('#send-menu').getBoundingClientRect(); sendMenu.style.left = Math.min(r.left, innerWidth - 270) + 'px'; sendMenu.style.top = r.bottom + 4 + 'px'; sendMenu.hidden = false; };
+sendMenu.addEventListener('click', e => { if (e.target.closest('button')) sendMenu.hidden = true; });
+document.addEventListener('click', e => { if (!sendMenu.hidden && !e.target.closest('#sendmenu')) sendMenu.hidden = true; });
 $('#x-report').onclick = () => { $('#rep-frame').srcdoc = Q.reportHtml(A.doc, { build: BUILD, when: new Date(), figure: chartSvg(true) }); $('#report').hidden = false; };
 $('#rep-print').onclick = () => { try { $('#rep-frame').contentWindow.focus(); $('#rep-frame').contentWindow.print(); } catch { toast('Printing is blocked here. Export the report as a web page and print that.'); } };
 $('#rep-docx').onclick = () => exportAs('docx');
@@ -3463,7 +3470,7 @@ const GUIDE = HFE_GUIDE.mount({ tool: 'heart', button: '#help', guide: {
   when: 'Use it after SHERPA (or another error identification) to rank the credible errors, compare design options and remedies, or put human errors into a fault or event tree. Use the numbers to compare, not as measured rates for your system.',
   teaser: 'A two-minute guide to quantifying an error, and where each step is done here.',
   steps: [
-    { title: 'Start from the errors', text: 'Bring in the credible errors from SHERPA, or open an HTA and add the errors you want to quantify to its tasks. Quantify the critical ones first.', where: 'Open a .sherpa.json or .hta.json, or Quantify in HEART in SHERPA. The list on the left groups the errors by task.', target: '#f-open' },
+    { title: 'Start from the errors', text: 'Bring in the credible errors from SHERPA, or open an HTA and add the errors you want to quantify to its tasks. Quantify the critical ones first.', where: 'Open a .sherpa.json or .hta.json, or Send to, Quantify in HEART in SHERPA. The list on the left groups the errors by task.', target: '#f-open' },
     { title: 'Be clear what the error is', text: 'One error, its consequence, and the conditions it happens in. A vague error gets a vague number.', where: 'Error tab. Errors from SHERPA keep its wording; change them there and update.', target: '#t-item' },
     { title: 'Choose the generic task type', text: 'Pick the type (A to H, or M) that best describes the task, not the error, and say why. It sets the nominal probability and its 5th to 95th bounds.', where: 'Worksheet, step 1.', target: '#v-ws' },
     { title: 'Choose the error-producing conditions', text: 'Add only the conditions that are clearly present and supported by evidence, usually two to four. Watch for two that describe the same thing.', where: 'Worksheet, step 2: find a condition and add it. Problems warns about overlaps.', target: '#v-ws' },

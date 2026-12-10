@@ -103,10 +103,11 @@
 
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Layout: Blender-style workspace with a CAD ribbon. Menu bar; ribbon of grouped, labelled tools (Fit model, Layout, Inspect,
-   Analyse, Export); 3D viewport (header, object browser overlay, view cube) centre; properties editor with vertical tabs
-   right; Analysis pop-out pane (the checks, worst first) launched from the ribbon; status bar with the check summary
-   and units at the bottom.
+/* Layout: Blender-style workspace with a CAD ribbon. Menu bar (File, View, Help); ribbon of labelled tools grouped in the
+   order of an assessment (Scene, People, Fit and pose, Assess, Inspect, Report); 3D viewport (header, object browser
+   overlay, view cube) centre; properties editor with vertical tabs (Scene, Manikin, Appearance, Posture, Limits) right;
+   Checks pop-out pane (the checks, worst first) launched from the ribbon; status bar with the check summary and units
+   at the bottom. Naming rules: docs/DECISIONS.md (2026-12-10).
    Blender-grey dark theme. */
 :root{
   --bg:#e9ecef; --chrome:#dfe3e7; --area:#ffffff; --header:#eef0f3; --panel:#ffffff; --panel-2:#f4f6f8; --pnl-head:#eaedf0;
@@ -178,10 +179,11 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 /* ---- ribbon (CAD-style tool groups under the menu bar) ---- */
 .ribbon{display:flex;align-items:stretch;gap:0;padding:3px 6px 0;background:var(--header);border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none;min-width:0}
 .ribbon::-webkit-scrollbar{display:none}
-.rb-grp{display:flex;flex-direction:column;align-items:center;padding:0 6px;border-right:1px solid var(--rule);flex:none}
+.rb-grp{display:flex;flex-direction:column;align-items:center;padding:0 3px;border-right:1px solid var(--rule);flex:none}
 .rb-grp:last-child{border-right:0}
-.rb-row{display:flex;gap:2px}
-.rb{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:54px;max-width:78px;padding:4px 4px 3px;border:1px solid transparent;border-radius:4px;background:transparent;cursor:pointer;color:var(--ink);font-size:11px;line-height:1.15;text-align:center}
+.rb[hidden]{display:none}
+.rb-row{display:flex;gap:1px}
+.rb{display:flex;flex-direction:column;align-items:center;gap:2px;width:min-content;min-width:48px;padding:4px 3px 3px;border:1px solid transparent;border-radius:4px;background:transparent;cursor:pointer;color:var(--ink);font-size:11px;line-height:1.15;text-align:center}
 .rb svg.i{width:20px;height:20px;color:var(--muted)}
 .rb.primary svg.i{color:var(--accent)}
 .rb:hover{background:var(--field-hover);border-color:var(--rule)}
@@ -315,7 +317,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .tn-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tn-sub{color:var(--faint);margin-left:4px;font-size:11px}
 
-/* ---- checks table (Analysis pane) ---- */
+/* ---- checks table (Checks pane) ---- */
 .area-head{display:flex;align-items:center;gap:8px;padding:0 8px;background:var(--header);border-bottom:1px solid var(--rule);min-width:0;overflow-x:auto;scrollbar-width:none}
 .area-head::-webkit-scrollbar{display:none}
 .area-head h2{font-size:12.5px;white-space:nowrap}
@@ -600,6 +602,15 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
   <symbol id="i-look" viewBox="0 0 16 16"><circle cx="8" cy="7.2" r="4.6"/><path d="M3.6 6c1.6.2 3.6-.6 4.9-2.4 1 1.6 2.4 2.4 3.9 2.4M6.3 7.6v.3M9.7 7.6v.3M6.6 9.8c.8.6 2 .6 2.8 0M5.2 11.2 4.4 14.6M10.8 11.2l.8 3.4"/></symbol>
   <symbol id="i-ana" viewBox="0 0 16 16"><path d="M2 2.5v11h12"/><path d="M4.5 10.5 7 7.5l2.2 1.8L13 4.5"/><circle cx="13" cy="4.5" r=".9" fill="currentColor"/></symbol>
   <symbol id="i-temp" viewBox="0 0 16 16"><path d="M6.5 9.6V2.8a1.5 1.5 0 0 1 3 0v6.8a3 3 0 1 1-3 0z"/><path d="M8 5.5v5.2"/></symbol>
+  <symbol id="i-import" viewBox="0 0 16 16"><path d="M8 1.5v7.5M5 6l3 3 3-3"/><path d="M2 9.5v4.5h12V9.5"/></symbol>
+  <symbol id="i-kit" viewBox="0 0 16 16"><path d="M2.5 9.5a5.5 5.5 0 0 1 11 0v1.5h-11z"/><path d="M1.5 11h13M8 4v3"/></symbol>
+  <symbol id="i-pose" viewBox="0 0 16 16"><circle cx="9" cy="2.6" r="1.5"/><path d="M8.6 4.8 7.4 9.4l-2.6 1.2-1 3.6M8.6 4.8l3.2 2.4 2-1.4M8.2 6.4 4.6 5.4M7.4 9.4l2.4 1.8.4 3.3"/></symbol>
+  <symbol id="i-checks" viewBox="0 0 16 16"><path d="M2 3.8l1.2 1.2 2-2.2M2 8.3l1.2 1.2 2-2.2M2 12.8l1.2 1.2 2-2.2M7.5 4h6.5M7.5 8.5h6.5M7.5 13h6.5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 16 16"><path d="M8 14.5s-4.5-4.3-4.5-7.8a4.5 4.5 0 0 1 9 0c0 3.5-4.5 7.8-4.5 7.8z"/><circle cx="8" cy="6.6" r="1.6"/></symbol>
+  <symbol id="i-guide" viewBox="0 0 16 16"><path d="M2 3c2-.9 4-.9 6 .4 2-1.3 4-1.3 6-.4v10.4c-2-.9-4-.9-6 .4-2-1.3-4-1.3-6-.4zM8 3.4v10.4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1"/><circle cx="5.5" cy="6" r="1.3"/><path d="M1.5 11.5l4-3.5 3 2.5 2.5-2 3.5 3"/></symbol>
+  <symbol id="i-table" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 6h13M1.5 9.7h13M6 6v7.5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.5 3.5h4.5l1.5 1.5h7v8.5h-13z"/><path d="M1.5 7h13"/></symbol>
   <symbol id="i-fit" viewBox="0 0 16 16"><path d="M1.8 5.2V1.8h3.4M10.8 1.8h3.4v3.4M14.2 10.8v3.4h-3.4M5.2 14.2H1.8v-3.4"/><rect x="5" y="5" width="6" height="6" rx=".6"/></symbol>
   <symbol id="i-home" viewBox="0 0 16 16"><path d="M2 7.5 8 2l6 5.5V14H10V10H6v4H2z" stroke-linejoin="round"/></symbol>
   <symbol id="i-cube" viewBox="0 0 16 16"><path d="M8 1.8 14 5v6.2L8 14.4 2 11.2V5zM2 5l6 3.2L14 5M8 8.2v6.2"/><path d="M2 5l6 3.2L14 5 8 1.8z" fill="currentColor" opacity=".25" stroke="none"/></symbol>
@@ -617,44 +628,25 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
       <div class="menu-pop" role="menu" hidden>
         <button role="menuitem" data-click="#env-open">Environment library…</button>
         <hr>
-        <button role="menuitem" data-click="#json-in">Open project…<span class="kbd">JSON</span></button>
+        <button role="menuitem" data-click="#json-in">Open project…<span class="kbd">HFE.JSON</span></button>
         <button role="menuitem" data-click="#exp-json">Save project<span class="kbd">HFE.JSON</span></button>
         <button role="menuitem" data-click="#prj-open">Project details and marking…</button>
         <hr>
-        <button role="menuitem" data-click="#exp-drw">Export drawing…<span class="kbd">PDF · SVG · DXF</span></button>
-        <button role="menuitem" data-click="#sg-open">Export desk setup guidance…<span class="kbd">PDF</span></button>
-        <button role="menuitem" data-click="#exp-png">Save view image<span class="kbd">PNG</span></button>
-        <button role="menuitem" data-click="#exp-csv">Save checks<span class="kbd">CSV</span></button>
+        <div class="lbl">Import</div>
+        <button role="menuitem" data-click="#csv">Your own dataset…<span class="kbd">CSV</span></button>
+        <button role="menuitem" data-click="#xc-imp">CAD model…<span class="kbd">STEP · IGES · GLB</span></button>
+        <button role="menuitem" data-click="#hmi-in">HMI prototype…<span class="kbd">HMI.JSON</span></button>
+        <hr>
+        <div class="lbl">Export</div>
+        <button role="menuitem" data-click="#exp-drw">Drawing…<span class="kbd">PDF · SVG · DXF</span></button>
+        <button role="menuitem" data-click="#sg-open">Setup guidance…<span class="kbd">PDF</span></button>
+        <button role="menuitem" data-click="#exp-png">View image<span class="kbd">PNG</span></button>
+        <button role="menuitem" data-click="#exp-csv">Checks<span class="kbd">CSV</span></button>
         <button role="menuitem" data-click="#copy-csv">Copy checks table</button>
         <hr>
-        <button role="menuitem" data-click="#csv">Load your own dataset…<span class="kbd">CSV</span></button>
-        <hr>
-        <button role="menuitem" data-click="#hmi-in">Load HMI prototype…<span class="kbd">HMI.JSON</span></button>
+        <div class="lbl">HMI on the screens</div>
         <button role="menuitem" data-act="hmi-clear">Clear HMI from the screens</button>
-        <button role="menuitem" data-act="hmi-builder">Open the HMI Builder</button>
-      </div>
-    </div>
-    <div class="menu"><button class="menu-btn" aria-haspopup="menu" aria-expanded="false">Edit</button>
-      <div class="menu-pop" role="menu" hidden>
-        <button role="menuitem" data-click="#open-scr">Screens…</button>
-        <button role="menuitem" data-click="#open-obj">Desk objects…</button>
-        <hr>
-        <button role="menuitem" data-click="#fit-kb">Fit chair to keyboard</button>
-        <button role="menuitem" data-click="#fit-pop">Fit chair to legs</button>
-        <button role="menuitem" data-click="#fit-mon">Fit screen height</button>
-        <button role="menuitem" data-click="#fit-desk">Fit desk to elbow</button>
-        <hr>
-        <button role="menuitem" data-click="#reset-dims">Reset body dimensions</button>
-        <button role="menuitem" data-click="#reset-lim">Reset limits</button>
-      </div>
-    </div>
-    <div class="menu"><button class="menu-btn" aria-haspopup="menu" aria-expanded="false">Analyse</button>
-      <div class="menu-pop" role="menu" hidden>
-        <button role="menuitem" data-click="#popa-open">Population accommodation…</button>
-        <button role="menuitem" data-click="#pmap-open">Placement map…</button>
-        <button role="menuitem" data-click="#vis-open">Vision plot and obscuration…</button>
-        <button role="menuitem" data-click="#thr-open">Heat strain by loadout…</button>
-        <button role="menuitem" data-click="#cap-open">Pose from photo or video…</button>
+        <button role="menuitem" data-act="hmi-builder">Open in the HMI Builder</button>
       </div>
     </div>
     <div class="menu"><button class="menu-btn" aria-haspopup="menu" aria-expanded="false">View</button>
@@ -683,7 +675,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
         <button role="menuitem" data-click="#tool-meas">Measure…</button>
         <hr>
         <button role="menuitemcheckbox" data-act="browser">Object browser</button>
-        <button role="menuitemcheckbox" aria-checked="false" data-act="checks">Analysis pane</button>
+        <button role="menuitemcheckbox" aria-checked="false" data-act="checks">Checks pane</button>
         <button role="menuitemcheckbox" data-act="fs">Full screen<span class="kbd">F11</span></button>
         <hr>
         <button role="menuitemcheckbox" data-click="#th-light" data-checked="#th-light">Light theme</button>
@@ -706,45 +698,46 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
 
   <nav class="ribbon" role="toolbar" aria-label="Tools">
     <div class="rb-grp"><div class="rb-row">
+      <button class="rb" data-click="#env-open" title="Environment: choose from the environment library"><svg class="i"><use href="#i-env"/></svg><span>Environment</span></button>
+      <button class="rb" data-tab="#t-ws" data-sec="Seat" title="Seat: chair or seat model and its adjustment"><svg class="i"><use href="#i-chair"/></svg><span>Seat</span></button>
+      <button class="rb" id="rb-surface" data-tab="#t-ws" data-sec="Work surface" title="Work surface: the desk, console or panel, its height, size and legroom"><svg class="i"><use href="#i-desk2"/></svg><span>Work surface</span></button>
+      <button class="rb" data-click="#open-scr" title="Screens: number, size and placement"><svg class="i"><use href="#i-screen"/></svg><span>Screens</span></button>
+      <button class="rb" id="tool-obj" aria-pressed="false" title="Objects: desk objects, the model library and imported CAD"><svg class="i"><use href="#i-layout"/></svg><span>Objects</span></button>
+      <button class="rb" data-click="#xc-imp" title="Import CAD: STEP, IGES or GLB"><svg class="i"><use href="#i-import"/></svg><span>Import CAD</span></button>
+    </div><div class="rb-lbl">Scene</div></div>
+    <div class="rb-grp"><div class="rb-row">
       <button class="rb" data-tab="#t-man" title="Manikin: population, percentile and body dimensions"><svg class="i"><use href="#i-person"/></svg><span>Manikin</span></button>
-      <button class="rb" data-tab="#t-look" title="Manikin appearance: skin, eyes, hair, eyewear"><svg class="i"><use href="#i-look"/></svg><span>Appearance</span></button>
-      <button class="rb" data-tab="#t-man" data-sec="Clothing and kit" title="Clothing and kit"><svg class="i"><use href="#i-part"/></svg><span>Clothing and kit</span></button>
-      <button class="rb" data-tab="#t-ws" data-sec="Chair" title="Chair: model and adjustment"><svg class="i"><use href="#i-chair"/></svg><span>Chair</span></button>
-      <button class="rb" data-tab="#t-ws" data-sec="Desk" title="Desk: height, size and legroom"><svg class="i"><use href="#i-desk2"/></svg><span>Desk</span></button>
-      <button class="rb" data-tab="#t-env" title="Environment settings: role and geometry"><svg class="i"><use href="#i-env"/></svg><span>Environment settings</span></button>
-      <button class="rb" data-tab="#t-lim" title="Limits: the green and amber ranges for each check"><svg class="i"><use href="#i-sliders"/></svg><span>Limits</span></button>
-    </div><div class="rb-lbl">Set up</div></div>
+      <button class="rb" data-tab="#t-man" data-sec="Clothing and kit" title="Clothing and kit: loadouts and their allowances"><svg class="i"><use href="#i-kit"/></svg><span>Clothing and kit</span></button>
+      <button class="rb" data-tab="#t-look" title="Appearance: skin, eyes, hair, eyewear"><svg class="i"><use href="#i-look"/></svg><span>Appearance</span></button>
+    </div><div class="rb-lbl">People</div></div>
     <div class="rb-grp"><div class="rb-row">
-      <button class="rb primary" data-click="#fit-kb" title="Fit chair to keyboard: home row at elbow height"><svg class="i"><use href="#i-kb"/></svg><span>Chair to keyboard</span></button>
-      <button class="rb" data-click="#fit-pop" title="Fit chair to legs: seat at popliteal height plus shoe"><svg class="i"><use href="#i-legs"/></svg><span>Chair to legs</span></button>
+      <button class="rb primary" data-click="#fit-kb" title="Fit seat to keyboard: home row at elbow height"><svg class="i"><use href="#i-kb"/></svg><span>Seat to keyboard</span></button>
+      <button class="rb" data-click="#fit-pop" title="Fit seat to legs: seat at popliteal height plus shoe"><svg class="i"><use href="#i-legs"/></svg><span>Seat to legs</span></button>
       <button class="rb" data-click="#fit-mon" title="Fit screen height: top of the main screen just below eye height"><svg class="i"><use href="#i-mon"/></svg><span>Screen height</span></button>
-      <button class="rb" data-click="#fit-desk" title="Fit desk to elbow (sit-stand desk)"><svg class="i"><use href="#i-desk"/></svg><span>Desk to elbow</span></button>
-    </div><div class="rb-lbl">Fit model</div></div>
+      <button class="rb" id="rb-fit-desk" data-click="#fit-desk" title="Fit desk to elbow (sit-stand desk)"><svg class="i"><use href="#i-desk"/></svg><span>Desk to elbow</span></button>
+      <button class="rb" data-tab="#t-pose" title="Pose: the pose library, posture solver, joint ranges and head posture"><svg class="i"><use href="#i-pose"/></svg><span>Pose</span></button>
+      <button class="rb" id="cap-open" title="Pose from photo or video: fit the manikin to a picture of a real operator, inside its joint limits, and score the posture with RULA and REBA"><svg class="i"><use href="#i-camera"/></svg><span>Pose from&nbsp;photo</span></button>
+    </div><div class="rb-lbl">Fit and pose</div></div>
     <div class="rb-grp"><div class="rb-row">
-      <button class="rb" data-click="#env-open" title="Environment library"><svg class="i"><use href="#i-env"/></svg><span>Environment library</span></button>
-      <button class="rb" data-click="#open-scr" title="Edit screens"><svg class="i"><use href="#i-screen"/></svg><span>Screens</span></button>
-      <button class="rb" data-click="#open-obj" title="Edit desk objects"><svg class="i"><use href="#i-layout"/></svg><span>Desk objects</span></button>
-    </div><div class="rb-lbl">Layout</div></div>
+      <button class="rb" data-act="checks" id="ana-open" aria-pressed="false" aria-controls="ana" title="Checks: every check against its limits, worst first (pop-out pane)"><svg class="i"><use href="#i-checks"/></svg><span>Checks</span></button>
+      <button class="rb" id="tool-clr" aria-pressed="false" title="Clearance: exact clearance, clash and clearance map"><svg class="i"><use href="#i-clear"/></svg><span>Clearance</span></button>
+      <button class="rb" id="vis-open" title="Vision: projected vision plot, obscuration and display occlusion from the eye point, with kit field-of-view masks"><svg class="i"><use href="#i-eye"/></svg><span>Vision</span></button>
+      <button class="rb" id="popa-open" title="Accommodation: run every person in the dataset through the workstation"><svg class="i"><use href="#i-pop"/></svg><span>Accommodation</span></button>
+      <button class="rb" id="pmap-open" title="Placement map: where a screen could go, painted with the share of people accommodated"><svg class="i"><use href="#i-pin"/></svg><span>Placement map</span></button>
+      <button class="rb" id="thr-open" title="Heat strain: ISO 7933 predicted heat strain for each clothing and kit loadout in a hot environment"><svg class="i"><use href="#i-temp"/></svg><span>Heat strain</span></button>
+      <button class="rb" data-tab="#t-lim" title="Limits: the standard worked to, and the green and amber ranges for each check"><svg class="i"><use href="#i-sliders"/></svg><span>Limits</span></button>
+    </div><div class="rb-lbl">Assess</div></div>
     <div class="rb-grp"><div class="rb-row">
-      <button class="rb" id="tool-sec" title="Section planes and section box" aria-pressed="false"><svg class="i"><use href="#i-section"/></svg><span>Section</span></button>
-      <button class="rb" id="tool-meas" title="Measure distances and angles" aria-pressed="false"><svg class="i"><use href="#i-measure"/></svg><span>Measure</span></button>
-      <button class="rb" id="tool-clr" title="Exact clearance, clash and clearance map; import CAD (GLB)" aria-pressed="false"><svg class="i"><use href="#i-clear"/></svg><span>Clearance</span></button>
+      <button class="rb" id="tool-sec" aria-pressed="false" title="Section planes and section box"><svg class="i"><use href="#i-section"/></svg><span>Section</span></button>
+      <button class="rb" id="tool-meas" aria-pressed="false" title="Measure distances and angles"><svg class="i"><use href="#i-measure"/></svg><span>Measure</span></button>
     </div><div class="rb-lbl">Inspect</div></div>
     <div class="rb-grp"><div class="rb-row">
-      <button class="rb" data-act="checks" id="ana-open" aria-pressed="false" aria-controls="ana" title="Analysis: the checks against limits, worst first (pop-out pane)"><svg class="i"><use href="#i-ana"/></svg><span>Analysis</span></button>
-      <button class="rb" id="popa-open" title="Population accommodation: run every person in the dataset"><svg class="i"><use href="#i-pop"/></svg><span>Population</span></button>
-      <button class="rb" id="pmap-open" title="Placement map: where a screen could go, painted with the share of people accommodated"><svg class="i"><use href="#i-grid"/></svg><span>Placement map</span></button>
-      <button class="rb" id="vis-open" title="Vision: projected vision plot, obscuration and display occlusion from the eye point, with kit field-of-view masks"><svg class="i"><use href="#i-eye"/></svg><span>Vision</span></button>
-      <button class="rb" id="thr-open" title="Heat strain: ISO 7933 predicted heat strain for each clothing and kit loadout in a hot environment"><svg class="i"><use href="#i-temp"/></svg><span>Heat strain</span></button>
-      <button class="rb" id="cap-open" title="Pose from photo or video: fit the manikin to a picture of a real operator, inside its joint limits, and score the posture with RULA and REBA"><svg class="i"><use href="#i-camera"/></svg><span>Pose from photo</span></button>
-    </div><div class="rb-lbl">Analyse</div></div>
-    <div class="rb-grp"><div class="rb-row">
-      <button class="rb" data-click="#exp-drw" title="Export drawing: PDF, SVG, PNG or DXF"><svg class="i"><use href="#i-draw"/></svg><span>Drawing</span></button>
-      <button class="rb" id="sg-open" title="Desk setup guidance: smallest and largest user, screen heights, viewing angles, keyboard and mouse space, leg space (PDF)"><svg class="i"><use href="#i-person"/></svg><span>Setup guide</span></button>
-      <button class="rb" data-click="#exp-png" title="Save the view as PNG"><svg class="i"><use href="#i-camera"/></svg><span>Image</span></button>
-      <button class="rb" data-click="#exp-csv" title="Save the checks as CSV"><svg class="i"><use href="#i-grid"/></svg><span>Checks CSV</span></button>
-      <button class="rb" id="prj-open" title="Project: title, protective marking, the stamp on every output, save and open"><svg class="i"><use href="#i-part"/></svg><span>Project</span></button>
-    </div><div class="rb-lbl">Export</div></div>
+      <button class="rb" data-click="#exp-drw" title="Drawing: PDF, SVG, PNG or DXF"><svg class="i"><use href="#i-draw"/></svg><span>Drawing</span></button>
+      <button class="rb" id="sg-open" title="Setup guidance: smallest and largest user, screen heights, viewing angles, keyboard and mouse space, leg space (PDF)"><svg class="i"><use href="#i-guide"/></svg><span>Setup guidance</span></button>
+      <button class="rb" data-click="#exp-png" title="Image: save the view as PNG"><svg class="i"><use href="#i-image"/></svg><span>Image</span></button>
+      <button class="rb" data-click="#exp-csv" title="Checks CSV: save the checks as CSV"><svg class="i"><use href="#i-table"/></svg><span>Checks CSV</span></button>
+      <button class="rb" id="prj-open" title="Project: title, protective marking, the stamp on every output, save and open"><svg class="i"><use href="#i-folder"/></svg><span>Project</span></button>
+    </div><div class="rb-lbl">Report</div></div>
   </nav>
 
   <div class="work" id="work">
@@ -820,29 +813,14 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
 
     <aside class="side" aria-label="Properties">
       <div class="tabs" role="tablist" aria-orientation="vertical">
-        <button role="tab" id="t-env" aria-selected="false" aria-controls="tp-env" aria-label="Environment" title="Environment"><svg class="i"><use href="#i-env"/></svg></button>
+        <button role="tab" id="t-ws" aria-selected="false" aria-controls="tp-ws" aria-label="Scene" title="Scene"><svg class="i"><use href="#i-env"/></svg></button>
         <button role="tab" id="t-man" aria-selected="true" aria-controls="tp-man" aria-label="Manikin" title="Manikin"><svg class="i"><use href="#i-person"/></svg></button>
         <button role="tab" id="t-look" aria-selected="false" aria-controls="tp-look" aria-label="Appearance" title="Appearance"><svg class="i"><use href="#i-look"/></svg></button>
-        <button role="tab" id="t-ws" aria-selected="false" aria-controls="tp-ws" aria-label="Workstation" title="Workstation"><svg class="i"><use href="#i-chair"/></svg></button>
+        <button role="tab" id="t-pose" aria-selected="false" aria-controls="tp-pose" aria-label="Posture" title="Posture"><svg class="i"><use href="#i-pose"/></svg></button>
         <button role="tab" id="t-lim" aria-selected="false" aria-controls="tp-lim" aria-label="Limits" title="Limits"><svg class="i"><use href="#i-sliders"/></svg></button>
       </div>
       <div class="prop-wrap">
         <div class="prop-title"><span id="prop-title">Manikin</span><span class="sub" id="prop-sub"></span></div>
-        <div class="tabpanel" id="tp-env" role="tabpanel" hidden>
-          <details class="pnl" open><summary>Environment</summary><div class="pnl-body">
-            <div class="env-cur" id="env-cur"></div>
-            <div class="btnrow"><button class="btn primary" id="env-open">Environment library…</button></div>
-          </div></details>
-          <details class="pnl" open id="env-role-pnl"><summary>Role</summary><div class="pnl-body">
-            <div class="row2"><label for="env-role">Seat assessed</label><select id="env-role"></select></div>
-            <p class="help">The manikin sits at this role's console. The other consoles are drawn as copies of it.</p>
-          </div></details>
-          <details class="pnl" open id="env-par-pnl"><summary>Geometry</summary><div class="pnl-body"><div id="env-params"></div>
-            <div class="btnrow"><button class="btn" id="env-reset">Reset to template</button></div>
-          </div></details>
-          <details class="pnl" open><summary>Checks</summary><div class="pnl-body" id="env-checks"></div></details>
-          <details class="pnl"><summary>Sources</summary><div class="pnl-body" id="env-sources"></div></details>
-        </div>
         <div class="tabpanel" id="tp-man" role="tabpanel">
           <details class="pnl" open><summary>Population</summary><div class="pnl-body">
             <div class="row2"><label for="pop">Dataset</label><select id="pop"></select></div>
@@ -883,19 +861,35 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
           <div id="look-panels"></div>
         </div>
         <div class="tabpanel" id="tp-ws" role="tabpanel" hidden>
-          <details class="pnl" open><summary>Quick fit</summary><div class="pnl-body">
-            <div class="btnrow">
-              <button class="btn primary" id="fit-kb" title="Seat height puts the home row at elbow height; footrest added if feet can't reach the floor">Fit chair to keyboard</button>
-              <button class="btn" id="fit-pop" title="Seat height = popliteal height + shoe allowance, no footrest">Fit chair to legs</button>
-              <button class="btn" id="fit-mon" title="Top of the main screen's active area 30 mm below eye height">Fit screen height</button>
-              <button class="btn" id="fit-desk" title="Sit-stand desk: home row at seated elbow height" hidden>Fit desk to elbow</button>
-            </div>
+          <details class="pnl" open><summary>Environment</summary><div class="pnl-body">
+            <div class="env-cur" id="env-cur"></div>
+            <div class="btnrow"><button class="btn primary" id="env-open">Environment library…</button></div>
           </div></details>
+          <details class="pnl" open id="env-role-pnl"><summary>Role</summary><div class="pnl-body">
+            <div class="row2"><label for="env-role">Seat assessed</label><select id="env-role"></select></div>
+            <p class="help">The manikin sits at this role's console. The other consoles are drawn as copies of it.</p>
+          </div></details>
+          <details class="pnl" open id="env-par-pnl"><summary>Geometry</summary><div class="pnl-body"><div id="env-params"></div>
+            <div class="btnrow"><button class="btn" id="env-reset">Reset to template</button></div>
+          </div></details>
+          <details class="pnl" open><summary>Checks</summary><div class="pnl-body" id="env-checks"></div></details>
+          <details class="pnl"><summary>Sources</summary><div class="pnl-body" id="env-sources"></div></details>
           <details class="pnl" open><summary>Screens and desk objects</summary><div class="pnl-body">
             <div class="layout-card" id="layout-sum"></div>
             <div class="btnrow"><button class="btn" id="open-scr">Edit screens</button><button class="btn" id="open-obj">Edit desk objects</button></div>
           </div></details>
           <div id="ws-controls"></div>
+        </div>
+        <div class="tabpanel" id="tp-pose" role="tabpanel" hidden>
+          <details class="pnl" open><summary>Fit to the person</summary><div class="pnl-body">
+            <div class="btnrow">
+              <button class="btn primary" id="fit-kb" title="Seat height puts the home row at elbow height; footrest added if feet can't reach the floor">Fit seat to keyboard</button>
+              <button class="btn" id="fit-pop" title="Seat height = popliteal height + shoe allowance, no footrest">Fit seat to legs</button>
+              <button class="btn" id="fit-mon" title="Top of the main screen's active area 30 mm below eye height">Fit screen height</button>
+              <button class="btn" id="fit-desk" title="Sit-stand desk: home row at seated elbow height" hidden>Fit desk to elbow</button>
+            </div>
+          </div></details>
+          <div id="pose-controls"></div>
         </div>
         <div class="tabpanel" id="tp-lim" role="tabpanel" hidden>
           <details class="pnl" open><summary>Limits</summary><div class="pnl-body">
@@ -908,19 +902,13 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
             <div class="table-wrap"><table class="limtable" id="limits"><thead><tr><th>Check</th><th class="gh">Green min</th><th class="gh">max</th><th class="ah">Amber min</th><th class="ah">max</th></tr></thead><tbody></tbody></table></div>
             <p class="help">Desk object reach is rated by zone. Frequently used objects: green inside the normal zone, amber inside the maximum zone, red beyond it. Occasionally used objects: green inside the maximum zone, amber up to 100 mm beyond, red further.</p>
           </div></details>
-          <details class="pnl" open><summary>Project file</summary><div class="pnl-body">
-            <p class="help">Open a project (.hfe.json) or an older setup JSON saved from this page to restore the manikin, workstation, limits and kit. A project holds the results it gave when saved, and opening it re-runs them and reports any difference.</p>
-            <input class="file" type="file" id="json-in" accept=".json,application/json">
-            <input class="file" type="file" id="hmi-in" accept=".json,application/json" hidden>
-            <div class="err" id="json-err"></div>
-          </div></details>
         </div>
       </div>
     </aside>
   </div>
 
   <footer class="statusbar">
-    <button class="sb-sum" id="sb-sum" title="Open the Analysis pane" aria-label="Check summary: open the Analysis pane"></button>
+    <button class="sb-sum" id="sb-sum" title="Open the Checks pane" aria-label="Check summary: open the Checks pane"></button>
     <span class="sb-sep"></span><span class="sb-units">Units: mm · degrees · kg</span><span class="sb-sep"></span>
     <span class="toast" id="toast" role="status"></span>
     <span class="tb-spacer"></span>
@@ -929,7 +917,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
 </div>
 
 <aside class="ana-pane" id="ana" role="dialog" aria-labelledby="ana-h" hidden>
-  <div class="ana-bar" id="ana-bar"><svg class="i"><use href="#i-ana"/></svg><h2 id="ana-h">Analysis</h2><span class="tb-spacer"></span><button class="icon-btn" id="ana-close" aria-label="Close the Analysis pane">×</button></div>
+  <div class="ana-bar" id="ana-bar"><svg class="i"><use href="#i-ana"/></svg><h2 id="ana-h">Checks</h2><span class="tb-spacer"></span><button class="icon-btn" id="ana-close" aria-label="Close the Checks pane">×</button></div>
   <div class="ana-body">
           <div class="ana-head">
             <div class="summary" id="summary"></div>
@@ -999,7 +987,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
         <li>Seated shoulder and cervicale heights for ANSUR II are derived per subject as standing height minus (stature − sitting height), because ANSUR II has no seated acromion height.</li>
         <li>Neck flexion pivots at C7. In auto head mode the head tilts until the eyes look down at the main screen centre by the preferred eye rotation, limited to −10° to 45°. Head inclination 0° means the Frankfurt plane is level.</li>
         <li>Thighs rest on the seat unless the knees are forced higher by the feet. If the seat is higher than popliteal height plus shoe, the feet hang. Implied wrist extension assumes the hand lies flat on the keyboard or device.</li>
-        <li>Population accommodation (Analyse menu) fits every record of the dataset to the workstation with the Quick fit rules, solves the posture and rates every check with the current limits. A person is accommodated when no counted check is red. Proportions carry 95 % Wilson score intervals, which cover sampling only; the combined figure weights the sexes by the stated share. Boundary manikins are synthetic bodies on the chosen chi-square boundary of the first principal components of all standardised dimensions, with the other components at the mean; the nearest real record is given for reference.</li>
+        <li>Accommodation (Assess group) fits every record of the dataset to the workstation with the fit rules, solves the posture and rates every check with the current limits. A person is accommodated when no counted check is red. Proportions carry 95 % Wilson score intervals, which cover sampling only; the combined figure weights the sexes by the stated share. Boundary manikins are synthetic bodies on the chosen chi-square boundary of the first principal components of all standardised dimensions, with the other components at the mean; the nearest real record is given for reference.</li>
         <li>ANSUR II is a 2012 survey of US Army personnel. It is the strongest public individual-level dataset but reflects a fit military population, and male and female groups should be analysed separately.</li>
       </ul>
       <p id="data-credit"></p>
@@ -1033,14 +1021,14 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
 
 <div class="modal" id="popa" hidden>
   <div class="modal-card drw-card" role="dialog" aria-modal="true" aria-labelledby="popa-h">
-    <div class="modal-head"><h2 id="popa-h">Population accommodation</h2><span class="help" id="popa-status" role="status"></span><span class="tb-spacer"></span><button class="icon-btn" id="popa-close" aria-label="Close">×</button></div>
+    <div class="modal-head"><h2 id="popa-h">Accommodation</h2><span class="help" id="popa-status" role="status"></span><span class="tb-spacer"></span><button class="icon-btn" id="popa-close" aria-label="Close">×</button></div>
     <div class="drw-body">
       <div class="drw-opts" id="popa-form">
         <div class="field"><label for="popa-scope">People</label><select id="popa-scope"><option value="family">Both sexes of the selected dataset</option><option value="selected">Selected dataset only</option></select></div>
         <p class="help" id="popa-who"></p>
         <div class="field"><label for="popa-share">Female share for the combined figure</label><div class="numin"><input type="number" id="popa-share" min="0" max="100" step="1"><span class="u">%</span></div></div>
         <div class="sec">How each person sets up the workstation</div>
-        <div class="field"><label for="popa-seat">Seat height</label><select id="popa-seat"><option value="kb">Fit chair to keyboard</option><option value="legs">Fit chair to legs</option><option value="fixed">Fixed at the current setting</option></select></div>
+        <div class="field"><label for="popa-seat">Seat height</label><select id="popa-seat"><option value="kb">Fit seat to keyboard</option><option value="legs">Fit seat to legs</option><option value="fixed">Fixed at the current setting</option></select></div>
         <label class="chk"><input type="checkbox" id="popa-foot"> Footrest available</label>
         <label class="chk"><input type="checkbox" id="popa-desk"> Sit-stand desk set to elbow height</label>
         <label class="chk"><input type="checkbox" id="popa-adjust"> Armrests and headrest adjusted</label>
@@ -1053,7 +1041,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
         <div class="row2"><label for="popa-p">Accommodation level</label><select id="popa-p"><option value="90">90 %</option><option value="95">95 %</option><option value="99">99 %</option></select></div>
         <div class="btnrow"><button class="btn primary" id="popa-run">Run</button></div>
         <progress id="popa-prog" hidden></progress>
-        <p class="help">Uses the workstation, screens, objects and limits as they are now. Each person is treated separately with the same rules as the Quick fit buttons; no one leans or slides forward.</p>
+        <p class="help">Uses the workstation, screens, objects and limits as they are now. Each person is treated separately with the same rules as the fit buttons; no one leans or slides forward.</p>
       </div>
       <div class="popa-out" id="popa-out"></div>
     </div>
@@ -1068,6 +1056,10 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
       <div class="field"><label for="prj-mark">Protective marking</label><input type="text" id="prj-mark" maxlength="48" list="prj-marks" placeholder="Not set"><datalist id="prj-marks"><option value="OFFICIAL"></option><option value="OFFICIAL-SENSITIVE"></option></datalist></div>
       <p class="help">The marking is printed at the top and bottom of every image and drawing sheet, and first in every CSV. The tool does not decide it: set it to the classification of the project's inputs.</p>
       <div class="btnrow"><button class="btn primary" id="prj-save">Save project</button><button class="btn" id="prj-load">Open project…</button></div>
+      <p class="help">Open a project (.hfe.json) or an older setup JSON saved from this page to restore the manikin, workstation, limits and kit. A project holds the results it gave when saved, so opening it compares them with what the tool gives now.</p>
+      <input class="file" type="file" id="json-in" accept=".json,application/json" hidden>
+      <input class="file" type="file" id="hmi-in" accept=".json,application/json" hidden>
+      <div class="err" id="json-err"></div>
       <div id="prj-cmp"></div>
       <h3>Stamp on every output</h3>
       <p class="help">The inputs hash is SHA-256 of everything that changes a result (environment, manikin, workstation, limits, kit and population settings). The same design gives the same hash, whoever saves it and whenever.</p>
@@ -1099,7 +1091,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
         <div class="btnrow"><button class="btn primary" id="pmap-run">Run</button></div>
         <progress id="pmap-prog" hidden></progress>
         <label class="chk"><input type="checkbox" id="pmap-show"> Show the map in the 3D view</label>
-        <p class="help">Round the operator: each candidate keeps the screen's viewing distance from the design eye point (the current manikin's eye). Sideways: the screen slides along the line of its own face, as on a flat console. Either way it also moves up or down. Each person sets up the workstation once, by the rules in Population accommodation. At each candidate only the head (when it follows the main screen) and the screen checks are worked out again, with the same code as the checks table.</p>
+        <p class="help">Round the operator: each candidate keeps the screen's viewing distance from the design eye point (the current manikin's eye). Sideways: the screen slides along the line of its own face, as on a flat console. Either way it also moves up or down. Each person sets up the workstation once, by the rules in Accommodation. At each candidate only the head (when it follows the main screen) and the screen checks are worked out again, with the same code as the checks table.</p>
       </div>
       <div class="popa-out" id="pmap-out"></div>
     </div>
@@ -9669,7 +9661,7 @@ function renderManikinPanel(M) {
 
 /* ---------------- UI: workstation ---------------- */
 const WS_SPEC = [
-  { sec: 'Chair' },
+  { sec: 'Seat' },
   { id: 'chair', label: 'Chair', type: 'select', opts: chairOpts() },
   { type: 'model' },
   { id: 'seatH', label: 'Seat height', min: 350, max: 850, step: 5, u: 'mm' },
@@ -9686,7 +9678,7 @@ const WS_SPEC = [
   { id: 'shoe', label: 'Shoe allowance', min: 0, max: 60, step: 1, u: 'mm' },
   { id: 'armrests', label: 'Armrests', type: 'check' },
   { id: 'armH', label: 'Armrest height above seat', min: 120, max: 320, step: 5, u: 'mm' },
-  { sec: 'Desk' },
+  { sec: 'Work surface' },
   { id: 'deskSize', label: 'Desk size (width × depth)', type: 'select', opts: DESK_SIZES },
   { id: 'deskType', label: 'Desk type', type: 'select', opts: [['fixed', 'Fixed height'], ['sitstand', 'Sit-stand']] },
   { id: 'deskStyle', label: 'Desk style', type: 'select', opts: [['desk', 'Desk on legs'], ['console', 'Console (closed cabinet)'], ['panel', 'Panel (cockpit)'], ['none', 'No desk (laptop on a mount, vehicle displays)']] },
@@ -9697,11 +9689,11 @@ const WS_SPEC = [
   { id: 'deskDepth', label: 'Desk depth', min: 600, max: 1200, step: 10, u: 'mm' },
   { id: 'deskWidth', label: 'Desk width', min: 1000, max: 2400, step: 20, u: 'mm' },
   { id: 'legroom', label: 'Legroom depth at knee level', min: 350, max: 1000, step: 10, u: 'mm' },
-  { sec: 'Head' },
+  { sec: 'Head and gaze', pane: 'pose' },
   { id: 'headMode', label: 'Head posture', type: 'select', opts: [['auto', 'Follows gaze to main screen'], ['manual', 'Set neck flexion']] },
   { id: 'eyeDep', label: 'Preferred eye rotation, down', min: 0, max: 30, step: 1, u: '°' },
   { id: 'neckFlex', label: 'Neck flexion (manual)', min: -20, max: 60, step: 1, u: '°' },
-  { sec: 'Posture solver' },
+  { sec: 'Posture solver', pane: 'pose' },
   { id: 'solver', label: 'Solver', type: 'select', opts: [['classic', 'Seated workstation (classic)'], ['body', 'Whole body with joint limits (beta)']] },
   // joint range set (core/solver.js useRom); left out of the setup for the default, so older projects keep their inputs hash
   { id: 'rom', label: 'Joint ranges', type: 'select', opts: [['aaos', 'AAOS and VA averages'], ['nasa', 'NASA-STD-3001 (Table E.3-1)']] },
@@ -9709,9 +9701,10 @@ const WS_SPEC = [
   { id: 'pose', label: 'Pose (whole body)', type: 'select', opts: Object.entries(HFE_SOLVER.POSES).map(([id, p]) => [id, p.label, HFE_SOLVER.STANCE_LABEL[p.stance]]) },
 ];
 function renderWsControls() {
-  let open = false;
-  const html = WS_SPEC.map(s => {
-    if (s.sec) { const h = (open ? '</div></details>' : '') + `<details class="pnl" open><summary>${s.sec}</summary><div class="pnl-body">`; open = true; return h; }
+  // each section goes to the Scene tab, or to the Posture tab when it carries pane: 'pose'
+  const out = { ws: '', pose: '' }; let sec = null, body = '';
+  const flush = () => { if (sec) out[sec.pane || 'ws'] += `<details class="pnl" open><summary>${sec.sec}</summary><div class="pnl-body">${body}</div></details>`; body = ''; };
+  const row = s => {
     if (s.type === 'check') return `<div class="row2"><label for="w-${s.id}">${s.label}</label><input type="checkbox" id="w-${s.id}" data-w="${s.id}"></div>`;
     if (s.type === 'model') return `<div class="mdl-row" id="mdl-row" hidden><p class="help" id="mdl-status"></p><div class="mdl-btns"><button class="btn" id="mdl-load" type="button">Load model file</button><button class="btn" id="mdl-show" type="button" aria-pressed="true">Show model</button><button class="btn" id="mdl-clear" type="button">Remove</button><input type="file" id="mdl-file" accept=".glb,model/gltf-binary" multiple hidden></div></div>`;
     if (s.type === 'select') {
@@ -9721,9 +9714,13 @@ function renderWsControls() {
       return `<div class="row2"><label for="w-${s.id}">${s.label}</label><select id="w-${s.id}" data-w="${s.id}">${h}</select></div>`;
     }
     return `<div class="row" data-row="${s.id}"><label for="w-${s.id}">${s.label}</label><input type="range" id="w-${s.id}" data-w="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}"><div class="numin"><input type="number" id="wn-${s.id}" data-wn="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" aria-label="${s.label}"><span class="u">${s.u}</span></div></div>`;
-  }).join('');
-  $('#ws-controls').innerHTML = html + (open ? '</div></details>' : '');
+  };
+  for (const s of WS_SPEC) { if (s.sec) { flush(); sec = s; } else body += row(s); }
+  flush();
+  $('#ws-controls').innerHTML = out.ws; $('#pose-controls').innerHTML = out.pose;
 }
+// the workstation controls are split over the Scene and Posture tabs; one handler serves both
+const wsOn = (ev, fn) => { for (const id of ['#ws-controls', '#pose-controls']) $(id).addEventListener(ev, fn); };
 const CAPTURE_OPT = '__capture';
 function syncWsControls() {
   const W = S.ws;
@@ -9743,7 +9740,9 @@ function syncWsControls() {
   const dis = (id, off) => { $('#w-' + id).disabled = off; $('#wn-' + id).disabled = off; $(`[data-row="${id}"]`).style.opacity = off ? 0.45 : 1; };
   dis('armH', !W.armrests); dis('neckFlex', W.headMode !== 'manual'); dis('eyeDep', W.headMode === 'manual');
   dis('headH', !(CHAIRS[W.chair] || {}).head); dis('lumbarH', !(CHAIRS[W.chair] || {}).lumbar); dis('footrest', !!(CHAIRS[W.chair] || {}).ring); dis('footFwd', !!(CHAIRS[W.chair] || {}).ring); dis('deskMin', W.deskType !== 'sitstand'); dis('deskMax', W.deskType !== 'sitstand');
-  $('#fit-desk').hidden = W.deskType !== 'sitstand';
+  $('#fit-desk').hidden = $('#rb-fit-desk').hidden = W.deskType !== 'sitstand';
+  // the Work surface button is named for what the environment has: a desk, a console or a panel
+  $('#rb-surface span').textContent = ({ desk: 'Desk', console: 'Console', panel: 'Panel' })[W.deskStyle] || 'Work surface';
   { const c = CHAIRS[W.chair] || {}, m = MODELS[W.chair], mb = c.brand || c.model; $('#mdl-row').hidden = !mb;
     if (mb && !m) fetchSiteModel(W.chair);
     const st = siteState[W.chair];
@@ -9973,7 +9972,7 @@ function renderResults(rows) {
   const n = s => rows.filter(r => r.status === s).length;
   $('#summary').innerHTML = `<span class="pill ok">✓ ${n('ok')} within limits</span><span class="pill warn">! ${n('warn')} marginal</span><span class="pill bad">✕ ${n('bad')} outside limits</span>`;
   $('#sb-sum').innerHTML = `<span class="pill ok">✓ ${n('ok')}</span><span class="pill warn">! ${n('warn')}</span><span class="pill bad">✕ ${n('bad')}</span>`;
-  $('#sb-sum').title = `${n('ok')} within limits, ${n('warn')} marginal, ${n('bad')} outside limits: open the Analysis pane`;
+  $('#sb-sum').title = `${n('ok')} within limits, ${n('warn')} marginal, ${n('bad')} outside limits: open the Checks pane`;
 }
 function csvText() {
   const q = s => `"${String(s).replace(/"/g, '""')}"`;
@@ -10066,18 +10065,18 @@ function bind() {
     if (id === 'deskWidth' || id === 'deskDepth') { const k = `${W.deskWidth}x${W.deskDepth}`; W.deskSize = DESK_SIZES.some(([v]) => v === k) ? k : 'custom'; }
     if (id === 'deskType' && W.deskType === 'fixed') { W.deskMin = 620; W.deskMax = 1270; }
   };
-  $('#ws-controls').addEventListener('input', e => {
+  wsOn('input', e => {
     const t = e.target; const id = t.dataset.w || t.dataset.wn; if (!id || t.tagName === 'SELECT') return;
     if (t.type === 'checkbox') S.ws[id] = t.checked; else { const v = parseFloat(t.value); if (!isFinite(v)) return; S.ws[id] = v; }
     wsChanged(id); update();
   });
-  $('#ws-controls').addEventListener('click', async e => {
+  wsOn('click', async e => {
     const id = e.target.id;
     if (id === 'mdl-load') $('#mdl-file').click();
     else if (id === 'mdl-show') { S.showModel = !S.showModel; update(); }
     else if (id === 'mdl-clear') { delete MODELS[S.ws.chair]; siteState[S.ws.chair] = 'removed'; mdlStretch = null; await IDB.del(S.ws.chair); toast('Model removed from this browser.'); update(); }
   });
-  $('#ws-controls').addEventListener('change', async e => {
+  wsOn('change', async e => {
     if (e.target.id !== 'mdl-file') return;
     const files = [...(e.target.files || [])]; e.target.value = ''; if (!files.length) return;
     const loaded = [], failed = [];
@@ -10093,7 +10092,7 @@ function bind() {
     toast(loaded.length ? `${loaded.length === 1 ? (MODELS[loaded[0]].meta.name || 'Model') : loaded.length + ' chair models'} loaded${failed.length ? `; could not read ${failed.join(', ')}` : ''}.` : `Could not read ${failed.join(', ')}.`);
     update();
   });
-  $('#ws-controls').addEventListener('change', e => { if (e.target.tagName === 'SELECT') { const id = e.target.dataset.w, old = S.ws[id]; S.ws[id] = e.target.value; if (id === 'pose') { if (S.ws.pose === CAPTURE_OPT) { S.ws.pose = old; return; } S.ws.stance = HFE_SOLVER.POSES[S.ws.pose].stance; delete S.ws.capture; } if (id === 'rom' && S.ws.rom === 'aaos') delete S.ws.rom; wsChanged(id, old); update(); } });
+  wsOn('change', e => { if (e.target.tagName === 'SELECT') { const id = e.target.dataset.w, old = S.ws[id]; S.ws[id] = e.target.value; if (id === 'pose') { if (S.ws.pose === CAPTURE_OPT) { S.ws.pose = old; return; } S.ws.stance = HFE_SOLVER.POSES[S.ws.pose].stance; delete S.ws.capture; } if (id === 'rom' && S.ws.rom === 'aaos') delete S.ws.rom; wsChanged(id, old); update(); } });
   $('#limits').addEventListener('change', e => { const t = e.target; if (!t.dataset.l) return; const v = t.value.trim() === '' ? null : parseFloat(t.value); S.lim[t.dataset.l][t.dataset.w][+t.dataset.i] = (v == null || isFinite(v)) ? v : null;
     const sp = $(`#limits [data-src="${t.dataset.l}"]`), src = limSrcText(t.dataset.l); if (sp) { sp.textContent = src.label; sp.title = src.text; sp.classList.toggle('tbc', src.tbc); }
     syncStandard(); update(); });
@@ -10223,7 +10222,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '2a8193f2c595' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '6900a93b86ed' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -11598,13 +11597,22 @@ var XC = null;
     <div class="xc-key" id="xc-key"></div>
     <ul class="tp-list xc-res" id="xc-res"></ul>
     <p class="tp-help" id="xc-help"></p>
-    <div class="tp-row"><b style="flex:1">Imported geometry</b><button class="btn small" id="xc-imp" title="Import a CAD model: STEP, IGES or GLB (glTF binary)">Import CAD…</button><input type="file" id="xc-file" accept=".step,.stp,.iges,.igs,.glb,model/gltf-binary" multiple hidden></div>
+  </div>`;
+  $('.tpanels').append(panel);
+  // Objects: what is added to the scene (desk objects, the model library, imported CAD), apart from the clearance check
+  const opanel = document.createElement('section');
+  opanel.className = 'tpanel'; opanel.id = 'xm-panel'; opanel.hidden = true; opanel.setAttribute('aria-label', 'Objects');
+  opanel.innerHTML = `
+  <div class="br-head"><span>Objects</span><button class="btn small" id="xm-close" title="Close">×</button></div>
+  <div class="tp-body">
+    <div class="tp-row"><b style="flex:1">Desk objects</b><button class="btn small" id="xm-desk" title="Keyboard, mouse, phone and the other desk objects">Edit…</button></div>
+    <div class="tp-row"><b style="flex:1">Imported CAD</b><button class="btn small" id="xc-imp" title="Import a CAD model: STEP, IGES or GLB (glTF binary)">Import CAD…</button><input type="file" id="xc-file" accept=".step,.stp,.iges,.igs,.glb,model/gltf-binary" multiple hidden></div>
     <div class="tp-row"><span class="lb" style="flex:1">STEP and IGES detail</span><select id="xc-tol" aria-label="Tessellation tolerance for STEP and IGES" title="Largest gap between the faceted surface and the true CAD surface (chordal deviation)">${Object.entries(TOLS).map(([k, t]) => `<option value="${k}"${k === 'normal' ? ' selected' : ''}>${t.label}</option>`).join('')}</select></div>
     <div class="tp-row"><span class="lb" style="flex:1">Model library</span><select id="xc-libsel" aria-label="Model from the library" title="Models hosted with the site, loaded when added">${LIB_MODELS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select><button class="btn small" id="xc-libadd" title="Add this model to the scene">Add</button></div>
     <div id="xc-cads"></div>
     <p class="tp-help">STEP (AP203, AP214, AP242) and IGES are read here in the browser, in millimetres, with their colours; GLB is read as metres unless it looks like millimetres. Place a model in the tool's frame: Y up, +X forward, origin at the seat front edge on the floor, on the chair centreline (most CAD is Z up, so STEP and IGES start with Z up ticked). Models stay in this browser.</p>
   </div>`;
-  $('.tpanels').append(panel);
+  $('.tpanels').append(opanel);
   const vpKey = document.createElement('div'); vpKey.className = 'xc-key vp'; vpKey.hidden = true; vpKey.setAttribute('aria-label', 'Clearance map key'); stage.append(vpKey);
 
   /* ---------- the library, loaded on first use ---------- */
@@ -12213,10 +12221,14 @@ self.onmessage = async e => { const { js, wasm, kind, bytes, tol } = e.data;
       setPose(c, r.angles);
     }
   }
-  $('#xc-imp').onclick = () => $('#xc-file').click();
+  const openObjects = show => { opanel.hidden = !show; $('#tool-obj').setAttribute('aria-pressed', String(show)); };
+  $('#tool-obj').onclick = () => openObjects(opanel.hidden);
+  $('#xm-close').onclick = () => openObjects(false);
+  $('#xm-desk').onclick = () => $('#open-obj').click();
+  $('#xc-imp').onclick = () => { openObjects(true); $('#xc-file').click(); };
   $('#xc-libadd').onclick = () => addLibModel($('#xc-libsel').value);
   XC.addLib = addLibModel;
-  $('#xc-file').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; importFiles(fs); };
+  $('#xc-file').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; openObjects(true); importFiles(fs); };
   $('#xc-on').onchange = e => { XC.on = e.target.checked; if (!XC.on) XC.map = false; update(); };
   $('#xc-map').onchange = e => { XC.map = e.target.checked; update(); };
   const openPanel = show => { panel.hidden = !show; renderPanel(); if (show && !XC.on) { XC.on = true; update(); } };
@@ -14195,7 +14207,7 @@ const HFE_SETUP = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SETUP;
 /* ---------------- desk setup guidance (OUT-06) ----------------
-   The Setup guide dialog (Export group). The rules, diagrams and pages are in core/setup_guide.js; this part picks the
+   The Setup guidance dialog (Report group). The rules, diagrams and pages are in core/setup_guide.js; this part picks the
    smallest and largest users from the dataset, sets the chair for each with the Quick fit rules (Chair to keyboard for the
    smallest, Chair to legs for the largest), solves each with the posture model on screen, and hands the numbers over.
    State is kept in SG, not in S, so saved setups, checks, golden numbers and population runs are unchanged. */
@@ -14667,7 +14679,7 @@ function capApply() {
   update(); syncWsControls();
   // in the workstation the body is also kept clear of the desk, screens and fittings, which can stop it matching the picture
   const B = window.__last && window.__last.G.body, off = B && B.capture ? Object.entries(B.capture.err).filter(([k, e]) => e > 10 && !(fr.fit.err[k] > 10)).map(([k, e]) => `${HFE_CAPTURE.SEG_LABEL[k].toLowerCase()} ${fmt(e)}°`) : [];
-  capStatus('Applied: the manikin takes this posture in the workstation, and the Analysis pane scores it as placed there.' + (off.length ? ` Kept clear of the workstation, it differs from the picture at the ${off.join(', ')}.` : ''));
+  capStatus('Applied: the manikin takes this posture in the workstation, and the Checks pane scores it as placed there.' + (off.length ? ` Kept clear of the workstation, it differs from the picture at the ${off.join(', ')}.` : ''));
   capRender();
 }
 function capClear() {
@@ -14739,7 +14751,7 @@ CAPN.apply = capApply; CAPN.clear = capClear; CAPN.open = openCapture; CAPN.C = 
 window.__capture = CAPN;
 
 /* ---------------- population accommodation (POP-05, POP-06) ----------------
-   Every record of the chosen dataset is fitted to the workstation with the same rules as the Quick fit buttons,
+   Every record of the chosen dataset is fitted to the workstation with the same rules as the fit buttons,
    solved and rated with the current limits. Results are proportions accommodated per check, per screen and
    overall, with 95 % confidence intervals, plus a principal-component boundary family. */
 const POPA_GROUPS = [...new Set(CHECKS.map(c => c.group)), 'Desk objects'];
@@ -14748,7 +14760,7 @@ const POPA = {
     groups: Object.fromEntries(POPA_GROUPS.map(g => [g, g !== 'Strength'])), family: true, k: 3, p: 90 },
   last: null, base: null, busy: false, cancel: false
 };
-const POPA_SEAT = { kb: 'Fit chair to keyboard: home row at elbow height', legs: 'Fit chair to legs: seat at popliteal height plus shoe', fixed: 'Seat height fixed at the current setting' };
+const POPA_SEAT = { kb: 'Fit seat to keyboard: home row at elbow height', legs: 'Fit seat to legs: seat at popliteal height plus shoe', fixed: 'Seat height fixed at the current setting' };
 function popaRules(pol, W) {
   const r = [POPA_SEAT[pol.seat] + (pol.seat !== 'fixed' ? `, within the chair's ${W.seatMin} to ${W.seatMax} mm range` : '') + '.'];
   if (pol.seat !== 'fixed') r.push(pol.footrest ? 'Footrest provided where the feet do not reach the floor.' : 'No footrest.');
@@ -15000,7 +15012,7 @@ function bindPopa() {
     else if (b.dataset.show) {
       const [pop, i] = b.dataset.show.split('|'), g = R.groups.find(x => x.pop === pop), c = g.family.cases[+i];
       S.pop = pop; $('#pop').value = pop; S.custom = { ...c.vals }; $('#popa').hidden = true; update();
-      toast(`${g.label}, boundary case ${c.label}: stature ${fmt(c.vals.stature)} mm. Use Fit chair to keyboard to set it up as the run did.`);
+      toast(`${g.label}, boundary case ${c.label}: stature ${fmt(c.vals.stature)} mm. Use Fit seat to keyboard to set it up as the run did.`);
     }
   });
 }
