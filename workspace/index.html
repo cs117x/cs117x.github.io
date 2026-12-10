@@ -654,6 +654,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
         <button role="menuitem" data-click="#csv">Your own dataset…<span class="kbd">CSV</span></button>
         <button role="menuitem" data-click="#xc-imp">CAD model…<span class="kbd">STEP · IGES · GLB</span></button>
         <button role="menuitem" data-click="#hmi-in">HMI prototype…<span class="kbd">HMI.JSON</span></button>
+        <button role="menuitem" data-click="#pnl-in">Panel…<span class="kbd">PANEL.JSON</span></button>
         <hr>
         <div class="lbl">Export</div>
         <button role="menuitem" data-click="#exp-drw">Drawing…<span class="kbd">PDF · SVG · DXF</span></button>
@@ -1077,6 +1078,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
       <p class="help">Open a project (.hfe.json) or an older setup JSON saved from this page to restore the manikin, workstation, limits and kit. A project holds the results it gave when saved, so opening it compares them with what the tool gives now.</p>
       <input class="file" type="file" id="json-in" accept=".json,application/json" hidden>
       <input class="file" type="file" id="hmi-in" accept=".json,application/json" hidden>
+      <input class="file" type="file" id="pnl-in" accept=".json,application/json" hidden>
       <div class="err" id="json-err"></div>
       <div id="prj-cmp"></div>
       <h3>Stamp on every output</h3>
@@ -1357,6 +1359,30 @@ const HFE_PROPS = (() => {
           g.add(H.limb(new H.V3(-30, 45, z), new H.V3(-6, d.grip - 30, z), 7, 7, H.M.metal));
           g.add(H.rbox(48, 60, 34, 10, H.M.kb, -2, d.grip - 6, z));
         }
+      } },
+    // helicopter flight controls: floor-mounted, so their base is the cockpit floor (base: 0)
+    'cyclic': { type: 'stick', cat: 'flight', label: 'Cyclic stick (helicopter)', d: 90, w: 90, h: 660, grip: 600, base: 'floor',
+      src: 'Typical helicopter cyclic: floor-mounted between the knees, grip about 600 mm above the floor; generic',
+      grasp: { a: [-18, 545, 0], b: [-6, 650, 0], r: 17 },
+      build: (g, H, o, d) => {
+        const boot = new H.THREE.Mesh(new H.THREE.CylinderGeometry(55, 80, 70, 24), H.M.device); boot.position.y = 35; g.add(boot);
+        g.add(H.limb(new H.V3(0, 60, 0), new H.V3(-10, 420, 0), 14, 12, H.M.metal));
+        g.add(H.limb(new H.V3(-10, 420, 0), new H.V3(-20, 530, 0), 12, 12, H.M.metal));
+        g.add(H.limb(new H.V3(-20, 530, 0), new H.V3(-8, d.h - 10, 0), 19, 17, H.M.kb));
+        g.add(H.rbox(44, 30, 40, 8, H.M.kb, -2, d.h - 6, 0));   // head with hats and trim switch
+        for (const z of [-9, 9]) { const hat = new H.THREE.Mesh(new H.THREE.CylinderGeometry(5, 5, 8, 12), H.M.ball); hat.position.set(-6, d.h + 10, z); g.add(hat); }
+        g.add(H.box(10, 22, 12, H.M.ball, 18, d.h - 40, 0));   // trigger
+      } },
+    'collective': { type: 'throttle', cat: 'flight', label: 'Collective lever (helicopter)', d: 200, w: 70, h: 520, grip: 470, base: 'floor',
+      src: 'Typical helicopter collective: a lever beside the seat on the left, pivoted behind, with a twist grip and a switch box at its head; generic',
+      // the grip lies along the lever, which rises gently forwards from its pivot behind the item's origin
+      grasp: { a: [-120, 452, 0], b: [40, 478, 0], r: 20 },
+      build: (g, H, o, d) => {
+        g.add(H.rbox(220, 300, 90, 12, H.M.device, -560, 150, 0));   // pivot housing beside the seat
+        g.add(H.limb(new H.V3(-560, 300, 0), new H.V3(-120, 452, 0), 15, 15, H.M.metal));
+        g.add(H.limb(new H.V3(-130, 450, 0), new H.V3(45, 479, 0), 21, 21, H.M.kb));   // twist grip
+        g.add(H.rbox(80, 60, 70, 10, H.M.device, 85, 488, 0));   // switch box
+        for (const z of [-16, 16]) { const sw = new H.THREE.Mesh(new H.THREE.CylinderGeometry(4, 4, 14, 10), H.M.ball); sw.position.set(95, 524, z); g.add(sw); }
       } },
     // ---------------- phones, headsets and microphones ----------------
     'phone-desk': { type: 'phone', cat: 'comms', label: 'Desk phone', d: 200, w: 215, h: 90, src: 'Typical desk telephone',
@@ -1805,6 +1831,176 @@ const HFE_ENV = (() => {
     return out;
   }
 
+  /* ---------------- panel slots (ENV-15): mount points for the panel tool ----------------
+     A slot is a place on a console or in a cockpit where a physical control panel goes: an aircraft console rail, a
+     19 inch rack opening, or a free area of a console top. Templates list them as panelSlots, and the panel tool's
+     panels (hfe-lab/panel) fill them by slot id when the standard and size match. Until filled, a slot is drawn as a
+     blank plate (node env.slot.<id>).
+       { id, name, frame: 'role' | 'shell', x, y, z, w, h, yaw, tilt, standard }
+     x, y, z: the centre of the slot's face, in the role frame (repeated at every seat) or the shell frame; w × h in mm;
+     panel: optional id of an example panel (core/panel_examples.js) shown in the slot until a panel is placed there.
+     The face looks towards -X at yaw 0, like a display, and tilt leans its top away from the operator (90 = a face
+     lying flat, looking up; -90 = on an overhead console, looking down). standard: 'dzus' (aircraft console rail: 146 mm
+     wide, heights in 9.525 mm units), '19in' (482.6 mm wide, 44.45 mm rack units) or 'free'. */
+  const SLOT_STD = { dzus: { w: 146, unit: 9.525 }, '19in': { w: 482.6, unit: 44.45 } };
+  const slot = (id, name, frame, x, y, z, w, h, o = {}) => ({ id, name, frame, x, y, z, w, h, yaw: 0, tilt: 0, standard: 'free', ...o });
+  // a column of DZUS slots down a console face: heights in units, from the top of the face at (x, y) along its slope
+  function dzusColumn(prefix, name, frame, x, y, z, units, opt = {}) {
+    const { panels = [], ...o } = opt, t = (o.tilt || 0) * Math.PI / 180, out = []; let s = 0;
+    units.forEach((u, i) => {
+      const h = u * SLOT_STD.dzus.unit, c = s + h / 2;
+      // down the face: the face's "down" direction is (-sin t, -cos t) in (x, y) for a face tilted back by t
+      out.push(slot(`${prefix}${i + 1}`, `${name} ${i + 1}`, frame, Math.round(x - c * Math.sin(t)), Math.round(y - c * Math.cos(t)), z, SLOT_STD.dzus.w, Math.round(h * 10) / 10, { standard: 'dzus', ...o, ...(panels[i] ? { panel: panels[i] } : {}) }));
+      s += h + 3;
+    });
+    return out;
+  }
+  // a slot as a drawn plate (a fixture), so an empty slot shows where a panel can go
+  const slotFixture = s => ({ k: 'box', x: s.x, y: s.y, z: s.z, d: 6, h: s.h, w: s.w, yaw: s.yaw || 0, tilt: -(s.tilt || 0), mat: 'slot', deco: true, slot: s.id });
+  // move fixtures given in one frame along x (shared fixtures drawn in a seat's frame, then placed in the shell frame)
+  function shiftX(list, dx) {
+    return list.map(f => {
+      const g = { ...f };
+      if (g.k === 'prism') { if ((g.axis || 'z') === 'x') { g.a0 += dx; g.a1 += dx; } else g.pts = g.pts.map(([u, v]) => [u + dx, v]); }
+      else if (g.k === 'plate') { if (g.axis === 'x') g.at += dx; else g.pts = g.pts.map(([u, v]) => [u + dx, v]); }
+      else if (g.k === 'tube' || g.k === 'poly') g.pts = g.pts.map(([x, y, z]) => [x + dx, y, z]);
+      else g.x = (g.x || 0) + dx;
+      return g;
+    });
+  }
+  // { k: 'poly', pts: [[x, y, z], ...], mat }: a flat polygon in 3D, seen from the side its points run anticlockwise
+  // round (one-sided, so a wall drops out from outside and the space reads as a cutaway). Drawn only: never solid.
+  const quad = (a, b, c, d, mat, o) => ({ k: 'poly', pts: [a, b, c, d], mat, ...o });
+
+  /* ---------------- helicopter cockpit (generic, indicative) ----------------
+     A two-pilot, side-by-side cockpit of a medium utility helicopter: crashworthy seats, a cyclic between each pilot's
+     knees and a collective lever beside the seat on the left, yaw pedals, an instrument panel with two multifunction
+     displays for each pilot and a shared centre display, a glareshield, the centre pedestal and overhead console with
+     aircraft console rails (DZUS) for panels, chin windows, a large windscreen with a centre post, and crew doors with
+     windows. Original, generic design: proportions follow public guidance on rotorcraft crew stations (MIL-STD-1333,
+     MIL-STD-1472, Def Stan 00-970 Part 7) and public photographs of the class in general; it copies no aircraft.
+     RK: the seat centres (shell z), and the panel near face (x = 0 in each seat's frame) placed in the shell at RK.x0. */
+  const RK = { seatZ: 560, halfW: 1080, roof: 1780, back: -1650, panTop: 880, panLow: 580, pedW: 150, x0: 250 };
+  const ROTOR_SLOTS = [
+    // centre pedestal top: two columns of console rails, sloping down and back between the seats (shell frame)
+    ...dzusColumn('ped-l', 'Pedestal, left column', 'shell', RK.x0 - 215, 645, -76, [16, 16, 12, 12], { tilt: 84, panels: ['dzus-com', 'dzus-nav', 'dzus-ics', 'dzus-xpdr'] }),
+    ...dzusColumn('ped-r', 'Pedestal, right column', 'shell', RK.x0 - 215, 645, 76, [16, 16, 12, 12], { tilt: 84, panels: ['dzus-com', 'dzus-dlink', 'dzus-ics', 'dzus-light'] }),
+    // overhead console: two columns on its underside, looking down at the pilots, from the back forwards
+    ...dzusColumn('ovh-l', 'Overhead, left column', 'shell', RK.x0 - 935, RK.roof - 204, -76, [12, 16, 16, 12], { tilt: -90, panels: ['dzus-elec', 'dzus-fuel', 'dzus-eng', 'dzus-ice'] }),
+    ...dzusColumn('ovh-r', 'Overhead, right column', 'shell', RK.x0 - 935, RK.roof - 204, 76, [12, 16, 16, 12], { tilt: -90, panels: ['dzus-light', 'dzus-blank', 'dzus-blank', 'dzus-elec'] }),
+    // each pilot's lower instrument panel, below the displays (role frame)
+    slot('lower', 'Lower instrument panel', 'role', -4, 615, 0, 380, 60, { standard: 'free', panel: 'heli-lower' })
+  ];
+  function rotorCockpit() {
+    // the shared structure, drawn in the frame of a seat's panel (x = 0 at the panel's near face), z across the cockpit
+    const out = [], { halfW: Wz, roof, back, panTop, panLow, pedW } = RK;
+    // floor sill, crew doors (lower skin, window and frame) and the rear bulkhead with the opening into the cabin
+    const doorLow = [[back, 0], [300, 0], [300, panLow], [back, panLow]];
+    out.push({ k: 'plate', axis: 'z', at: -Wz, face: 1, pts: doorLow, mat: 'cockpit', deco: true }, { k: 'plate', axis: 'z', at: Wz, face: -1, pts: doorLow, mat: 'cockpit', deco: true });
+    for (const s of [-1, 1]) {
+      const z = s * Wz, zi = s * (Wz - 4);
+      out.push(quad(...(s < 0 ? [[back + 120, panLow, zi], [180, panLow, zi], [-20, roof - 80, zi], [back + 120, roof - 80, zi]] : [[back + 120, panLow, zi], [back + 120, roof - 80, zi], [-20, roof - 80, zi], [180, panLow, zi]]), 'glass'));
+      out.push({ k: 'tube', pts: [[back + 100, panLow, z], [200, panLow, z], [-10, roof - 60, z], [back + 100, roof - 60, z], [back + 100, panLow, z]], r: 22, mat: 'cockpit2', deco: true });
+      out.push({ k: 'tube', pts: [[-420, panLow + 10, z], [-420, roof - 70, z]], r: 18, mat: 'cockpit2', deco: true });   // door's window divider
+      out.push({ k: 'box', x: -700, y: 980, z: s * (Wz - 40), d: 160, h: 40, w: 30, mat: 'yellow', deco: true });   // door jettison handle
+    }
+    for (const [z0, z1] of [[-Wz, -380], [380, Wz]]) out.push({ k: 'plate', axis: 'x', at: back, face: 1, pts: [[z0, 0], [z1, 0], [z1, roof], [z0, roof]], mat: 'cockpit', deco: true });
+    out.push({ k: 'plate', axis: 'x', at: back, face: 1, pts: [[-380, 1500], [380, 1500], [380, roof], [-380, roof]], mat: 'cockpit', deco: true });
+    // roof, seen from below only
+    out.push(quad([0, roof, -Wz], [0, roof, Wz], [back, roof, Wz], [back, roof, -Wz], 'cockpit'));
+    // instrument panel's centre section (the seats' panels are the workstation's), the panels outboard to the doors,
+    // and the glareshield over the full width
+    out.push({ k: 'box', x: 150, y: (panTop + 420) / 2, z: 0, d: 300, h: panTop - 420, w: 2 * pedW, mat: 'cockpit' });
+    for (const s of [-1, 1]) out.push({ k: 'box', x: 120, y: (panTop + panLow) / 2, z: s * (Wz - 50), d: 240, h: panTop - panLow, w: 100, mat: 'cockpit' });
+    out.push({ k: 'prism', axis: 'z', a0: -Wz, a1: Wz, pts: [[-70, panTop + 25], [-60, panTop], [330, panTop], [330, panTop + 50], [40, panTop + 40]], mat: 'black' });
+    // centre pedestal between the seats: its top slopes down and back from the panel
+    out.push({ k: 'prism', axis: 'z', a0: -pedW, a1: pedW, pts: [[300, 0], [300, 420], [80, 660], [-200, 640], [-900, 560], [-900, 0]], mat: 'cockpit' });
+    out.push({ k: 'box', x: -760, y: 575, z: 0, d: 200, h: 20, w: 2 * pedW - 30, mat: 'black', deco: true });   // stowage tray
+    // overhead console hanging from the roof between the pilots
+    out.push({ k: 'prism', axis: 'z', a0: -175, a1: 175, pts: [[-80, roof], [-80, roof - 60], [-260, roof - 200], [-950, roof - 200], [-950, roof]], mat: 'cockpit' });
+    // nose: the lower skin under the panel with the chin windows ahead of each pilot's pedals
+    out.push({ k: 'prism', axis: 'z', a0: -Wz, a1: Wz, pts: [[300, 0], [900, 0], [900, 40], [300, 40]], mat: 'cockpit', deco: true });
+    for (const s of [-1, 1]) {
+      const za = s * (RK.seatZ - 300), zb = s * (RK.seatZ + 300), lo = [[300, 40], [820, 330]];
+      const P = (u, z) => [u[0], u[1], z];
+      out.push(quad(...(s < 0 ? [P(lo[0], zb), P(lo[1], zb), P(lo[1], za), P(lo[0], za)] : [P(lo[0], za), P(lo[1], za), P(lo[1], zb), P(lo[0], zb)]), 'glass'));
+      out.push({ k: 'tube', pts: [P(lo[0], za), P(lo[1], za), P(lo[1], zb), P(lo[0], zb), P(lo[0], za)], r: 14, mat: 'cockpit2', deco: true });
+    }
+    // nose: the avionics bay ahead of the panel, under the coaming that runs from the glareshield to the windscreen
+    out.push({ k: 'prism', axis: 'z', a0: -Wz + 30, a1: Wz - 30, pts: [[300, 380], [820, 330], [640, panTop + 60], [330, panTop + 50], [300, panTop]], mat: 'cockpit2', deco: true });
+    // windscreen: two large panes either side of a centre post, from the nose up to the roof, and its frame
+    const wsB = [640, panTop + 60], wsT = [0, roof];
+    out.push(quad([wsB[0], wsB[1], 30], [wsB[0], wsB[1], Wz], [wsT[0], wsT[1], Wz], [wsT[0], wsT[1], 30], 'glass'), quad([wsB[0], wsB[1], -Wz], [wsB[0], wsB[1], -30], [wsT[0], wsT[1], -30], [wsT[0], wsT[1], -Wz], 'glass'));
+    out.push({ k: 'tube', pts: [[wsB[0], wsB[1], 0], [wsT[0], wsT[1], 0]], r: 32, mat: 'cockpit2', deco: true });
+    out.push({ k: 'tube', pts: [[wsB[0], wsB[1], -Wz], [wsB[0], wsB[1], Wz]], r: 26, mat: 'cockpit2', deco: true }, { k: 'tube', pts: [[wsT[0], wsT[1], -Wz], [wsT[0], wsT[1], Wz]], r: 26, mat: 'cockpit2', deco: true });
+    for (const s of [-1, 1]) out.push({ k: 'tube', pts: [[wsB[0], wsB[1], s * Wz], [300, panLow, s * Wz]], r: 24, mat: 'cockpit2', deco: true }, { k: 'tube', pts: [[wsB[0], wsB[1], s * Wz], [wsT[0], wsT[1], s * Wz]], r: 26, mat: 'cockpit2', deco: true });
+    // wet compass on the centre post and the centre display between the pilots' panels
+    out.push({ k: 'box', x: 470, y: panTop + 300, z: 0, d: 70, h: 70, w: 80, mat: 'black', deco: true });
+    out.push(disp(8.4, '3:4', { x: -14, y: panTop - 170, z: 0, yaw: 0, tilt: 10 }));
+    return out;
+  }
+  // panel details at each pilot's seat (role frame): caution and warning lights over the displays, master caution and
+  // warning buttons, a standby instrument, a clock and a row of switches below the displays
+  function rotorPanel() {
+    const out = [], y = RK.panTop;
+    // the panel's face over the workstation's panel, in the cockpit's grey
+    out.push({ k: 'box', x: 125, y: (RK.panTop + RK.panLow) / 2, z: 0, d: 252, h: RK.panTop - RK.panLow + 2, w: 804, mat: 'cockpit' });
+    out.push({ k: 'box', x: -6, y: y - 26, z: 0, d: 6, h: 24, w: 300, mat: 'lcd', deco: true });
+    for (const [z, m] of [[-195, 'yellow'], [195, 'red']]) out.push({ k: 'box', x: -10, y: y - 26, z, d: 14, h: 30, w: 46, mat: m, deco: true });
+    out.push({ k: 'cyl', axis: 'x', x: -10, y: 760, z: 330, len: 18, r: 46, mat: 'cockpit2', deco: true }, { k: 'cyl', axis: 'x', x: -20, y: 760, z: 330, len: 4, r: 38, mat: 'lcd', deco: true });
+    out.push({ k: 'cyl', axis: 'x', x: -8, y: 760, z: -330, len: 14, r: 30, mat: 'black', deco: true });
+    for (let i = 0; i < 7; i++) out.push({ k: 'cyl', axis: 'x', x: -14, y: 660, z: -270 + i * 30, len: 22, r: 3, mat: 'metal', deco: true });
+    return out;
+  }
+
+  /* ---------------- air traffic control tower cab (generic, indicative) ----------------
+     An octagonal glazed cab on top of a control tower: windows that lean out at the top (15°, to throw reflections
+     down and away from the controllers' eyes), thin mullions at the corners, low consoles round the windows so a
+     seated controller sees over them to the ground, sun blinds, the stair head, and a supervisor's position behind.
+     Generic and indicative: proportions follow public guidance on tower cab design (FAA Order 6480.7, ATCT and TRACON
+     design guidelines; CAP 670, ATS safety requirements) and public photographs; it copies no tower. Shell frame. */
+  const AT = { a: 4300, sill: 960, top: 3300, lean: 15 };
+  function atcCab() {
+    const out = [], { a, sill, top } = AT, grow = (top - sill) * Math.tan(AT.lean * Math.PI / 180), c8 = Math.cos(Math.PI / 8);
+    // a point at angle th (0 = straight ahead, +x; positive towards +z) a flat distance r out from the centre
+    const at = (r, th, y) => [Math.round(r * Math.cos(th)), y, Math.round(r * Math.sin(th))];
+    for (let k = 0; k < 8; k++) {
+      const t0 = (k - 0.5) * Math.PI / 4, t1 = (k + 0.5) * Math.PI / 4, rv = a / c8, rt = (a + grow) / c8;
+      // the sill wall below the glass, the window (leaning out) and the mullion at the corner; each face seen from inside
+      out.push(quad(at(rv, t0, 0), at(rv, t1, 0), at(rv, t1, sill), at(rv, t0, sill), 'wall'));
+      out.push(quad(at(rv, t0, sill), at(rv, t1, sill), at(rt, t1, top), at(rt, t0, top), 'glass'));
+      out.push({ k: 'tube', pts: [at(rv - 10, t0, sill), at(rt - 10, t0, top)], r: 45, mat: 'cockpit2', deco: true });
+      out.push({ k: 'tube', pts: [at(rv - 30, t0, sill), at(rv - 30, t1, sill)], r: 30, mat: 'cockpit2', deco: true });   // sill ledge
+      // sun blinds: drawn part down on the faces that look towards the sun (rear and sides here)
+      if (k >= 3 && k <= 5) out.push(quad(at(rv + grow * 0.85 - 40, t1, top - 120), at(rv + grow * 0.85 - 40, t0, top - 120), at(rt - 60, t0, top - 20), at(rt - 60, t1, top - 20), 'shade'));
+    }
+    // ceiling (seen from below) and the roof's edge band; a light gun on its bracket by the front window
+    const rt = (a + grow) / c8;
+    out.push({ k: 'poly', pts: Array.from({ length: 8 }, (_, k) => at(rt, (k + 0.5) * Math.PI / 4, top)), mat: 'wall' });
+    out.push({ k: 'tube', pts: [[a - 900, top, -1600], [a - 900, top - 500, -1600]], r: 12, mat: 'metal', deco: true }, { k: 'cyl', axis: 'x', x: a - 830, y: top - 560, z: -1600, len: 260, r: 70, mat: 'black', deco: true });
+    // stair head at the rear with its guard rail; consoles on the front diagonal faces (assistant and approach liaison)
+    out.push({ k: 'box', x: -2600, y: 2, z: 0, d: 1500, h: 4, w: 1100, mat: 'black', deco: true });
+    out.push({ k: 'tube', pts: [[-1850, 1050, -550], [-3350, 1050, -550], [-3350, 1050, 550], [-1850, 1050, 550]], r: 20, mat: 'metal' });
+    for (const [x, z] of [[-1850, -550], [-3350, -550], [-3350, 550], [-1850, 550]]) out.push({ k: 'cyl', x, z, y0: 0, y1: 1050, r: 18, mat: 'metal' });
+    for (const s of [-1, 1]) {
+      const th = s * Math.PI / 4, r = a - 160 - 400, c = at(r, th, 380);
+      out.push({ k: 'box', x: c[0], y: 380, z: c[2], d: 800, h: 760, w: 2600, yaw: -s * 45, mat: 'console' });
+      for (const dz of [-700, 0, 700]) {
+        const p = at(r + 50, th, 0), u = [-Math.sin(th), Math.cos(th)];
+        out.push(disp(21.5, '16:9', { x: p[0] + u[0] * dz, y: 900, z: p[2] + u[1] * dz, yaw: -s * 45, tilt: 30 }));
+      }
+    }
+    return out;
+  }
+
+  // panel slots in the other templates: radio panels in the GCS pedestal, a sight control panel on the turret wall,
+  // the lorry's dashboard switch panel, and the ship's command position
+  const GCS_SLOTS = dzusColumn('ped', 'Pedestal rail', 'shell', 1176 - 600 + 270, 1044, -76, [16, 16, 16], { tilt: 90, panels: ['dzus-com', 'dzus-ics', 'dzus-dlink'] })
+    .concat(dzusColumn('ped', 'Pedestal rail', 'shell', 1176 - 600 + 270, 1044, 76, [16, 16, 16], { tilt: 90, panels: ['dzus-com', 'dzus-xpdr', 'dzus-light'] }).map((s, i) => ({ ...s, id: 'ped' + (i + 4), name: 'Pedestal rail ' + (i + 4) })));
+  const AFV_SLOTS = [slot('sight', 'Sight control panel', 'role', 406, 1290, 0, 220, 200, { panel: 'afv-sight' })];
+  const LORRY_SLOTS = [slot('dash', 'Dashboard switch panel', 'role', 668, 900, -480, 320, 150, { tilt: 15, panel: 'lorry-dash' })];
+  const SHIP_SLOTS = [-1, 1].map(s => slot(s < 0 ? 'cmd-l' : 'cmd-r', `Command position panel, ${s < 0 ? 'left' : 'right'}`, 'shell', 2600 - 3900 - 200, 904, s * 520, 482.6, 177.8, { standard: '19in', tilt: 80, panel: s < 0 ? 'rack-ics' : 'rack-alarm' }));
+
   const T = [
     {
       id: 'desk-workstation', name: 'Seated desk workstation', family: 'Office and general', domain: 'office', status: 'available',
@@ -1838,6 +2034,7 @@ const HFE_ENV = (() => {
         ],
         hands: { L: 'o3', R: 'o2' }
       },
+      panelSlots: GCS_SLOTS,
       roleFixtures: [
         // outboard stack of large displays, turned towards the seat
         disp(20.1, '4:3', { x: 470, y: 1180, z: -720, yaw: 38, tilt: 0 }),
@@ -1846,9 +2043,9 @@ const HFE_ENV = (() => {
         { k: 'box', x: 760, y: 1100, z: -120, d: 240, h: 2200, w: 1500, mat: 'rack' }
       ],
       fixtures: [
-        // pedestal between the seats: radios, phone, papers
+        // pedestal between the seats: radio and intercom panels on console rails in its top (panel slots)
         { k: 'box', front: 600, y: 520, z: 0, d: 560, h: 1040, w: 420, mat: 'console' },
-        { k: 'box', front: 640, y: 1080, z: 0, d: 200, h: 80, w: 210, mat: 'dark' },
+        ...GCS_SLOTS.map(slotFixture),
         // shared displays above the pedestal
         disp(20.1, '4:3', { front: 300, y: 1230, z: 0, yaw: 0, tilt: 0 }),
         disp(20.1, '4:3', { front: 300, y: 1580, z: 0, yaw: 0, tilt: -10 })
@@ -1996,7 +2193,8 @@ const HFE_ENV = (() => {
         ],
         hands: { L: 'o2', R: 'o1' }
       },
-      fixtures: [{ k: 'box', front: 3900, y: 450, z: 0, d: 900, h: 900, w: 2200, mat: 'console' }],
+      fixtures: [{ k: 'box', front: 3900, y: 450, z: 0, d: 900, h: 900, w: 2200, mat: 'console' }, ...SHIP_SLOTS.map(slotFixture)],
+      panelSlots: SHIP_SLOTS,
       checks: { now: ALL_NOW, planned: ['Passage width behind occupied seats', 'Head clearance to deckhead fittings', 'Static deck inclination (ENV-10)', 'Display legibility in low lighting'] },
       sources: ['Illustrative only: not any class of ship', 'Def Stan 00-250 and BS EN ISO 11064 for the planned checks'],
       reqs: ['ENV-07', 'ENV-08', 'ENV-10']
@@ -2022,9 +2220,10 @@ const HFE_ENV = (() => {
           objects: [{ id: 'w', type: 'wheel', model: 'wheel-lorry', x: 200, z: 0, base: 830, tilt: 60, use: 'frequent' }, lt.kb],
           hands: { L: 'w', R: 'w' }
         },
+        panelSlots: LORRY_SLOTS,
         roleFixtures: [
           // dashboard, steering column shroud and pedals
-          { k: 'box', x: 1000 - 140, y: 900, z: -300, d: 380, h: 260, w: 1500, mat: 'console' },
+          { k: 'box', x: 1000 - 140, y: 900, z: -300, d: 380, h: 260, w: 1500, mat: 'console' }, slotFixture(LORRY_SLOTS[0]),
           { k: 'box', x: 600, y: 90, z: 100, d: 50, h: 160, w: 70, mat: 'dark', tilt: 30 },
           { k: 'box', x: 600, y: 110, z: -80, d: 50, h: 160, w: 110, mat: 'dark', tilt: 30 }
         ],
@@ -2057,11 +2256,12 @@ const HFE_ENV = (() => {
         ],
         hands: { L: 'hL', R: 'hR' }
       },
+      panelSlots: AFV_SLOTS,
       roleFixtures: [
         // shelf for the hand controllers, sight eyepiece, roof hatch ring and vision blocks
         { k: 'box', x: 370, y: 640, z: 0, d: 240, h: 100, w: 440, mat: 'console' },
         { k: 'box', x: 260, y: 1210, z: 0, d: 160, h: 110, w: 120, mat: 'dark' },
-        { k: 'box', x: 560, y: 1290, z: 0, d: 300, h: 260, w: 260, mat: 'rack' },
+        { k: 'box', x: 560, y: 1290, z: 0, d: 300, h: 260, w: 260, mat: 'rack' }, slotFixture(AFV_SLOTS[0]),
         { k: 'cyl', x: -120, z: 0, y0: 1560, y1: 1580, r: 300, mat: 'dark' },
         { k: 'box', x: 780, y: 1440, z: 0, d: 20, h: 90, w: 220, mat: 'glass' }
       ],
@@ -2162,6 +2362,76 @@ const HFE_ENV = (() => {
         reqs: ['ENV-07', 'ENV-08', 'ENV-14']
       };
     })(),
+    {
+      id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
+      summary: 'Two pilots side by side in a medium utility helicopter, drawn in detail: crashworthy seats, a cyclic between each pilot’s knees and a collective beside the seat, yaw pedals, an instrument panel with two displays each and a shared centre display, the centre pedestal and overhead console with console rails for panels, chin windows, a large windscreen and crew doors. For reach to the flight controls and consoles, sightlines over the panel and through the chin windows, and head clearance.',
+      // both pilots have the same controls on the same sides (the collective always on the left), so the seats are copies,
+      // not mirror images
+      roles: [{ id: 'pilot', name: 'Pilot (right seat)', z: RK.seatZ }, { id: 'copilot', name: 'Co-pilot (left seat)', z: -RK.seatZ }],
+      // the shell is the cockpit between the doors, nose and rear bulkhead: the cockpit's own fixtures draw its walls
+      // (walls: false), and the box still bounds the body for collision. Panel near face at RK.x0 in the shell.
+      shell: { kind: 'box', internal: { length: 2300, width: 2800, height: 1850 }, ceiling: false, walls: false, frontGap: 900 },
+      stations: 'mirror',
+      ws: {
+        chair: 'crew', armrests: false, recline: 10, seatH: 400, seatMin: 350, seatMax: 480, seatDepth: 450, seatWidth: 460, seatGap: 480, footFwd: 30, footrest: 0, pedals: true, headH: 720,
+        deskSize: 'custom', deskWidth: 800, deskDepth: 250, deskH: RK.panTop, deskT: RK.panTop - RK.panLow, legroom: 250, deskStyle: 'panel',
+        // two multifunction displays in each pilot's panel, portrait, as on current utility helicopters; the HMI
+        // Builder's flight presets show on them
+        screens: { count: 2, layout: 'custom', bottom: -255, tilt: 8, list: [
+          { ...scr(10.4, '4:3', -14, -118, 0, 0), orient: 'portrait', bezel: 'mfd' }, { ...scr(10.4, '4:3', -14, 118, 0, 0), orient: 'portrait', bezel: 'mfd' },
+          scr(24, '16:10', 450, 0, 0, 0), scr(24, '16:10', 450, 0, 0, 0)] },
+        objects: [
+          { id: 'cyc', type: 'stick', model: 'cyclic', x: -390, z: 0, yaw: 0, base: 0, use: 'frequent' },
+          { id: 'col', type: 'throttle', model: 'collective', x: -600, z: -310, yaw: 0, base: 0, use: 'frequent' }
+        ],
+        hands: { L: 'col', R: 'cyc' }
+      },
+      roleFixtures: [...rotorPanel(), ...ROTOR_SLOTS.filter(s => s.frame === 'role').map(slotFixture)],
+      fixtures: [...shiftX(rotorCockpit(), RK.x0), ...ROTOR_SLOTS.filter(s => s.frame === 'shell').map(slotFixture)],
+      panelSlots: ROTOR_SLOTS,
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Over-the-nose and chin window vision from the design eye point (MIL-STD-1333, Def Stan 00-970)', 'Cyclic and collective motion envelopes against the knees and thighs', 'Reach to the pedestal and overhead panels with the harness locked', 'Crash seat stroke clearance and door transit with kit'] },
+      sources: ['Original generic design, not any aircraft type', 'Medium utility helicopter cockpits about 2.2 to 2.4 m wide at the shoulders, after public type data and photographs; all positions indicative',
+        'MIL-STD-1333 (aircrew station geometry), Def Stan 00-970 Part 7 (rotorcraft) and MIL-STD-1472 for proportions and the planned checks', 'Console rails (DZUS): panels 146 mm (5.75 in) wide in 9.525 mm (0.375 in) height units (ARINC 601 console panels)'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-15']
+    },
+    (() => {
+      const slots = [slot('hw', 'Console hardware panel (3U)', 'role', 680, 772, 420, 482.6, 133.35, { standard: '19in', tilt: 80, panel: 'rack-radio' }),
+        slot('lt', 'Lighting and signals panel', 'role', 660, 772, -420, 360, 140, { standard: 'free', tilt: 80, panel: 'atc-lighting' })];
+      return {
+        id: 'atc-tower', name: 'Air traffic control tower cab', family: 'Air: ground (aerodrome control)', domain: 'air', status: 'preview',
+        summary: 'An octagonal glazed tower cab: windows leaning out at the top, thin corner mullions, sun blinds, low consoles round the windows with displays set low so the controllers see over them, an air and a ground controller at the front, a supervisor behind and the stair head at the rear. For sightlines over the consoles and past the mullions, display placement below the sightline and reach.',
+        roles: [{ id: 'air', name: 'Air controller (front left)', z: -800 }, { id: 'ground', name: 'Ground controller (front right)', z: 800 }, { id: 'sup', name: 'Supervisor (behind)', z: 0, dx: -2600 }],
+        // the box bounds the cab for collision; the octagon's walls, windows and ceiling are fixtures (atcCab)
+        shell: { kind: 'box', internal: { length: 2 * AT.a, width: 2 * AT.a, height: AT.top }, ceiling: false, walls: false, frontGap: 160 },
+        stations: 'mirror',
+        ws: {
+          chair: 'taskHead', armrests: true,
+          deskSize: 'custom', deskWidth: 1500, deskDepth: 800, deskH: 760, deskT: 40, legroom: 450, deskStyle: 'console',
+          // displays set low and leaning back, so their tops stay under the line from the eye to the window sill: the air
+          // situation display, the electronic flight strips and the voice communications panel
+          screens: { count: 3, layout: 'custom', bottom: 0, tilt: 35, list: [
+            scr(24, '16:10', 470, 60, 0, 0, 35), { ...scr(21.5, '16:9', 330, -470, 12, 0, 62), mount: 'flush' }, { ...scr(15, '4:3', 330, 560, -15, 0, 45), mount: 'flush' },
+            scr(24, '16:10', 450, 0, 0, 0)] },
+          objects: [
+            { id: 'o1', type: 'keyboard', kb: 'tkl', x: 170, z: -80, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' },
+            { id: 'o2', type: 'tbFinger', model: 'tb-panel', x: 170, z: 300, yaw: 0, use: 'frequent' }
+          ],
+          hands: { L: 'o1', R: 'o2' }
+        },
+        roleFixtures: [
+          // binoculars and a desk microphone on the console
+          { k: 'cyl', axis: 'z', x: 700, y: 800, z: -640, len: 120, r: 30, mat: 'black', deco: true }, { k: 'cyl', axis: 'z', x: 700, y: 800, z: -560, len: 120, r: 30, mat: 'black', deco: true },
+          { k: 'cyl', x: 640, z: 720, y0: 760, y1: 780, r: 50, mat: 'black', deco: true }, { k: 'tube', pts: [[640, 780, 720], [600, 980, 720], [520, 1040, 720]], r: 6, mat: 'metal', deco: true },
+          ...slots.map(slotFixture)
+        ],
+        fixtures: atcCab(),
+        panelSlots: slots,
+        checks: { now: ALL_NOW, planned: ['Sightlines from each controller’s eye to the runway thresholds, taxiways and approaches over the consoles (FAA JO 6480.7, CAP 670)', 'Mullion obscuration of the airfield from each position', 'Reflections and glare in the glazing at night and in low sun', 'Supervisor sightlines over the front row to the airfield and to every controller'] },
+        sources: ['Original generic design, not any tower', 'FAA Order JO 6480.7 (ATCT and TRACON design policy) and CAP 670 (ATS safety requirements): glazing leaning out at the top, mullions kept thin, consoles low so displays sit under the sightline; all dimensions indicative',
+          'Console rack panels to EIA-310 (19 inch, 44.45 mm units)', 'MIL-STD-1472 and BS EN ISO 11064 for the planned checks'],
+        reqs: ['ENV-07', 'ENV-08', 'ENV-15']
+      };
+    })(),
     // planned templates (ENV-08): listed so users can see the roadmap; they cannot be loaded yet
     { id: 'vehicle-commander', name: 'Vehicle commander head out of the hatch', family: 'Land: vehicle', domain: 'land', status: 'planned',
       summary: 'The commander standing head-out of a roof hatch: head and helmet clearance, hatch transit with kit, the view over the hull. The seated turret crew are in the Armoured vehicle turret template.',
@@ -2170,12 +2440,8 @@ const HFE_ENV = (() => {
       summary: 'Driver seat, pedals, steering and vision blocks, head-out and closed-down.', checks: { planned: ['Pedal and control reach', 'Knee clearance', 'Vision blocks'] } },
     { id: 'dismounted', name: 'Doorways, steps and firing positions', family: 'Land: dismounted', domain: 'land', status: 'planned',
       summary: 'Apertures, step heights, trench and firing-step profiles, kneeling and prone positions.', checks: { planned: ['Aperture transit', 'Step heights', 'Weapon sight alignment'] } },
-    { id: 'rotary-cabin', name: 'Rotary-wing cockpit', family: 'Air: rotary wing', domain: 'air', status: 'planned',
-      summary: 'Pilot stations with cyclic and collective, pedals and the instrument panel. The cabin is in the Helicopter cabin template.', checks: { planned: ['Cyclic and collective reach', 'Pedal reach', 'Door transit with kit'] } },
     { id: 'ship-bridge', name: 'Ship’s bridge', family: 'Maritime: surface', domain: 'maritime', status: 'planned',
-      summary: 'Standing and seated bridge consoles, bridge windows and sightlines over the bow, bridge wings.', checks: { planned: ['Sightlines over the console to the horizon', 'Standing console reach', 'Window and mullion obscuration'] } },
-    { id: 'atc-tower', name: 'Air traffic control tower cab', family: 'Air: ground', domain: 'air', status: 'planned',
-      summary: 'Controller positions in a glazed tower cab: sightlines to the runway thresholds over the consoles, and glare.', checks: { planned: ['Sightlines to the airfield over the consoles', 'Glazing mullion obscuration'] } }
+      summary: 'Standing and seated bridge consoles, bridge windows and sightlines over the bow, bridge wings.', checks: { planned: ['Sightlines over the console to the horizon', 'Standing console reach', 'Window and mullion obscuration'] } }
   ];
   /* ---------------- drawing and solid shape of a fixture ----------------
      object(THREE, f, mat, opts): a THREE object for fixture f in its parent's frame, using mat(name) for materials
@@ -2204,6 +2470,12 @@ const HFE_ENV = (() => {
       m = new THREE.Mesh(new THREE.ShapeGeometry(shapeFrom(THREE, f.pts, f.axis === 'x')), m0);
       if (f.axis === 'x') { m.rotation.y = Math.PI / 2; m.position.x = f.at; m.scale.z = f.face < 0 ? -1 : 1; }
       else { m.position.z = f.at; m.scale.z = f.face < 0 ? -1 : 1; }
+    } else if (f.k === 'poly') {
+      // a flat convex polygon, as a fan of triangles from its first point
+      const P = f.pts, pos = [];
+      for (let i = 1; i < P.length - 1; i++) pos.push(...P[0], ...P[i], ...P[i + 1]);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+      m = new THREE.Mesh(g, m0);
     } else if (f.k === 'tube') {
       const P = f.pts.map(p => new THREE.Vector3(p[0], p[1], p[2]));
       if (P.length === 2) {
@@ -2262,7 +2534,7 @@ const HFE_ENV = (() => {
     if (w.hands) w.hands = { L: w.hands.R, R: w.hands.L };
     return w;
   }
-  return { list: T, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK };
+  return { list: T, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -3517,6 +3789,1040 @@ const HFE_HMI = (() => {
     parseExpr, evaluate, names, parseActions, initState, run, hit, press, visible, text, render, measure, pixelAt, fit, menuItem, setImageLoader, animated, symbol, PRESETS, addPreset };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HMI;
+
+/* ---------------- physical control panels: model, control library, checks, drawing (PNL-01 to PNL-06) ----------------
+   A panel is plain JSON (format 'hfe-lab/panel'): a front face of a standard size (a 19 inch rack panel, an aircraft
+   console rail panel, a rugged case lid or a free-size board) with physical controls and displays on it: push buttons,
+   legend switches, toggles, rockers, slide switches, rotary selectors, knobs, thumbwheels, key switches, push-pull
+   controls, indicator lamps, LCD and segment displays (or a live HMI Builder screen), meters, keypads, labels and
+   demarcation lines. The same code draws the panel in the Panel Builder (SVG) and gives Workspace Visualiser the parts
+   to build it in 3D, so what is assessed in 3D is what was built. No dependencies: it runs in the browser and is
+   unit-tested in Node (tests/panel.test.js).
+
+   Document
+     { format: 'hfe-lab/panel', version: 1, name, notes,
+       standard: '19in' | 'dzus' | 'case' | 'free',   w, h   (mm; for 19in and dzus h is a whole number of units)
+       finish:   plate colour (FINISH key),   gloved: false | true (the checks use gloved-hand values),
+       viewDist: mm, eye to panel, for label checks when Workspace Visualiser has not measured it,
+       lum:      'dim' (3.5 cd/m² or below) | 'lit' (above),
+       controls: [{ id, type, x, y, ...type properties (TYPES below) }]   x, y: centre, mm from the panel's top left corner
+       placement: { env, role, slot } | { env, role, x, y, z, yaw, tilt }  where it sits in Workspace Visualiser
+       hmi: name of the HMI Builder prototype its LCDs show (screens are named on each LCD) }
+
+   Checks (check()) compare each control's size, travel, force and spacing with MIL-STD-1472H (15 September 2020),
+   read in the public copy (Distribution A). Every limit carries its table or figure and clause. Where the standard gives
+   no value for a case (gloved separation between different kinds of control, say), the check says so and is marked to
+   be confirmed, rather than guessing. Label character heights follow MIL-STD-1472H 5.4.7 for the viewing distance. */
+const HFE_PANEL = (() => {
+  const FORMAT = 'hfe-lab/panel', VERSION = 1;
+  const SRC = 'MIL-STD-1472H';
+  const FONT = "Arial, 'Helvetica Neue', Helvetica, sans-serif";   // single quotes inside: it goes in a double-quoted attribute
+
+  /* ---------------- panel standards: sizes ----------------
+     The 19 inch rack and the aircraft console rail are long-standing published conventions (482.6 mm wide panels in
+     44.45 mm rack units; 146 mm wide console panels in 9.525 mm height steps). The same values are used by the panel
+     slots in core/environments.js (SLOT_STD), so a panel fits a slot when the standard and size match. Case lids and
+     control-room boards have no single standard: their sizes are indicative. */
+  const STANDARDS = {
+    '19in': { name: '19 inch rack panel', w: 482.6, unit: 44.45, unitName: 'U', units: [1, 2, 3, 4, 5, 6, 8, 10, 12],
+              src: '19 inch rack convention (EIA-310 and IEC 60297): 482.6 mm (19 in) panel width, 44.45 mm (1.75 in) rack unit; published dimensions, standard documents not read here' },
+    dzus:   { name: 'Aircraft console panel (DZUS rail)', w: 146, unit: 9.525, unitName: 'units of 0.375 in', units: [6, 8, 10, 12, 14, 16, 18, 20, 24],
+              src: 'Aircraft console rail convention: 146 mm (5.75 in) wide panels, heights in 9.525 mm (0.375 in) steps; published dimensions, as used by the panel slots of the environment library' },
+    case:   { name: 'Rugged case lid panel', sizes: [[300, 200], [420, 300], [500, 350], [560, 420]],
+              src: 'Indicative sizes of rugged transit case panels; not any manufacturer’s case' },
+    free:   { name: 'Free size (board, console, enclosure)', sizes: [[600, 400], [1200, 800], [2400, 1200]], src: 'Free size, set by the designer' }
+  };
+  const FINISH = { grey: { name: 'Light grey', c: '#c9cdd1', ink: '#111' }, dark: { name: 'Dark grey', c: '#4b5259', ink: '#f2f2f2' },
+    black: { name: 'Black', c: '#202326', ink: '#f2f2f2' }, green: { name: 'Olive green', c: '#4a5440', ink: '#f2f2f2' },
+    sand: { name: 'Sand', c: '#bba985', ink: '#111' }, board: { name: 'Control-room beige', c: '#d9d2bf', ink: '#111' } };
+  const COLOURS = { black: '#1b1d20', grey: '#7d858d', white: '#eef0f2', red: '#d83a2e', amber: '#f2a31b', yellow: '#f3d018', green: '#2fb35a', blue: '#2e6fd1', cyan: '#35c3e8', chrome: '#b9bec4' };
+  const colour = c => COLOURS[c] || (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : COLOURS.black);
+
+  /* ---------------- limits, as read in MIL-STD-1472H ----------------
+     [min, max] in mm, N, degrees or mN·m; null where the standard gives no bound. Each has its source. */
+  const R = (min, max, src, pref) => ({ min, max, src, pref });
+  const LIM = {
+    push: {   // Figure 14, push button (finger- or hand-operated), 5.1.4.2.1.1
+      dFinger: R(10, 25, 'Figure 14, fingertip, bare hand'), dFingerG: R(19, null, 'Figure 14, fingertip, gloved hand'),
+      dThumb: R(19, 25, 'Figure 14, thumb, bare hand'), dThumbG: R(25, null, 'Figure 14, thumb, gloved hand'),
+      dPalm: R(40, 70, 'Figure 14, palm, bare hand'), dPalmG: R(50, null, 'Figure 14, palm, gloved hand'),
+      fFinger: R(2.8, 11, 'Figure 14, resistance, single finger'), fPalm: R(2.8, 23, 'Figure 14, resistance, thumb or palm'),
+      tFinger: R(2, 6, 'Figure 14, displacement, fingertip'), tPalm: R(3, 38, 'Figure 14, displacement, thumb or palm'),
+      sep: R(13, null, 'Figure 14, separation, single finger, bare', 50), sepG: R(25, null, 'Figure 14, separation, single finger, gloved'),
+      sepSeq: R(6, null, 'Figure 14, separation, single finger sequential', 13), sepPalm: R(25, null, 'Figure 14, separation, thumb or palm', 150)
+    },
+    legend: { // Figure 17, legend switches, 5.1.4.2.1.5
+      s: R(19, null, 'Figure 17, size S1 and S2, bare hand'), sG: R(25, 38, 'Figure 17, size S1 and S2, gloved hand'),
+      bw: R(3, null, 'Figure 17, barrier width Bw (also the switch separation)'), bd: R(5, null, 'Figure 17, barrier depth Bd'),
+      t: R(3, 6, 'Figure 17, displacement, standard legend switch'), f: R(2.8, 11, 'Figure 17, resistance, standard legend switch'),
+      fVeh: R(5.6, 11, 'Figure 17 note 4, resistance in moving vehicles'), lines: R(null, 3, '5.1.4.2.1.5.7, legend plate lines of lettering')
+    },
+    toggle: { // Figure 16, toggle switches, 5.1.4.2.1.4
+      L: R(13, 50, 'Figure 16, arm length, bare finger'), LG: R(38, 50, 'Figure 16, arm length, heavy handwear'), D: R(3, 25, 'Figure 16, control tip'),
+      a2: R(30, 80, 'Figure 16, displacement between positions, two positions'), a3: R(17, 40, 'Figure 16, displacement between positions, three positions', 25),
+      sep: R(19, null, 'Figure 16, separation, single finger, normal', 50), sepLock: R(25, null, 'Figure 16, separation, lever lock switch', 50),
+      sepSeq: R(13, null, 'Figure 16, separation, single finger sequential', 25), lift: R(null, 13, '5.1.4.2.1.4.2.2, lift-to-unlock resistance (N)')
+    },
+    rocker: { // Figure 18, rocker switches, 5.1.4.2.1.6 (separation centre to centre)
+      W: R(6, null, 'Figure 18, width'), L: R(13, null, 'Figure 18, length'), H: R(3, null, 'Figure 18, depressed height'), A: R(30, null, 'Figure 18, angle'),
+      f: R(2.8, 11, 'Figure 18, resistance'), sep: R(19, null, 'Figure 18, separation centre to centre, bare hand'), sepG: R(32, null, 'Figure 18, separation centre to centre, gloved hand')
+    },
+    slide: { // Figure 19, slide switches, 5.1.4.2.1.7
+      H: R(6, null, 'Figure 19, actuator height, bare finger'), HG: R(13, null, 'Figure 19, actuator height, heavy handwear'), W: R(6, 25, 'Figure 19, actuator width'),
+      sep: R(19, null, 'Figure 19, separation, single finger operation', 50)
+    },
+    rotary: { // Figure 6, discrete rotary selector switch, 5.1.4.1.1.1
+      L: R(25, 100, 'Figure 6, length'), W: R(null, 25, 'Figure 6, width'), H: R(16, 75, 'Figure 6, depth'), torque: R(115, 680, 'Figure 6, resistance (mN·m)'),
+      a: R(15, 40, 'Figure 6, displacement between positions, for performance'), aBlind: R(30, 90, 'Figure 6, displacement, when large separation or blind positioning is required'),
+      sep: R(25, null, 'Figure 6, separation, one hand random', 50), sep2: R(75, null, 'Figure 6, separation, two-handed operation', 125),
+      pos: R(null, 24, '5.1.4.1.1.1.4.1, positions on a switch constantly visible to the user'), posHidden: R(null, 12, '5.1.4.1.1.1.4, positions on a switch not visible in normal operation')
+    },
+    knob: {   // Figure 10, knobs, 5.1.4.1.2.1
+      tipD: R(10, 100, 'Figure 10, fingertip grasp, diameter'), tipH: R(13, 25, 'Figure 10, fingertip grasp, height'),
+      encD: R(25, 75, 'Figure 10, thumb and finger encircled, diameter'), encH: R(13, 25, 'Figure 10, thumb and finger encircled, height'),
+      palmD: R(38, 75, 'Figure 10, palm grasp, diameter'), palmL: R(75, null, 'Figure 10, palm grasp, length'),
+      torqueS: R(null, 32, 'Figure 10, torque, knobs of 25 mm diameter or less (mN·m)'), torqueL: R(null, 42, 'Figure 10, torque, knobs over 25 mm diameter (mN·m)'),
+      sep: R(25, null, 'Figure 10, separation, one hand individually', 50), sep2: R(50, null, 'Figure 10, separation, two hands simultaneously', 125)
+    },
+    ganged: { // Figure 11, ganged knobs, 5.1.4.1.2.2
+      H1: R(16, null, 'Figure 11, two-knob assembly, H1'), H2: R(13, null, 'Figure 11, two-knob assembly, H2'), D1: R(13, null, 'Figure 11, two-knob assembly, D1'), D2: R(22, 100, 'Figure 11, two-knob assembly, D2'),
+      sep: R(25, null, 'Figure 11, separation, one hand individually, bare', 50), sepG: R(63, null, 'Figure 11, separation, one hand individually, gloved', 90)
+    },
+    thumb: {  // Figure 8, discrete thumbwheel control, 5.1.4.1.1.3
+      D: R(29, 75, 'Figure 8, diameter'), L: R(11, 19, 'Figure 8, trough distance'), W: R(3, null, 'Figure 8, width'), H: R(3, 6, 'Figure 8, depth'),
+      sep: R(10, null, 'Figure 8, separation'), f: R(1.7, 5.6, 'Figure 8, resistance')
+    },
+    key: {    // Figure 7, key-operated switches, 5.1.4.1.1.2
+      H: R(13, 75, 'Figure 7, key height'), a: R(30, 90, 'Figure 7, displacement'), torque: R(115, 680, 'Figure 7, resistance (mN·m)')
+    },
+    pushpull: { // Table X, push-pull controls, 5.1.4.2.1.8
+      D: R(19, null, 'Table X, knob diameter'), C: R(25, null, 'Table X, clearance (add 13 mm for gloved hand)'), t: R(12, 38, 'Table X, displacement 25 ± 13 mm'),
+      sep: R(35, null, 'Table X, space between (add 13 mm for gloved hand)')
+    },
+    label: {  // 5.4.7, label characters
+      min: R(0.004, null, '5.4.7.1, character height at least 4.4 mrad (15 minutes of arc): viewing distance × 0.004'),
+      pref: R(0.006, null, '5.4.7.1, preferred 5.8 mrad (20 minutes of arc): viewing distance × 0.006'),
+      lines: R(null, 3, '5.1.4.2.1.5.7')
+    }
+  };
+  // Table XIX: minimum character height (mm) at 710 mm, for luminance at or below 3.5 cd/m² (dim) and above (lit);
+  // scaled by D / 710 for other distances
+  const TABLE_XIX = { variable: { dim: 5, lit: 3, name: 'critical markings with a variable position (numerals on counters)' },
+    critical: { dim: 4, lit: 2.5, name: 'critical markings with a fixed position (controls, fixed scales, emergency instructions)' },
+    routine: { dim: 2.5, lit: 2.5, name: 'non-critical markings (identification labels, routine instructions)' } };
+  // Table III: minimum edge-to-edge separation between different kinds of control, one hand, bare hand (mm)
+  const T3 = ['toggle', 'push', 'cont', 'sel', 'thumb'];
+  const TABLE_III = {
+    toggle: { push: 13, cont: 19, sel: 19, thumb: 13 }, push: { toggle: 13, cont: 13, sel: 13, thumb: 13 },
+    cont: { toggle: 19, push: 13, sel: 25, thumb: 19 }, sel: { toggle: 19, push: 13, cont: 25, thumb: 19 }, thumb: { toggle: 13, push: 13, cont: 19, sel: 19 }
+  };
+  const T3_NAME = { toggle: 'toggle switches', push: 'push buttons', cont: 'continuous rotary controls', sel: 'rotary selector switches', thumb: 'discrete thumbwheel controls' };
+
+  /* ---------------- control types ----------------
+     props: what the Builder's inspector edits. kind: text, num, select, bool, colour, lines.
+     cat: the Table III column the control is spaced as (null: not a control, not spaced). catNote: when that is a reading
+     of the table (a rocker spaced as a toggle switch, say), the note says so. fp(c): the footprint on the panel used for
+     spacing and overlap, a circle { r } or a rectangle { w, h }, centred on the control. */
+// connector kinds: round ones use the shell diameter d, the others a body w x h; typical body sizes as defaults
+  const CONNECTORS = {
+    circular: { name: 'Circular (bayonet or threaded)', round: true, d: 25 }, bnc: { name: 'BNC', round: true, d: 14.5 },
+    dsub: { name: 'D-sub', w: 31, h: 12.5 }, usb: { name: 'USB-A', w: 14, h: 7 }, rj45: { name: 'RJ45', w: 16, h: 14 }, power: { name: 'Mains inlet', w: 28, h: 22 }
+  };
+  // MIL-STD-1472H 5.9.14.7.2 and 5.9.14.7.3: spacing between adjacent connectors, from their outermost parts (5.9.14.7.4)
+  const CONN_SPACING = {
+    'bare fingers': { min: 25, src: '5.9.14.7.2' }, 'gloved fingers': { min: 32, src: '5.9.14.7.3' },
+    'gloved, gripped firmly': { min: 64, src: '5.9.14.7.3' }, 'mittens': { min: 75, src: '5.9.14.7.3' }
+  };
+  const connHand = (doc, c) => (CONN_SPACING[c.hand] ? c.hand : doc.gloved ? 'gloved fingers' : 'bare fingers');
+  // a connector's kind and size: its own figures, or the kind's typical ones where it leaves them blank
+  const conn = c => { const K = CONNECTORS[c.kind] || CONNECTORS.circular; return { ...K, d: +c.d > 0 ? +c.d : K.d, w: +c.w > 0 ? +c.w : K.w, h: +c.h > 0 ? +c.h : K.h }; };
+  const P = (k, label, kind, opt) => ({ k, label, kind, ...(opt || {}) });
+  const LBL = [P('label', 'Label', 'text'), P('labelSize', 'Label character height (mm)', 'num'), P('labelPos', 'Label', 'select', { opts: ['above', 'below', 'none'] }), P('critical', 'Critical marking', 'bool')];
+  const CLR = Object.keys(COLOURS);
+  const TYPES = {
+    push:    { name: 'Push button', group: 'Push buttons', cat: 'push', def: { d: 13, travel: 4, force: 5, operator: 'finger', colour: 'black', guard: 'none', legend: '', label: 'BUTTON', labelSize: 4.5, labelPos: 'above' },
+               props: [P('d', 'Diameter (mm)', 'num'), P('travel', 'Travel (mm)', 'num'), P('force', 'Force (N)', 'num'), P('operator', 'Pressed with', 'select', { opts: ['finger', 'thumb', 'palm'] }),
+                       P('colour', 'Colour', 'colour'), P('guard', 'Guard', 'select', { opts: ['none', 'ring', 'cover'] }), P('legend', 'Text on the cap', 'text'), ...LBL],
+               fp: c => ({ r: c.d / 2 + (c.guard === 'ring' ? 4 : 0) }) },
+    legend:  { name: 'Legend switch', group: 'Push buttons', cat: 'push', catNote: 'a legend switch is spaced as a push button (Table III note 2: push buttons not separated by barriers)',
+               def: { s: 19, travel: 4, force: 5, lines: ['ARM'], lit: 'green', barrier: false, bw: 3, bd: 5, label: '', labelSize: 3, labelPos: 'none' },
+               props: [P('s', 'Size (mm, square)', 'num'), P('travel', 'Travel (mm)', 'num'), P('force', 'Force (N)', 'num'), P('lines', 'Legend (one line each)', 'lines'),
+                       P('lit', 'Lit colour', 'colour'), P('barrier', 'Barriers', 'bool'), P('bw', 'Barrier width (mm)', 'num'), P('bd', 'Barrier depth (mm)', 'num'), ...LBL],
+               fp: c => ({ w: c.s + (c.barrier ? 2 * c.bw : 0), h: c.s + (c.barrier ? 2 * c.bw : 0) }) },
+    estop:   { name: 'Emergency stop', group: 'Push buttons', cat: 'push', catNote: 'a palm button is spaced as a push button (Table III)',
+               def: { d: 40, collar: 70, travel: 10, force: 15, label: 'EMERGENCY STOP', labelSize: 5, labelPos: 'below', critical: true },
+               props: [P('d', 'Head diameter (mm)', 'num'), P('collar', 'Yellow collar (mm)', 'num'), P('travel', 'Travel (mm)', 'num'), P('force', 'Force (N)', 'num'), ...LBL],
+               fp: c => ({ r: c.d / 2 }) },
+    toggle:  { name: 'Toggle switch', group: 'Switches', cat: 'toggle', def: { arm: 19, tip: 6, positions: 2, angle: 40, guard: 'none', orient: 'vertical', heavy: false, upText: 'ON', downText: 'OFF', label: 'TOGGLE', labelSize: 4.5, labelPos: 'above' },
+               props: [P('arm', 'Arm length (mm)', 'num'), P('tip', 'Tip diameter (mm)', 'num'), P('positions', 'Positions', 'select', { opts: [2, 3] }), P('angle', 'Throw between positions (°)', 'num'),
+                       P('guard', 'Guard', 'select', { opts: ['none', 'channel', 'cover', 'lever lock'] }), P('orient', 'Moves', 'select', { opts: ['vertical', 'horizontal'] }),
+                       P('upText', 'Up (or right) marking', 'text'), P('downText', 'Down (or left) marking', 'text'), ...LBL],
+               fp: c => ({ r: Math.max(c.tip / 2, 6) }) },
+    rocker:  { name: 'Rocker switch', group: 'Switches', cat: 'toggle', catNote: 'Table III has no rocker column: spaced as a toggle switch, and centre to centre by Figure 18',
+               def: { w: 13, l: 25, depress: 3, angle: 30, force: 5, orient: 'vertical', upText: 'ON', downText: 'OFF', label: 'ROCKER', labelSize: 4.5, labelPos: 'above' },
+               props: [P('w', 'Width (mm)', 'num'), P('l', 'Length (mm)', 'num'), P('depress', 'Depressed height (mm)', 'num'), P('angle', 'Angle (°)', 'num'), P('force', 'Force (N)', 'num'),
+                       P('orient', 'Rocks', 'select', { opts: ['vertical', 'horizontal'] }), P('upText', 'Upper wing marking', 'text'), P('downText', 'Lower wing marking', 'text'), ...LBL],
+               fp: c => (c.orient === 'horizontal' ? { w: c.l, h: c.w } : { w: c.w, h: c.l }) },
+    slide:   { name: 'Slide switch', group: 'Switches', cat: 'toggle', catNote: 'Table III has no slide switch column: spaced as a toggle switch',
+               def: { h: 8, w: 8, travel: 16, positions: 2, orient: 'vertical', label: 'SLIDE', labelSize: 4.5, labelPos: 'above' },
+               props: [P('h', 'Actuator height (mm)', 'num'), P('w', 'Actuator width (mm)', 'num'), P('travel', 'Travel (mm)', 'num'), P('positions', 'Positions', 'num'),
+                       P('orient', 'Slides', 'select', { opts: ['vertical', 'horizontal'] }), ...LBL],
+               fp: c => (c.orient === 'horizontal' ? { w: c.travel + c.w, h: c.w + 4 } : { w: c.w + 4, h: c.travel + c.w }) },
+    rotary:  { name: 'Rotary selector', group: 'Rotary', cat: 'sel', def: { L: 32, W: 12, H: 20, positions: ['OFF', 'STBY', 'ON', 'TEST'], step: 30, blind: false, hidden: false, label: 'MODE', labelSize: 4.5, labelPos: 'above' },
+               props: [P('L', 'Knob length (mm)', 'num'), P('W', 'Knob width (mm)', 'num'), P('H', 'Knob depth (mm)', 'num'), P('positions', 'Positions (one a line)', 'lines'), P('step', 'Angle between positions (°)', 'num'),
+                       P('blind', 'Set by feel (blind)', 'bool'), P('hidden', 'Not visible in normal operation', 'bool'), ...LBL],
+               fp: c => ({ r: c.L / 2 }) },
+    knob:    { name: 'Knob', group: 'Rotary', cat: 'cont', def: { d: 25, h: 16, grasp: 'fingertip', skirt: false, pointer: true, torque: 25, label: 'LEVEL', labelSize: 4.5, labelPos: 'above' },
+               props: [P('d', 'Diameter (mm)', 'num'), P('h', 'Height (mm)', 'num'), P('grasp', 'Grasp', 'select', { opts: ['fingertip', 'encircled', 'palm'] }), P('torque', 'Torque (mN·m)', 'num'),
+                       P('skirt', 'Skirt with scale', 'bool'), P('pointer', 'Pointer mark', 'bool'), ...LBL],
+               fp: c => ({ r: c.d / 2 + (c.skirt ? 6 : 0) }) },
+    ganged:  { name: 'Concentric knobs', group: 'Rotary', cat: 'cont', def: { d1: 13, h1: 16, d2: 25, h2: 13, label: 'FREQ', labelSize: 4.5, labelPos: 'above' },
+               props: [P('d1', 'Front knob diameter D1 (mm)', 'num'), P('h1', 'Front knob height H1 (mm)', 'num'), P('d2', 'Rear knob diameter D2 (mm)', 'num'), P('h2', 'Rear knob height H2 (mm)', 'num'), ...LBL],
+               fp: c => ({ r: c.d2 / 2 }) },
+    thumb:   { name: 'Thumbwheel', group: 'Rotary', cat: 'thumb', def: { D: 30, w: 8, depth: 4, trough: 12, digits: 3, value: '000', label: 'CODE', labelSize: 4.5, labelPos: 'above' },
+               props: [P('D', 'Wheel diameter (mm)', 'num'), P('w', 'Wheel width (mm)', 'num'), P('depth', 'Trough depth (mm)', 'num'), P('trough', 'Trough distance (mm)', 'num'),
+                       P('digits', 'Wheels side by side', 'num'), P('value', 'Digits shown', 'text'), ...LBL],
+               fp: c => ({ w: c.digits * c.w + (c.digits - 1) * 10 + 6, h: c.D * 0.55 }) },
+    key:     { name: 'Key switch', group: 'Rotary', cat: 'sel', catNote: 'Table III has no key switch column: spaced as a rotary selector switch',
+               def: { head: 22, angle: 45, positions: ['OFF', 'ON'], label: 'MASTER', labelSize: 4.5, labelPos: 'above' },
+               props: [P('head', 'Key head height (mm)', 'num'), P('angle', 'Turn between positions (°)', 'num'), P('positions', 'Positions (one a line)', 'lines'), ...LBL],
+               fp: c => ({ r: Math.max(c.head, 18) / 2 + 2 }) },
+    pushpull:{ name: 'Push-pull control', group: 'Rotary', cat: 'push', catNote: 'Table III has no push-pull column: spaced as a push button, and by Table X',
+               def: { d: 19, travel: 25, label: 'PULL', labelSize: 4.5, labelPos: 'above' },
+               props: [P('d', 'Knob diameter (mm)', 'num'), P('travel', 'Travel between positions (mm)', 'num'), ...LBL],
+               fp: c => ({ r: c.d / 2 }) },
+    lamp:    { name: 'Indicator lamp', group: 'Indicators', cat: null, def: { d: 10, colour: 'green', on: true, text: '', label: 'PWR', labelSize: 4.5, labelPos: 'below' },
+               props: [P('d', 'Lens diameter (mm)', 'num'), P('colour', 'Colour', 'colour'), P('on', 'Shown lit', 'bool'), P('text', 'Text on the lens', 'text'), ...LBL],
+               fp: c => ({ r: c.d / 2 + 2 }) },
+    lcd:     { name: 'Display window', group: 'Indicators', cat: null, def: { w: 100, h: 40, kind: 'lcd', text: ['FREQ 243.000', 'CH 12'], digits: '0000', glow: 'green', screen: '', textSize: 5, label: '', labelSize: 3.5, labelPos: 'none' },
+               props: [P('w', 'Width (mm)', 'num'), P('h', 'Height (mm)', 'num'), P('kind', 'Kind', 'select', { opts: ['lcd', 'segment', 'hmi'] }), P('text', 'Text lines (LCD)', 'lines'),
+                       P('digits', 'Digits (segment)', 'text'), P('glow', 'Colour', 'colour'), P('textSize', 'Character height (mm)', 'num'), P('screen', 'HMI Builder screen id', 'text'), ...LBL],
+               fp: c => ({ w: c.w + 8, h: c.h + 8 }) },
+    meter:   { name: 'Meter', group: 'Indicators', cat: null, def: { d: 60, min: 0, max: 100, value: 40, unit: '%', label: 'LOAD', labelSize: 4.5, labelPos: 'below' },
+               props: [P('d', 'Diameter (mm)', 'num'), P('min', 'Scale from', 'num'), P('max', 'Scale to', 'num'), P('value', 'Value shown', 'num'), P('unit', 'Unit', 'text'), ...LBL],
+               fp: c => ({ r: c.d / 2 + 3 }) },
+    keypad:  { name: 'Keypad', group: 'Indicators', cat: null, def: { rows: 4, cols: 3, key: 12, pitch: 19, keys: '1 2 3 4 5 6 7 8 9 CLR 0 ENT', label: '', labelSize: 4.5, labelPos: 'none' },
+               props: [P('rows', 'Rows', 'num'), P('cols', 'Columns', 'num'), P('key', 'Key size (mm)', 'num'), P('pitch', 'Key pitch (mm)', 'num'), P('keys', 'Key legends (separated by spaces)', 'text'), ...LBL],
+               fp: c => ({ w: (c.cols - 1) * c.pitch + c.key + 6, h: (c.rows - 1) * c.pitch + c.key + 6 }) },
+    label:   { name: 'Label', group: 'Marking', cat: null, def: { text: 'LABEL', size: 4, bold: true, critical: false, colour: '' },
+               props: [P('text', 'Text', 'text'), P('size', 'Character height (mm)', 'num'), P('bold', 'Bold', 'bool'), P('critical', 'Critical marking', 'bool'), P('colour', 'Colour (blank: plate marking colour)', 'text')],
+               fp: c => ({ w: Math.max(4, String(c.text || '').length * c.size * 0.72), h: c.size * 1.2 }) },
+    line:    { name: 'Demarcation line', group: 'Marking', cat: null, def: { w: 120, h: 60, stroke: 1, colour: '', title: 'GROUP' },
+               props: [P('w', 'Width (mm)', 'num'), P('h', 'Height (mm)', 'num'), P('stroke', 'Line width (mm)', 'num'), P('title', 'Title on the line', 'text'), P('colour', 'Colour (blank: plate marking colour)', 'text')],
+               fp: c => ({ w: c.w, h: c.h }) },
+    // fittings: not operated as controls, but they take up the face. Connectors need room between them for fingers to
+    // grasp the coupling ring or plug: MIL-STD-1472H 5.9.14.7, by how they are operated ('hand': auto follows the panel's
+    // gloved setting)
+    connector: { name: 'Connector', group: 'Fittings', cat: null,
+               def: { kind: 'circular', d: null, w: null, h: null, cap: true, hand: 'auto', label: 'J1', labelSize: 4.5, labelPos: 'below' },
+               props: [P('kind', 'Kind', 'select', { opts: Object.keys(CONNECTORS) }), P('d', 'Shell diameter (mm, circular and BNC; blank: typical)', 'num'),
+                 P('w', 'Body width (mm, other kinds; blank: typical)', 'num'), P('h', 'Body height (mm, other kinds; blank: typical)', 'num'), P('cap', 'Dust cap', 'bool'),
+                 P('hand', 'Operated with', 'select', { opts: ['auto', ...Object.keys(CONN_SPACING)] }), ...LBL],
+               fp: c => { const z = conn(c); return z.round ? { r: z.d / 2 + 3 } : { w: z.w + 6, h: z.h + 6 }; } },
+    fan:     { name: 'Fan', group: 'Fittings', cat: null, def: { s: 80, label: '', labelSize: 3.5, labelPos: 'none' },
+               props: [P('s', 'Frame size (mm: 40, 60, 80, 92, 120)', 'num'), ...LBL],
+               fp: c => ({ w: c.s, h: c.s }) },
+    vent:    { name: 'Vent grille', group: 'Fittings', cat: null, def: { w: 120, h: 40, slots: 'louvre', label: '', labelSize: 3.5, labelPos: 'none' },
+               props: [P('w', 'Width (mm)', 'num'), P('h', 'Height (mm)', 'num'), P('slots', 'Pattern', 'select', { opts: ['louvre', 'holes'] }), ...LBL],
+               fp: c => ({ w: c.w, h: c.h }) },
+    handle:  { name: 'Handle', group: 'Fittings', cat: null, def: { len: 100, dia: 10, stand: 40, orient: 'vertical', label: '', labelSize: 3.5, labelPos: 'none' },
+               props: [P('len', 'Grip length (mm)', 'num'), P('dia', 'Bar diameter (mm)', 'num'), P('stand', 'Stands off the face (mm)', 'num'),
+                 P('orient', 'Orientation', 'select', { opts: ['vertical', 'horizontal'] }), ...LBL],
+               fp: c => { const L = c.len + 2 * c.dia + 8, W = c.dia + 8; return c.orient === 'horizontal' ? { w: L, h: W } : { w: W, h: L }; } },
+    fastener: { name: 'Fastener', group: 'Fittings', cat: null, def: { d: 10, kind: 'captive screw', label: '', labelSize: 3, labelPos: 'none' },
+               props: [P('d', 'Head diameter (mm)', 'num'), P('kind', 'Kind', 'select', { opts: ['captive screw', 'quarter-turn', 'hex'] }), ...LBL],
+               fp: c => ({ r: c.d / 2 }) }
+  };
+  const GROUPS = ['Push buttons', 'Switches', 'Rotary', 'Indicators', 'Marking', 'Fittings'];
+  const isControl = c => TYPES[c.type] && TYPES[c.type].cat;
+
+  /* ---------------- documents ---------------- */
+  function sizeOf(standard, units) {
+    const S = STANDARDS[standard];
+    if (!S || !S.unit) return null;
+    return { w: S.w, h: Math.round(units * S.unit * 100) / 100 };
+  }
+  function newDoc(name = 'Untitled panel', standard = '19in', units = 3) {
+    const sz = sizeOf(standard, units) || { w: 300, h: 200 };
+    return { format: FORMAT, version: VERSION, name, notes: '', standard, units: STANDARDS[standard] && STANDARDS[standard].unit ? units : null, w: sz.w, h: sz.h,
+      finish: 'grey', gloved: false, vehicle: false, viewDist: 710, lum: 'lit', controls: [], placement: null, hmi: '' };
+  }
+  function nextId(doc, type) {
+    const used = new Set(doc.controls.map(c => c.id)); let i = 1;
+    while (used.has(type + i)) i++;
+    return type + i;
+  }
+  function create(doc, type, x, y) {
+    const T = TYPES[type]; if (!T) throw new Error('Unknown control type: ' + type);
+    const c = { id: nextId(doc, type), type, x: Math.round(x), y: Math.round(y), ...JSON.parse(JSON.stringify(T.def)) };
+    return c;
+  }
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+  function normalise(input) {
+    const d = typeof input === 'string' ? JSON.parse(input) : input;
+    if (!d || d.format !== FORMAT) throw new Error('Not a panel file (format hfe-lab/panel)');
+    if (d.version > VERSION) throw new Error('This panel was saved by a newer version of the Panel Builder');
+    const base = newDoc(d.name || 'Untitled panel', STANDARDS[d.standard] ? d.standard : 'free', d.units || 3);
+    const out = { ...base, ...d, format: FORMAT, version: VERSION };
+    out.w = num(+d.w, base.w); out.h = num(+d.h, base.h);
+    out.viewDist = num(+d.viewDist, 710); out.lum = d.lum === 'dim' ? 'dim' : 'lit';
+    out.controls = (Array.isArray(d.controls) ? d.controls : []).filter(c => c && TYPES[c.type]).map(c => {
+      const T = TYPES[c.type], o = { ...JSON.parse(JSON.stringify(T.def)), ...c };
+      o.x = num(+o.x, 0); o.y = num(+o.y, 0);
+      for (const p of T.props) if (p.kind === 'num' && typeof o[p.k] !== 'number') o[p.k] = num(+o[p.k], T.def[p.k]);
+      for (const p of T.props) if (p.kind === 'lines' && !Array.isArray(o[p.k])) o[p.k] = String(o[p.k] || '').split('\n').filter(Boolean);
+      return o;
+    });
+    const ids = new Set();
+    for (const c of out.controls) { if (!c.id || ids.has(c.id)) c.id = nextId({ controls: out.controls.filter(x => x !== c) }, c.type); ids.add(c.id); }
+    return out;
+  }
+  function fits(doc, slot) {
+    // a panel fits a slot (core/environments.js panelSlots) when the standard matches and the face is the slot's size
+    // to within 1 mm; a free slot takes any panel no larger than itself
+    if (!slot) return false;
+    if (slot.standard === 'free') return doc.w <= slot.w + 1 && doc.h <= slot.h + 1;
+    return slot.standard === doc.standard && Math.abs(slot.w - doc.w) <= 1 && Math.abs(slot.h - doc.h) <= 1;
+  }
+
+  /* ---------------- geometry ---------------- */
+  // the gap between two footprints, edge to edge (negative: they overlap); for rectangles, the clear distance
+  function gap(a, b) {
+    const fa = TYPES[a.type].fp(a), fb = TYPES[b.type].fp(b), dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
+    if (fa.r != null && fb.r != null) return Math.hypot(dx, dy) - fa.r - fb.r;
+    // a circle against a rectangle (or two rectangles): the rectangles grown by the circle's radius, then the clear
+    // distance between the shrunken shapes, corner to corner where both gaps are positive
+    const rr = (fa.r || 0) + (fb.r || 0), hw = (fa.r != null ? 0 : fa.w / 2) + (fb.r != null ? 0 : fb.w / 2), hh = (fa.r != null ? 0 : fa.h / 2) + (fb.r != null ? 0 : fb.h / 2);
+    const gx = dx - hw, gy = dy - hh;
+    if (gx > 0 && gy > 0) return Math.hypot(gx, gy) - rr;
+    return Math.max(gx, gy) - rr;
+  }
+  function bounds(c) { const f = TYPES[c.type].fp(c), w = f.r != null ? 2 * f.r : f.w, h = f.r != null ? 2 * f.r : f.h; return { x0: c.x - w / 2, x1: c.x + w / 2, y0: c.y - h / 2, y1: c.y + h / 2 }; }
+
+  /* ---------------- checks ---------------- */
+  const fmt = (v, d = 1) => (v == null ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toString());
+  function rangeText(L, unit) {
+    if (L.min != null && L.max != null) return `${fmt(L.min)} to ${fmt(L.max)} ${unit}`;
+    if (L.min != null) return `at least ${fmt(L.min)} ${unit}${L.pref ? ` (preferred ${fmt(L.pref)})` : ''}`;
+    return `at most ${fmt(L.max)} ${unit}`;
+  }
+  function judge(v, L) {
+    if (v == null || !isFinite(v)) return 'info';
+    if ((L.min != null && v < L.min - 1e-9) || (L.max != null && v > L.max + 1e-9)) return 'red';
+    if (L.pref != null && v < L.pref - 1e-9) return 'amber';
+    return 'green';
+  }
+  // one finding: what was checked, the value, the limit, the status and the source
+  const F = (ctl, check, v, unit, L, extra = {}) => ({ ctl, check, value: v, unit, limit: rangeText(L, unit), status: judge(v, L), src: `${SRC} ${L.src}`, ...extra });
+  const note = (ctl, check, status, text, src, extra = {}) => ({ ctl, check, value: null, unit: '', limit: text, status, src: src ? `${SRC} ${src}` : 'Tool', ...extra });
+
+  function labelHeightReq(doc, dist, critical) {
+    const D = Math.max(1, dist), T = TABLE_XIX[critical ? 'critical' : 'routine'];
+    const t19 = T[doc.lum === 'dim' ? 'dim' : 'lit'] * D / 710, a = LIM.label.min.min * D, p = LIM.label.pref.min * D;
+    const min = Math.max(t19, a);
+    return { min, pref: Math.max(min, p), src: `5.4.7.1 (${fmt(a)} mm minimum, ${fmt(p)} mm preferred at ${Math.round(D)} mm) and Table XIX, ${T.name}, ${doc.lum === 'dim' ? '3.5 cd/m² or below' : 'above 3.5 cd/m²'} (${fmt(t19)} mm at this distance)` };
+  }
+  function checkLabel(doc, c, dist, findings) {
+    const text = c.type === 'label' ? c.text : c.labelPos !== 'none' ? c.label : '';
+    if (!text) return;
+    const h = c.type === 'label' ? c.size : c.labelSize, r = labelHeightReq(doc, dist, !!c.critical || c.type === 'estop');
+    findings.push(F(c.id, 'Label character height', h, 'mm', R(r.min, null, r.src, r.pref), { dist: Math.round(dist) }));
+  }
+
+  function checkControl(doc, c, ctx, out) {
+    const g = doc.gloved, T = TYPES[c.type];
+    const add = (check, v, unit, L) => out.push(F(c.id, check, v, unit, L));
+    switch (c.type) {
+      case 'push': {
+        const op = c.operator || 'finger', key = { finger: 'Finger', thumb: 'Thumb', palm: 'Palm' }[op];
+        add('Diameter', c.d, 'mm', LIM.push[`d${key}${g ? 'G' : ''}`]);
+        add('Travel', c.travel, 'mm', op === 'finger' ? LIM.push.tFinger : LIM.push.tPalm);
+        add('Force', c.force, 'N', op === 'finger' ? LIM.push.fFinger : LIM.push.fPalm);
+        if (g && c.d != null) out.push(note(c.id, 'Anti-flash gloves', 'info', `Cotton anti-flash gloves: add 5 mm to the bare-hand diameter (${fmt(LIM.push[`d${key}`].min + 5)} mm or more)`, 'Figure 14 note 1'));
+        break;
+      }
+      case 'legend':
+        add('Size', c.s, 'mm', g ? LIM.legend.sG : LIM.legend.s);
+        add('Travel', c.travel, 'mm', LIM.legend.t);
+        add('Force', c.force, 'N', doc.vehicle ? LIM.legend.fVeh : LIM.legend.f);
+        add('Legend lines', (c.lines || []).length, 'lines', LIM.legend.lines);
+        if (c.barrier) { add('Barrier width', c.bw, 'mm', LIM.legend.bw); add('Barrier depth', c.bd, 'mm', LIM.legend.bd); }
+        break;
+      case 'estop':
+        add('Head diameter', c.d, 'mm', g ? LIM.push.dPalmG : LIM.push.dPalm);
+        add('Travel', c.travel, 'mm', LIM.push.tPalm);
+        add('Force', c.force, 'N', LIM.push.fPalm);
+        out.push(note(c.id, 'Emergency control', 'info', 'Accessible, not hidden, placed to prevent accidental operation and within easy reach; red is reserved for emergency functions', '5.1.1.3.9 and 5.1.4.1.1.2.3.2'));
+        break;
+      case 'toggle':
+        add('Arm length', c.arm, 'mm', g ? LIM.toggle.LG : LIM.toggle.L);
+        add('Tip diameter', c.tip, 'mm', LIM.toggle.D);
+        add('Throw between positions', c.angle, '°', +c.positions === 3 ? LIM.toggle.a3 : LIM.toggle.a2);
+        if (c.orient === 'horizontal') out.push(note(c.id, 'Orientation', 'amber', 'Toggle switches move vertically with OFF down; horizontal only to match the controlled function or equipment', '5.1.4.2.1.4.6'));
+        break;
+      case 'rocker':
+        add('Width', c.w, 'mm', LIM.rocker.W); add('Length', c.l, 'mm', LIM.rocker.L);
+        add('Depressed height', c.depress, 'mm', LIM.rocker.H); add('Angle', c.angle, '°', LIM.rocker.A); add('Force', c.force, 'N', LIM.rocker.f);
+        if (c.orient === 'horizontal') out.push(note(c.id, 'Orientation', 'amber', 'Rocker switches are vertical where practicable; horizontal only to match the controlled function', '5.1.4.2.1.6.5'));
+        break;
+      case 'slide':
+        add('Actuator height', c.h, 'mm', g ? LIM.slide.HG : LIM.slide.H); add('Actuator width', c.w, 'mm', LIM.slide.W);
+        if (c.orient === 'horizontal') out.push(note(c.id, 'Orientation', 'amber', 'Slide switches are vertical, up or away for on; horizontal only to match the controlled function', '5.1.4.2.1.7.4 and 5.1.4.2.1.7.5'));
+        break;
+      case 'rotary': {
+        add('Knob length', c.L, 'mm', LIM.rotary.L); add('Knob width', c.W, 'mm', LIM.rotary.W); add('Knob depth', c.H, 'mm', LIM.rotary.H);
+        add('Angle between positions', c.step, '°', c.blind ? LIM.rotary.aBlind : LIM.rotary.a);
+        add('Positions', (c.positions || []).length, '', c.hidden ? LIM.rotary.posHidden : LIM.rotary.pos);
+        const n = (c.positions || []).length;
+        const k = c.step > 0 ? 180 / c.step : 0;   // two positions 180° apart: the knob's tail points at one when its pointer is on the other
+        if (k >= 1 && Math.abs(k - Math.round(k)) < 1e-6 && Math.round(k) < n)
+          out.push(note(c.id, 'Opposite positions', 'amber', 'Positions opposite each other only where the knob shape shows which end is the pointer', '5.1.4.1.1.1.4.2'));
+        if (g) out.push(note(c.id, 'Gloved use', 'info', 'Figure 6 gives bare-hand values only', 'Figure 6', { tbc: true }));
+        break;
+      }
+      case 'knob': {
+        const k = c.grasp === 'palm' ? 'palm' : c.grasp === 'encircled' ? 'enc' : 'tip';
+        add('Diameter', c.d, 'mm', LIM.knob[k + 'D']);
+        if (k !== 'palm') add('Height', c.h, 'mm', LIM.knob[k + 'H']); else add('Length', c.h, 'mm', LIM.knob.palmL);
+        add('Torque', c.torque, 'mN·m', c.d <= 25 ? LIM.knob.torqueS : LIM.knob.torqueL);
+        break;
+      }
+      case 'ganged':
+        add('Front knob height H1', c.h1, 'mm', LIM.ganged.H1); add('Rear knob height H2', c.h2, 'mm', LIM.ganged.H2);
+        add('Front knob diameter D1', c.d1, 'mm', LIM.ganged.D1); add('Rear knob diameter D2', c.d2, 'mm', LIM.ganged.D2);
+        if (g) out.push(note(c.id, 'Ganged knobs with gloves', 'red', 'Ganged knobs should not be used where heavy gloves must be worn', '5.1.4.1.2.2.1 c'));
+        break;
+      case 'thumb':
+        add('Wheel diameter', c.D, 'mm', LIM.thumb.D); add('Trough distance', c.trough, 'mm', LIM.thumb.L);
+        add('Wheel width', c.w, 'mm', LIM.thumb.W); add('Trough depth', c.depth, 'mm', LIM.thumb.H);
+        break;
+      case 'key':
+        add('Key head height', c.head, 'mm', LIM.key.H); add('Turn between positions', c.angle, '°', LIM.key.a);
+        out.push(note(c.id, 'Key', 'info', 'Key vertical at OFF, turned clockwise to operate, removable only at OFF', '5.1.4.1.1.2.9 to 5.1.4.1.1.2.11'));
+        break;
+      case 'pushpull':
+        add('Knob diameter', c.d, 'mm', LIM.pushpull.D); add('Travel between positions', c.travel, 'mm', LIM.pushpull.t);
+        break;
+      default: break;
+    }
+    if (T.catNote) out.push(note(c.id, 'Spacing rule', 'info', T.catNote[0].toUpperCase() + T.catNote.slice(1), 'Table III'));
+  }
+
+  // required separation between two controls: { min, pref, src, tbc, centre }
+  function sepReq(doc, a, b) {
+    const g = doc.gloved, ta = a.type, tb = b.type;
+    const one = (L, extra = {}) => ({ min: L.min, pref: L.pref, src: L.src, ...extra });
+    if (ta === tb) {
+      switch (ta) {
+        case 'push': case 'pushpull':
+          if (ta === 'pushpull') return one({ ...LIM.pushpull.sep, min: LIM.pushpull.sep.min + (g ? 13 : 0) }, g ? { src: LIM.pushpull.sep.src + ', gloved' } : {});
+          if (a.operator === 'palm' || b.operator === 'palm' || a.operator === 'thumb' || b.operator === 'thumb') return one(LIM.push.sepPalm);
+          return one(g ? LIM.push.sepG : LIM.push.sep);
+        case 'estop': return one(LIM.push.sepPalm);
+        case 'legend': return one(LIM.legend.bw, { tbc: !a.barrier && !b.barrier, note: !a.barrier && !b.barrier ? 'without barriers, Figure 17 gives the barrier width as the separation' : '' });
+        case 'toggle': {
+          const lock = a.guard === 'lever lock' || b.guard === 'lever lock';
+          return one(lock ? LIM.toggle.sepLock : LIM.toggle.sep, g ? { tbc: true, note: 'Figure 16 gives no gloved separation (Figure 14 note 3: adjust the minimum)' } : {});
+        }
+        case 'rocker': return one(g ? LIM.rocker.sepG : LIM.rocker.sep, { centre: true });
+        case 'slide': return one(LIM.slide.sep, g ? { tbc: true, note: 'Figure 19 gives no gloved separation' } : {});
+        case 'rotary': case 'key': return one(LIM.rotary.sep, { ...(ta === 'key' ? { tbc: true, note: 'key switches spaced as rotary selectors' } : {}), ...(g ? { tbc: true, note: 'Figure 6 gives no gloved separation' } : {}) });
+        case 'knob': case 'ganged': return one(g ? LIM.ganged.sepG : LIM.knob.sep);
+        case 'thumb': return one(LIM.thumb.sep);
+        default: break;
+      }
+    }
+    const ca = TYPES[ta].cat, cb = TYPES[tb].cat;
+    if (ca === cb) {
+      // two kinds of control in the same Table III column: the column's own figure
+      const own = { push: LIM.push.sep, toggle: LIM.toggle.sep, sel: LIM.rotary.sep, cont: LIM.knob.sep, thumb: LIM.thumb.sep }[ca];
+      return one({ ...own, pref: undefined }, { tbc: g, note: `${TYPES[ta].name.toLowerCase()} and ${TYPES[tb].name.toLowerCase()} spaced as ${T3_NAME[ca]}${g ? '; no gloved value given' : ''}` });
+    }
+    const v = TABLE_III[ca][cb];
+    return { min: v, src: `Table III, ${T3_NAME[ca]} to ${T3_NAME[cb]}, one hand, bare hand`, tbc: g || !!(TYPES[ta].catNote || TYPES[tb].catNote),
+      note: g ? 'Table III gives bare-hand values only (Figure 14 note 3: adjust the minimum for gloves)' : '' };
+  }
+
+  function check(doc, opt = {}) {
+    const out = [], ctl = doc.controls, dists = opt.dist || {};
+    for (const c of ctl) {
+      // on the panel
+      const b = bounds(c);
+      if (b.x0 < -0.5 || b.y0 < -0.5 || b.x1 > doc.w + 0.5 || b.y1 > doc.h + 0.5) out.push(note(c.id, 'On the panel', 'red', 'Part of the control is off the panel face', null));
+      checkControl(doc, c, opt, out);
+      checkLabel(doc, c, dists[c.id] != null ? dists[c.id] : doc.viewDist, out);
+      if (opt.reach && opt.reach[c.id]) {
+        const r = opt.reach[c.id];
+        out.push({ ctl: c.id, check: 'Reach', value: Math.round(r.short), unit: 'mm', limit: 'within the arm’s reach from the shoulder', status: r.short <= 0 ? 'green' : r.short <= 50 ? 'amber' : 'red',
+          src: 'Tool: straight-arm reach from the nearer shoulder (upper arm + forearm + 40 % of hand length for a grasp, whole hand length for a fingertip press), no trunk lean, as the reach zones', short: r.short });
+      }
+    }
+    // spacing and overlaps, pair by pair
+    for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) {
+      const a = ctl[i], b = ctl[j], d = gap(a, b);
+      const marks = x => x.type === 'line' || (x.type === 'label');
+      if (d < -0.5 && !(marks(a) || marks(b))) { out.push({ ctl: a.id, other: b.id, check: 'Overlap', value: Math.round(d * 10) / 10, unit: 'mm', limit: 'no overlap', status: 'red', src: 'Tool' }); continue; }
+      // connectors: room to grasp them. Between connectors the spacing is 5.9.14.7.2/3; to anything else 5.9.14.7.1 asks only
+      // that it suits the plugs and handwear, so the same figure is applied there as a guide (amber, to be confirmed)
+      for (const [k, o] of [[a, b], [b, a]]) {
+        if (k.type !== 'connector' || marks(o)) continue;
+        const both = o.type === 'connector';
+        if (both && k === b) continue;   // a pair of connectors is reported once, at the stricter of their two figures
+        let hand = connHand(doc, k);
+        if (both && CONN_SPACING[connHand(doc, o)].min > CONN_SPACING[hand].min) hand = connHand(doc, o);
+        const L = CONN_SPACING[hand], v = Math.round(d * 10) / 10, lim = `at least ${fmt(L.min)} mm (${hand})`;
+        if (d >= L.min) { if (both && d < L.min * 1.5) out.push({ ctl: k.id, other: o.id, check: 'Connector spacing', value: v, unit: 'mm', limit: lim, status: 'green', src: `${SRC} ${L.src}` }); continue; }
+        out.push({ ctl: k.id, other: o.id, check: both ? 'Connector spacing' : 'Room to grasp the connector', value: v, unit: 'mm', limit: lim,
+          status: both ? 'red' : 'amber', tbc: !both, src: both ? `${SRC} ${L.src}` : `${SRC} 5.9.14.7.1 (no figure given; ${L.src} applied as a guide)`,
+          note: 'Measured from the outermost part as drawn; allow for backshells, strain reliefs and dust covers (5.9.14.7.4). Less is allowed only where connectors are removed in sequence with the full clearance over 270° around each (5.9.14.7.2, 5.9.14.7.3).' });
+      }
+      if (!isControl(a) || !isControl(b)) continue;
+      const r = sepReq(doc, a, b);
+      if (r.min == null) continue;
+      const v = r.centre ? Math.hypot(a.x - b.x, a.y - b.y) : d;
+      if (v > Math.max(r.pref || 0, r.min) * 3) continue;   // far apart: not worth listing
+      const f = F(a.id, r.centre ? 'Separation, centre to centre' : 'Separation, edge to edge', Math.round(v * 10) / 10, 'mm', R(r.min, null, r.src, r.pref), { other: b.id });
+      if (r.tbc) { f.tbc = true; if (f.status === 'green') f.status = 'info'; }
+      if (r.note) f.note = r.note;
+      out.push(f);
+    }
+    return out;
+  }
+  function summary(findings) {
+    const n = { red: 0, amber: 0, green: 0, info: 0 };
+    for (const f of findings) n[f.status] = (n[f.status] || 0) + 1;
+    return { ...n, worst: n.red ? 'red' : n.amber ? 'amber' : 'green', tbc: findings.filter(f => f.tbc).length };
+  }
+  function validate(doc) {
+    const p = [];
+    if (!(doc.w > 0 && doc.h > 0)) p.push({ sev: 'error', text: 'The panel needs a width and height' });
+    const ids = new Set();
+    for (const c of doc.controls) { if (ids.has(c.id)) p.push({ sev: 'error', text: `Two controls are called ${c.id}`, id: c.id }); ids.add(c.id); }
+    const S = STANDARDS[doc.standard];
+    if (S && S.unit && Math.abs(doc.w - S.w) > 0.5) p.push({ sev: 'warning', text: `A ${S.name} is ${S.w} mm wide` });
+    if (S && S.unit && Math.abs(doc.h / S.unit - Math.round(doc.h / S.unit)) > 0.02) p.push({ sev: 'warning', text: `A ${S.name}'s height is a whole number of ${S.unitName} (${S.unit} mm)` });
+    return p;
+  }
+
+  /* ---------------- drawing (SVG, panel mm; y down) ---------------- */
+  const escX = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const t = (x, y, s, size, fill, anchor = 'middle', bold = true) => s ? `<text x="${fmt(x, 2)}" y="${fmt(y, 2)}" font-size="${fmt(size, 2)}" font-family="${FONT}" font-weight="${bold ? 700 : 400}" text-anchor="${anchor}" dominant-baseline="central" fill="${fill}">${escX(s)}</text>` : '';
+  const circ = (x, y, r, fill, stroke, sw = 0.4) => `<circle cx="${fmt(x, 2)}" cy="${fmt(y, 2)}" r="${fmt(r, 2)}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}/>`;
+  const rect = (x, y, w, h, fill, stroke, rx = 0, sw = 0.4) => `<rect x="${fmt(x, 2)}" y="${fmt(y, 2)}" width="${fmt(w, 2)}" height="${fmt(h, 2)}" rx="${fmt(rx, 2)}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}/>`;
+  // the control with its own markings (a toggle's ON and OFF, a selector's position legends), so its label clears them
+  function markBounds(c) {
+    const b = bounds(c), ms = Math.max(2.4, (c.labelSize || 4) * 0.8);
+    if (c.type === 'toggle' && c.orient !== 'horizontal') return { ...b, y0: Math.min(b.y0, c.y - c.arm * 0.5 - c.tip / 2 - ms * 1.5), y1: Math.max(b.y1, c.y + c.arm * 0.5 + ms * 1.2) };
+    if (c.type === 'rotary') { const r = c.L / 2 + 3 + Math.max(2.2, (c.labelSize || 4) * 0.75) * 1.9; return { ...b, y0: Math.min(b.y0, c.y - r), x0: Math.min(b.x0, c.x - r), x1: Math.max(b.x1, c.x + r) }; }
+    if (c.type === 'key') { const r = Math.max(c.head, 18) / 2 + 8; return { ...b, y0: Math.min(b.y0, c.y - r) }; }
+    if (c.type === 'knob' && c.skirt) return { ...b, y0: b.y0 - 1, y1: b.y1 + 1 };
+    return b;
+  }
+  // the height a label sits above or below its control, and the label itself
+  function labelSvg(c, ink) {
+    if (c.type === 'label' || c.type === 'line' || !c.label || c.labelPos === 'none') return '';
+    const b = markBounds(c), hs = c.labelSize || 4, y = c.labelPos === 'below' ? b.y1 + 2 + hs * 0.6 : b.y0 - 2 - hs * 0.6;
+    return t(c.x, y, c.label, hs / 0.72, ink);   // cap height ≈ 0.72 of the font size
+  }
+  const lighten = (hex, k) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return hex; const n = parseInt(m[1], 16); const f = v => Math.round(v + (255 - v) * k); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join(''); };
+  function controlSvg(doc, c, opt = {}) {
+    const fin = FINISH[doc.finish] || FINISH.grey, ink = fin.ink, x = c.x, y = c.y, dark = '#16181b', metal = '#c4c8cc';
+    let s = '';
+    switch (c.type) {
+      case 'push': {
+        if (c.guard === 'ring') s += circ(x, y, c.d / 2 + 4, 'none', ink, 1.2);
+        s += circ(x, y, c.d / 2, colour(c.colour), '#000', 0.5) + circ(x, y, c.d / 2 * 0.8, lighten(colour(c.colour), 0.15));
+        if (c.legend) s += t(x, y, c.legend, Math.min(c.d * 0.28, 4.5), c.colour === 'white' || c.colour === 'yellow' ? '#111' : '#fff');
+        if (c.guard === 'cover') s += rect(x - c.d / 2 - 3, y - c.d / 2 - 3, c.d + 6, c.d + 6, 'rgba(230,60,40,.28)', '#c33', 2, 0.8);
+        break;
+      }
+      case 'legend': {
+        const h = c.s / 2;
+        if (c.barrier) s += rect(x - h - c.bw, y - h - c.bw, c.s + 2 * c.bw, c.s + 2 * c.bw, dark, null, 1);
+        s += rect(x - h, y - h, c.s, c.s, '#2a2d31', '#000', 1, 0.5);
+        const L = (c.lines || []).slice(0, 4), fs = Math.min(c.s / 5, 4.4), lit = colour(c.lit);
+        L.forEach((ln, i) => { s += t(x, y + (i - (L.length - 1) / 2) * fs * 1.25, ln, fs, lit); });
+        break;
+      }
+      case 'estop':
+        s += circ(x, y, c.collar / 2, '#f3d018', '#000', 0.5) + circ(x, y, c.d / 2, '#c9261c', '#000', 0.6) + circ(x, y, c.d * 0.32, '#e0392d');
+        break;
+      case 'toggle': {
+        const v = c.orient !== 'horizontal', nut = Math.max(c.tip, 9);
+        if (c.guard === 'channel' || c.guard === 'lever lock') s += v ? rect(x - nut / 2 - 3, y - c.arm * 0.7 - 2, 3, c.arm * 1.4 + 4, dark) + rect(x + nut / 2, y - c.arm * 0.7 - 2, 3, c.arm * 1.4 + 4, dark) : rect(x - c.arm * 0.7 - 2, y - nut / 2 - 3, c.arm * 1.4 + 4, 3, dark) + rect(x - c.arm * 0.7 - 2, y + nut / 2, c.arm * 1.4 + 4, 3, dark);
+        s += circ(x, y, nut / 2 + 1.5, metal, '#555', 0.4) + circ(x, y, nut / 2 - 1, '#8d9399');
+        const tx = v ? x : x + c.arm * 0.5, ty = v ? y - c.arm * 0.5 : y;
+        s += `<line x1="${fmt(x, 2)}" y1="${fmt(y, 2)}" x2="${fmt(tx, 2)}" y2="${fmt(ty, 2)}" stroke="${metal}" stroke-width="${fmt(Math.max(2, c.tip * 0.5), 2)}" stroke-linecap="round"/>` + circ(tx, ty, c.tip / 2, '#e6e8ea', '#555', 0.4);
+        if (c.guard === 'cover') s += rect(x - nut / 2 - 4, y - c.arm * 0.8, nut + 8, c.arm * 1.6, 'rgba(230,60,40,.3)', '#c33', 2, 0.8);
+        const ms = Math.max(2.4, (c.labelSize || 4) * 0.8);
+        if (v) { s += t(x, y - c.arm * 0.5 - c.tip / 2 - ms, c.upText, ms / 0.72, ink); s += t(x, y + c.arm * 0.5 + ms * 0.4, c.downText, ms / 0.72, ink); }
+        else { s += t(x + c.arm * 0.5 + c.tip / 2 + 2, y, c.upText, ms / 0.72, ink, 'start'); s += t(x - c.arm * 0.5 - 2, y, c.downText, ms / 0.72, ink, 'end'); }
+        break;
+      }
+      case 'rocker': {
+        const f = TYPES.rocker.fp(c);
+        s += rect(x - f.w / 2 - 1.5, y - f.h / 2 - 1.5, f.w + 3, f.h + 3, dark, null, 1.5);
+        s += rect(x - f.w / 2, y - f.h / 2, f.w, f.h, '#2c3035', '#000', 1, 0.4);
+        if (c.orient === 'horizontal') s += rect(x, y - f.h / 2, f.w / 2, f.h, '#3d4248') + t(x + f.w / 4, y, c.upText, Math.min(f.h * 0.42, 3.4), '#fff') + t(x - f.w / 4, y, c.downText, Math.min(f.h * 0.42, 3.4), '#bbb');
+        else s += rect(x - f.w / 2, y - f.h / 2, f.w, f.h / 2, '#3d4248') + t(x, y - f.h / 4, c.upText, Math.min(f.w * 0.32, 3.4), '#fff') + t(x, y + f.h / 4, c.downText, Math.min(f.w * 0.32, 3.4), '#bbb');
+        break;
+      }
+      case 'slide': {
+        const f = TYPES.slide.fp(c), v = c.orient !== 'horizontal';
+        s += rect(x - f.w / 2, y - f.h / 2, f.w, f.h, dark, null, 1);
+        s += v ? rect(x - c.w / 2, y - f.h / 2 + 1, c.w, c.w, '#9aa1a8', '#333', 1) : rect(x + f.w / 2 - c.w - 1, y - c.w / 2, c.w, c.w, '#9aa1a8', '#333', 1);
+        break;
+      }
+      case 'rotary': {
+        const n = (c.positions || []).length, a0 = -((n - 1) * c.step) / 2, R0 = c.L / 2 + 3, ms = Math.max(2.2, (c.labelSize || 4) * 0.75);
+        (c.positions || []).forEach((p, i) => {
+          const a = (a0 + i * c.step) * Math.PI / 180, ex = x + Math.sin(a) * R0, ey = y - Math.cos(a) * R0;
+          s += `<line x1="${fmt(x + Math.sin(a) * (c.L / 2 + 0.5), 2)}" y1="${fmt(y - Math.cos(a) * (c.L / 2 + 0.5), 2)}" x2="${fmt(ex, 2)}" y2="${fmt(ey, 2)}" stroke="${ink}" stroke-width="0.5"/>`;
+          const tx = x + Math.sin(a) * (R0 + ms * 1.4), ty = y - Math.cos(a) * (R0 + ms * 0.9);
+          s += t(tx, ty, p, ms / 0.72, ink, Math.abs(Math.sin(a)) < 0.1 ? 'middle' : Math.sin(a) > 0 ? 'start' : 'end');
+        });
+        const a = a0 * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), w2 = c.W / 2, l2 = c.L / 2;
+        const pt = (u, v) => `${fmt(x + u * ca - v * sa, 2)},${fmt(y + u * sa + v * ca, 2)}`;   // u across, v along the bar (v negative is the pointer end)
+        s += circ(x, y, c.W * 0.9, '#2b2e32');
+        s += `<polygon points="${[pt(-w2, l2), pt(w2, l2), pt(w2, -l2 + w2), pt(0, -l2), pt(-w2, -l2 + w2)].join(' ')}" fill="#1f2226" stroke="#000" stroke-width="0.5"/>`;
+        s += `<line x1="${pt(0, -l2 + 2).split(',')[0]}" y1="${pt(0, -l2 + 2).split(',')[1]}" x2="${pt(0, 0).split(',')[0]}" y2="${pt(0, 0).split(',')[1]}" stroke="#fff" stroke-width="1"/>`;
+        break;
+      }
+      case 'knob': {
+        if (c.skirt) {
+          s += circ(x, y, c.d / 2 + 6, '#2b2e32', '#000', 0.4);
+          for (let i = 0; i <= 10; i++) { const a = (-135 + i * 27) * Math.PI / 180; s += `<line x1="${fmt(x + Math.sin(a) * (c.d / 2 + 2), 2)}" y1="${fmt(y - Math.cos(a) * (c.d / 2 + 2), 2)}" x2="${fmt(x + Math.sin(a) * (c.d / 2 + 5), 2)}" y2="${fmt(y - Math.cos(a) * (c.d / 2 + 5), 2)}" stroke="#ddd" stroke-width="0.5"/>`; }
+        }
+        s += circ(x, y, c.d / 2, '#1f2226', '#000', 0.5) + circ(x, y, c.d / 2 * 0.78, '#2d3135');
+        if (c.pointer) s += `<line x1="${fmt(x, 2)}" y1="${fmt(y - c.d * 0.15, 2)}" x2="${fmt(x, 2)}" y2="${fmt(y - c.d / 2 + 1, 2)}" stroke="#fff" stroke-width="${fmt(Math.max(0.8, c.d * 0.05), 2)}"/>`;
+        break;
+      }
+      case 'ganged':
+        s += circ(x, y, c.d2 / 2, '#1f2226', '#000', 0.5) + circ(x, y, c.d2 / 2 * 0.9, '#2a2e32') + circ(x, y, c.d1 / 2, '#33383d', '#000', 0.5);
+        s += `<line x1="${fmt(x, 2)}" y1="${fmt(y - c.d1 / 2 + 1, 2)}" x2="${fmt(x, 2)}" y2="${fmt(y - c.d1 * 0.15, 2)}" stroke="#fff" stroke-width="0.8"/>`;
+        break;
+      case 'thumb': {
+        const f = TYPES.thumb.fp(c), n = Math.max(1, Math.round(c.digits)), v = String(c.value || '').padStart(n, '0');
+        s += rect(x - f.w / 2, y - f.h / 2, f.w, f.h, dark, null, 1);
+        for (let i = 0; i < n; i++) {
+          const cx = x - ((n - 1) / 2 - i) * (c.w + 10);
+          s += rect(cx - c.w / 2, y - f.h / 2 + 1, c.w, f.h - 2, '#3a3f45', '#000', 0.6, 0.3);
+          s += rect(cx + c.w / 2 + 1, y - 3, Math.min(8, 9), 6, '#0c0d0e') + t(cx + c.w / 2 + 5, y, v[i], 4.8 / 0.72 * 0.95, '#fff');
+        }
+        break;
+      }
+      case 'key':
+        s += circ(x, y, Math.max(c.head, 18) / 2 + 2, metal, '#555', 0.5) + circ(x, y, 6, '#8d9399');
+        s += rect(x - 1.2, y - 4.5, 2.4, 9, '#222');
+        (c.positions || []).forEach((p, i) => { const a = (i * c.angle - (c.positions.length - 1) * c.angle / 2) * Math.PI / 180, r = Math.max(c.head, 18) / 2 + 6; s += t(x + Math.sin(a) * r, y - Math.cos(a) * r, p, 3, ink); });
+        break;
+      case 'pushpull':
+        s += circ(x, y, c.d / 2, '#1f2226', '#000', 0.5) + circ(x, y, c.d * 0.3, '#3a3f45');
+        break;
+      case 'lamp': {
+        const col = colour(c.colour);
+        s += circ(x, y, c.d / 2 + 2, metal, '#555', 0.4) + circ(x, y, c.d / 2, c.on ? col : lighten('#000000', 0.25), '#000', 0.4);
+        if (c.on) s += circ(x - c.d * 0.15, y - c.d * 0.15, c.d * 0.15, 'rgba(255,255,255,.55)');
+        if (c.text) s += t(x, y, c.text, Math.min(c.d * 0.3, 3.4), '#111');
+        break;
+      }
+      case 'lcd': {
+        s += rect(x - c.w / 2 - 4, y - c.h / 2 - 4, c.w + 8, c.h + 8, dark, null, 2);
+        const g = colour(c.glow);
+        if (c.kind === 'hmi') {
+          s += rect(x - c.w / 2, y - c.h / 2, c.w, c.h, '#05080b');
+          if (opt.hmi) s += `<image href="${opt.hmi}" x="${fmt(x - c.w / 2, 2)}" y="${fmt(y - c.h / 2, 2)}" width="${fmt(c.w, 2)}" height="${fmt(c.h, 2)}" preserveAspectRatio="xMidYMid meet"/>`;
+          else s += t(x, y, c.screen ? `HMI: ${c.screen}` : 'HMI screen', Math.min(c.h / 6, 6), '#3fc6ff', 'middle', false);
+        } else if (c.kind === 'segment') {
+          s += rect(x - c.w / 2, y - c.h / 2, c.w, c.h, '#0a0c0d');
+          s += t(x, y, c.digits, c.textSize / 0.72, g, 'middle', true).replace('font-family', 'letter-spacing="1" font-family');
+        } else {
+          s += rect(x - c.w / 2, y - c.h / 2, c.w, c.h, '#1d2a1f');
+          const L = c.text || [], fs = c.textSize / 0.72;
+          L.forEach((ln, i) => { s += t(x - c.w / 2 + 3, y + (i - (L.length - 1) / 2) * c.textSize * 1.6, ln, fs, g, 'start', false); });
+        }
+        break;
+      }
+      case 'meter': {
+        const r = c.d / 2;
+        s += circ(x, y, r + 3, dark) + circ(x, y, r, '#f4f4f0', '#000', 0.4);
+        for (let i = 0; i <= 10; i++) { const a = (-135 + i * 27) * Math.PI / 180, r0 = r * (i % 5 ? 0.82 : 0.74); s += `<line x1="${fmt(x + Math.sin(a) * r0, 2)}" y1="${fmt(y - Math.cos(a) * r0, 2)}" x2="${fmt(x + Math.sin(a) * r * 0.92, 2)}" y2="${fmt(y - Math.cos(a) * r * 0.92, 2)}" stroke="#111" stroke-width="${i % 5 ? 0.4 : 0.7}"/>`; }
+        for (const i of [0, 5, 10]) { const a = (-135 + i * 27) * Math.PI / 180, v = c.min + (c.max - c.min) * i / 10; s += t(x + Math.sin(a) * r * 0.58, y - Math.cos(a) * r * 0.58, fmt(v, 0), Math.max(2.5, r * 0.13), '#111', 'middle', false); }
+        const f = Math.max(0, Math.min(1, (c.value - c.min) / ((c.max - c.min) || 1))), a = (-135 + f * 270) * Math.PI / 180;
+        s += `<line x1="${fmt(x, 2)}" y1="${fmt(y, 2)}" x2="${fmt(x + Math.sin(a) * r * 0.85, 2)}" y2="${fmt(y - Math.cos(a) * r * 0.85, 2)}" stroke="#c22" stroke-width="${fmt(Math.max(0.6, r * 0.035), 2)}"/>` + circ(x, y, r * 0.06, '#111');
+        s += t(x, y + r * 0.42, c.unit, Math.max(2.2, r * 0.12), '#333', 'middle', false);
+        break;
+      }
+      case 'keypad': {
+        const f = TYPES.keypad.fp(c), keys = String(c.keys || '').split(/\s+/);
+        s += rect(x - f.w / 2, y - f.h / 2, f.w, f.h, dark, null, 2);
+        for (let r = 0; r < c.rows; r++) for (let q = 0; q < c.cols; q++) {
+          const kx = x - (c.cols - 1) * c.pitch / 2 + q * c.pitch, ky = y - (c.rows - 1) * c.pitch / 2 + r * c.pitch, k = keys[r * c.cols + q] || '';
+          s += rect(kx - c.key / 2, ky - c.key / 2, c.key, c.key, '#3a3f45', '#000', 1.2, 0.3) + t(kx, ky, k, Math.min(c.key * 0.36, k.length > 2 ? 2.8 : 4.4), '#fff');
+        }
+        break;
+      }
+      case 'label':
+        s += t(x, y, c.text, c.size / 0.72, c.colour ? colour(c.colour) : ink, 'middle', c.bold !== false);
+        break;
+      case 'line': {
+        const col = c.colour ? colour(c.colour) : ink, ts = 3.2;
+        s += rect(x - c.w / 2, y - c.h / 2, c.w, c.h, 'none', col, 2, c.stroke);
+        if (c.title) { const tw = String(c.title).length * ts * 0.75 + 4; s += rect(x - tw / 2, y - c.h / 2 - ts * 0.7, tw, ts * 1.4, fin.c) + t(x, y - c.h / 2, c.title, ts / 0.72, col); }
+        break;
+      }
+      case 'connector': {
+        const K = conn(c);
+        if (K.round) {
+          const r = K.d / 2;
+          s += rect(x - r - 3, y - r - 3, 2 * r + 6, 2 * r + 6, '#8d9399', '#444', 1, 0.4);   // square flange
+          for (const [hx, hy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) s += circ(x + hx * (r + 0.5), y + hy * (r + 0.5), 1.1, '#333');
+          s += circ(x, y, r, c.cap ? '#2b2e32' : '#b9bec4', '#333', 0.5);
+          if (c.cap) s += circ(x, y, r * 0.55, '#3a3f45', '#222', 0.3); else { s += circ(x, y, r * 0.72, '#202326'); for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; s += circ(x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42, Math.max(0.5, r * 0.06), '#d9b44a'); } }
+        } else {
+          const w = K.w, h = K.h;
+          s += rect(x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 6, '#9aa0a5', '#444', 1, 0.4);
+          if (c.kind === 'dsub') { s += `<path d="M${fmt(x - w / 2, 2)} ${fmt(y - h / 2, 2)} H${fmt(x + w / 2, 2)} L${fmt(x + w / 2 - h * 0.25, 2)} ${fmt(y + h / 2, 2)} H${fmt(x - w / 2 + h * 0.25, 2)} Z" fill="#202326" stroke="#333" stroke-width="0.4"/>`; for (const hx of [-1, 1]) s += circ(x + hx * (w / 2 + 1.5), y, 1.2, '#555'); }
+          else s += rect(x - w / 2, y - h / 2, w, h, c.cap ? '#2b2e32' : '#202326', '#333', c.kind === 'power' ? 2 : 0.6, 0.4);
+          if (c.kind === 'usb' && !c.cap) s += rect(x - w / 2 + 1.5, y - h * 0.1, w - 3, h * 0.35, '#e8e8e8');
+          if (c.kind === 'rj45' && !c.cap) s += rect(x - w * 0.3, y - h / 2, w * 0.6, h * 0.25, '#e8e8e8');
+        }
+        break;
+      }
+      case 'fan': {
+        const S = c.s, r = S / 2 - 2;
+        s += rect(x - S / 2, y - S / 2, S, S, '#1d2024', '#000', 3, 0.4);
+        for (const [hx, hy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) s += circ(x + hx * (S / 2 - 4), y + hy * (S / 2 - 4), 1.8, fin.c);
+        s += circ(x, y, r, '#2a2d31');
+        for (let k = r; k > S * 0.12; k -= Math.max(3, S / 14)) s += circ(x, y, k, 'none', '#6b7178', 0.6);
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; s += `<line x1="${fmt(x - Math.cos(a) * r, 2)}" y1="${fmt(y - Math.sin(a) * r, 2)}" x2="${fmt(x + Math.cos(a) * r, 2)}" y2="${fmt(y + Math.sin(a) * r, 2)}" stroke="#6b7178" stroke-width="0.6"/>`; }
+        s += circ(x, y, S * 0.12, '#3a3f45', '#6b7178', 0.4);
+        break;
+      }
+      case 'vent': {
+        s += rect(x - c.w / 2, y - c.h / 2, c.w, c.h, '#00000026', '#0005', 1.5, 0.4);
+        if (c.slots === 'holes') { const p = 5; for (let yy = y - c.h / 2 + p; yy < y + c.h / 2 - p / 2; yy += p) for (let xx = x - c.w / 2 + p; xx < x + c.w / 2 - p / 2; xx += p) s += circ(xx, yy, 1.5, '#111'); }
+        else for (let yy = y - c.h / 2 + 4; yy < y + c.h / 2 - 2; yy += 5) s += rect(x - c.w / 2 + 4, yy, c.w - 8, 2.2, '#111', null, 1.1);
+        break;
+      }
+      case 'handle': {
+        const v = c.orient !== 'horizontal', L = c.len + 2 * c.dia, D = c.dia;
+        s += v ? rect(x - D / 2, y - L / 2, D, L, '#9aa0a5', '#444', D / 2, 0.5) : rect(x - L / 2, y - D / 2, L, D, '#9aa0a5', '#444', D / 2, 0.5);
+        for (const e of [-1, 1]) { const ex = v ? x : x + e * (L / 2 - D / 2), ey = v ? y + e * (L / 2 - D / 2) : y; s += circ(ex, ey, D / 2 + 2, '#8d9399', '#555', 0.4); }
+        break;
+      }
+      case 'fastener': {
+        s += circ(x, y, c.d / 2, metal, '#555', 0.4);
+        if (c.kind === 'hex') { let d = ''; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; d += `${i ? 'L' : 'M'}${fmt(x + Math.cos(a) * c.d * 0.3, 2)} ${fmt(y + Math.sin(a) * c.d * 0.3, 2)} `; } s += `<path d="${d}Z" fill="#8d9399" stroke="#444" stroke-width="0.3"/>`; }
+        else { s += `<line x1="${fmt(x - c.d * 0.32, 2)}" y1="${fmt(y, 2)}" x2="${fmt(x + c.d * 0.32, 2)}" y2="${fmt(y, 2)}" stroke="#333" stroke-width="${fmt(Math.max(0.6, c.d * 0.1), 2)}"/>`; if (c.kind === 'captive screw') s += `<line x1="${fmt(x, 2)}" y1="${fmt(y - c.d * 0.32, 2)}" x2="${fmt(x, 2)}" y2="${fmt(y + c.d * 0.32, 2)}" stroke="#333" stroke-width="${fmt(Math.max(0.6, c.d * 0.1), 2)}"/>`; }
+        break;
+      }
+      default: break;
+    }
+    return `<g data-id="${escX(c.id)}">${s}${labelSvg(c, ink)}</g>`;
+  }
+  // the whole panel as SVG: plate, fasteners for rack and rail panels, controls, then (option) findings and dimensions
+  function svg(doc, opt = {}) {
+    const fin = FINISH[doc.finish] || FINISH.grey, W = doc.w, H = doc.h, m = opt.margin != null ? opt.margin : opt.dims ? 30 : 4;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-m} ${-m} ${fmt(W + 2 * m, 2)} ${fmt(H + 2 * m, 2)}"${opt.px ? ` width="${fmt((W + 2 * m) * opt.px, 1)}" height="${fmt((H + 2 * m) * opt.px, 1)}"` : ''} font-family="${FONT}">`;
+    if (opt.bg) s += rect(-m, -m, W + 2 * m, H + 2 * m, opt.bg);
+    s += rect(0, 0, W, H, fin.c, '#00000066', 2, 0.6);
+    // fixing holes: rack ears on a 19 inch panel (slots 465.1 mm apart), corner fasteners on a rail panel
+    if (doc.standard === '19in') { const u = STANDARDS['19in'].unit, n = Math.max(1, Math.round(H / u)); for (let i = 0; i < n; i++) for (const hx of [8.75, W - 8.75]) s += rect(hx - 4.5, i * u + u / 2 - 3.25, 9, 6.5, '#0006', null, 3.2); }
+    else if (doc.standard === 'dzus') { for (const [hx, hy] of [[6, 6], [W - 6, 6], [6, H - 6], [W - 6, H - 6]]) s += circ(hx, hy, 3.2, '#9aa0a5', '#444', 0.4) + `<line x1="${hx - 2}" y1="${hy}" x2="${hx + 2}" y2="${hy}" stroke="#333" stroke-width="0.7"/>`; }
+    const order = c => (c.type === 'line' ? 0 : c.type === 'label' ? 2 : 1);
+    for (const c of [...doc.controls].sort((a, b) => order(a) - order(b))) s += controlSvg(doc, c, { hmi: opt.hmi && opt.hmi[c.id] });
+    if (opt.findings) {
+      const worst = {};
+      for (const f of opt.findings) for (const id of [f.ctl, f.other].filter(Boolean)) { const rank = { red: 3, amber: 2, info: 1, green: 0 }; if ((rank[f.status] || 0) > (rank[worst[id]] || 0)) worst[id] = f.status; }
+      for (const c of doc.controls) {
+        const w = worst[c.id]; if (w !== 'red' && w !== 'amber') continue;
+        const b = bounds(c); s += rect(b.x0 - 2, b.y0 - 2, b.x1 - b.x0 + 4, b.y1 - b.y0 + 4, 'none', w === 'red' ? '#e0301e' : '#f0a000', 2, 0.8);
+      }
+    }
+    if (opt.dims) {
+      const dim = (x1, y1, x2, y2, txt, off) => `<g stroke="#555" stroke-width="0.35" fill="#333" font-size="4"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line x1="${x1}" y1="${y1 - 2}" x2="${x1}" y2="${y1 + 2}" transform="${x1 === x2 ? `rotate(90 ${x1} ${y1})` : ''}"/><line x1="${x2}" y1="${y2 - 2}" x2="${x2}" y2="${y2 + 2}" transform="${x1 === x2 ? `rotate(90 ${x2} ${y2})` : ''}"/></g>${t((x1 + x2) / 2 + (x1 === x2 ? off : 0), (y1 + y2) / 2 + (x1 === x2 ? 0 : off), txt, 4, '#333', 'middle', false)}`;
+      s += dim(0, -12, W, -12, `${fmt(W)} mm`, -4) + dim(-12, 0, -12, H, `${fmt(H)} mm`, -9);
+    }
+    return s + '</svg>';
+  }
+
+  /* ---------------- 3D parts (for Workspace Visualiser) ----------------
+     Each control as simple solids in the panel's frame: u to the right and v down from the panel's top left corner (mm),
+     n out of the face towards the operator. cyl: axis along n (or tilted by tu, tv degrees), r (and r2 at the far end),
+     len, n0 where it starts. box: w (u) × h (v) × len (n). The panel face itself (plate, markings, LCD windows) is a
+     texture drawn from svg(), so text and lines are exactly those of the drawing. */
+  function parts(c) {
+    const p = [], C = (o) => p.push({ k: 'cyl', u: c.x, v: c.y, n0: 0, ...o }), B = (o) => p.push({ k: 'box', u: c.x, v: c.y, n0: 0, ...o });
+    switch (c.type) {
+      case 'push': C({ r: c.d / 2 + 1.5, len: 3, col: '#9aa0a5' }); C({ r: c.d / 2, len: 3 + c.travel + 2, col: colour(c.colour) }); if (c.guard === 'ring') C({ r: c.d / 2 + 4, r2: c.d / 2 + 4, len: 3 + c.travel + 6, col: '#2b2e32', ring: 1.5 }); if (c.guard === 'cover') B({ w: c.d + 6, h: c.d + 6, len: 3 + c.travel + 10, col: '#d23', alpha: 0.35 }); break;
+      case 'legend': if (c.barrier) B({ w: c.s + 2 * c.bw, h: c.s + 2 * c.bw, len: c.bd, col: '#16181b', ring: c.bw }); B({ w: c.s, h: c.s, len: 4, col: '#2a2d31', face: true }); break;
+      case 'estop': C({ r: c.collar / 2, len: 2, col: '#f3d018' }); C({ r: c.d * 0.3, len: 22, col: '#555' }); C({ r: c.d / 2, len: 12, n0: 18, col: '#c9261c', dome: true }); break;
+      case 'toggle': {
+        const nut = Math.max(c.tip, 9); C({ r: nut / 2 + 1.5, len: 4, col: '#b9bec4' }); C({ r: nut / 2 - 1, len: 8, col: '#8d9399' });
+        const tilt = 15, v = c.orient !== 'horizontal';
+        C({ r: Math.max(1.5, c.tip * 0.25), r2: Math.max(1.5, c.tip * 0.25), len: c.arm, n0: 6, tv: v ? -tilt : 0, tu: v ? 0 : tilt, col: '#c4c8cc' });
+        p.push({ k: 'sph', u: c.x + (v ? 0 : Math.sin(tilt * Math.PI / 180) * c.arm), v: c.y - (v ? Math.sin(tilt * Math.PI / 180) * c.arm : 0), n0: 6 + Math.cos(tilt * Math.PI / 180) * c.arm, r: c.tip / 2, col: '#e6e8ea' });
+        if (c.guard === 'channel' || c.guard === 'lever lock') { const L = c.arm * 1.4 + 4; if (v) { B({ u: c.x - nut / 2 - 1.5, w: 3, h: L, len: c.arm * 0.9, col: '#16181b' }); B({ u: c.x + nut / 2 + 1.5, w: 3, h: L, len: c.arm * 0.9, col: '#16181b' }); } else { B({ v: c.y - nut / 2 - 1.5, w: L, h: 3, len: c.arm * 0.9, col: '#16181b' }); B({ v: c.y + nut / 2 + 1.5, w: L, h: 3, len: c.arm * 0.9, col: '#16181b' }); } }
+        if (c.guard === 'cover') B({ w: nut + 8, h: c.arm * 1.6, len: c.arm + 8, col: '#d23', alpha: 0.35 });
+        break;
+      }
+      case 'rocker': { const f = TYPES.rocker.fp(c); B({ w: f.w + 3, h: f.h + 3, len: 3, col: '#16181b' }); B({ w: f.w, h: f.h, len: 3 + c.depress + 2, col: '#2c3035', face: true }); break; }
+      case 'slide': { const f = TYPES.slide.fp(c), v = c.orient !== 'horizontal'; B({ w: f.w, h: f.h, len: 1.5, col: '#16181b' }); B({ u: v ? c.x : c.x + f.w / 2 - c.w / 2 - 1, v: v ? c.y - f.h / 2 + c.w / 2 + 1 : c.y, w: c.w, h: c.w, len: c.h, col: '#9aa1a8' }); break; }
+      case 'rotary': { const n = (c.positions || []).length, a0 = -((n - 1) * c.step) / 2; C({ r: c.W * 0.9, len: 4, col: '#2b2e32' }); B({ w: c.W, h: c.L, len: c.H, col: '#1f2226', rot: a0, pointer: true }); break; }
+      case 'knob': if (c.skirt) C({ r: c.d / 2 + 6, len: 3, col: '#2b2e32' }); C({ r: c.d / 2, r2: c.d / 2 * 0.94, len: c.h, col: '#1f2226', knurl: true, pointer: c.pointer }); break;
+      case 'ganged': C({ r: c.d2 / 2, len: c.h2, col: '#1f2226', knurl: true }); C({ r: c.d1 / 2, len: c.h1, n0: c.h2, col: '#33383d', knurl: true, pointer: true }); break;
+      case 'thumb': { const f = TYPES.thumb.fp(c); B({ w: f.w, h: f.h, len: 1.5, col: '#16181b' }); const n = Math.max(1, Math.round(c.digits)); for (let i = 0; i < n; i++) B({ u: c.x - ((n - 1) / 2 - i) * (c.w + 10), w: c.w, h: f.h - 2, len: Math.max(2, c.D * 0.12), col: '#3a3f45' }); break; }
+      case 'key': C({ r: Math.max(c.head, 18) / 2 + 2, len: 4, col: '#b9bec4' }); B({ w: 3, h: 10, len: 12, col: '#c8a84a' }); B({ w: 4, h: c.head, len: 4, n0: 12, col: '#c8a84a' }); break;
+      case 'pushpull': C({ r: 3, len: 10, col: '#888' }); C({ r: c.d / 2, len: 12, n0: 10, col: '#1f2226' }); break;
+      case 'lamp': C({ r: c.d / 2 + 2, len: 2.5, col: '#b9bec4' }); C({ r: c.d / 2, len: 5, col: colour(c.colour), glow: !!c.on, dome: true }); break;
+      case 'lcd': B({ w: c.w + 8, h: c.h + 8, len: 2, col: '#16181b', ring: 4 }); break;
+      case 'meter': C({ r: c.d / 2 + 3, len: 4, col: '#16181b', ring: 3 }); break;
+      case 'connector': {
+        const K = conn(c);
+        if (K.round) { B({ w: K.d + 6, h: K.d + 6, len: 2, col: '#8d9399' }); C({ r: K.d / 2, len: c.kind === 'bnc' ? 14 : 18, n0: 2, col: c.cap ? '#2b2e32' : '#b9bec4', knurl: true }); }
+        else B({ w: K.w + 6, h: K.h + 6, len: c.kind === 'power' ? 4 : 2, col: '#9aa0a5', face: true });
+        break;
+      }
+      case 'fan': B({ w: c.s, h: c.s, len: 4, col: '#1d2024', face: true }); break;
+      case 'vent': break;   // flush: the drawing shows it
+      case 'handle': {
+        const v = c.orient !== 'horizontal', L = c.len + 2 * c.dia, half = L / 2 - c.dia / 2;
+        for (const e of [-1, 1]) C({ u: v ? c.x : c.x + e * half, v: v ? c.y + e * half : c.y, r: c.dia / 2, len: c.stand, col: '#b9bec4' });
+        B({ w: v ? c.dia : L, h: v ? L : c.dia, len: c.dia, n0: c.stand, col: '#c4c8cc' });
+        break;
+      }
+      case 'fastener': C({ r: c.d / 2, len: c.kind === 'hex' ? 4 : 2, col: '#b9bec4', dome: c.kind !== 'hex' }); break;
+      case 'keypad': { const f = TYPES.keypad.fp(c); B({ w: f.w, h: f.h, len: 1.5, col: '#16181b' }); for (let r = 0; r < c.rows; r++) for (let q = 0; q < c.cols; q++) B({ u: c.x - (c.cols - 1) * c.pitch / 2 + q * c.pitch, v: c.y - (c.rows - 1) * c.pitch / 2 + r * c.pitch, w: c.key, h: c.key, len: 4, col: '#3a3f45', face: true }); break; }
+      default: break;
+    }
+    return p;
+  }
+  // where a control is pressed or grasped (panel frame, mm out of the face) and how: a fingertip or a grasp
+  function touchPoint(c) {
+    const P = parts(c).reduce((m, q) => Math.max(m, (q.n0 || 0) + (q.len || q.r || 0)), 0);
+    const grasp = ['rotary', 'knob', 'ganged', 'key', 'pushpull', 'estop'].includes(c.type) || (c.type === 'push' && c.operator === 'palm');
+    return { u: c.x, v: c.y, n: P, grasp };
+  }
+
+  /* ---------------- control schedule (table, CSV) ---------------- */
+  function sizeText(c) {
+    switch (c.type) {
+      case 'push': case 'pushpull': case 'lamp': case 'meter': return `Ø${fmt(c.d)}`;
+      case 'estop': return `Ø${fmt(c.d)} head, Ø${fmt(c.collar)} collar`;
+      case 'legend': return `${fmt(c.s)} × ${fmt(c.s)}`;
+      case 'toggle': return `arm ${fmt(c.arm)}, tip Ø${fmt(c.tip)}`;
+      case 'rocker': return `${fmt(c.w)} × ${fmt(c.l)}`;
+      case 'slide': return `${fmt(c.w)} × ${fmt(c.h)}, travel ${fmt(c.travel)}`;
+      case 'rotary': return `${fmt(c.L)} × ${fmt(c.W)} × ${fmt(c.H)}`;
+      case 'knob': return `Ø${fmt(c.d)} × ${fmt(c.h)}`;
+      case 'ganged': return `Ø${fmt(c.d1)}/Ø${fmt(c.d2)}`;
+      case 'thumb': return `Ø${fmt(c.D)} × ${fmt(c.w)} (${c.digits} wheels)`;
+      case 'key': return `head ${fmt(c.head)}`;
+      case 'lcd': case 'line': case 'vent': return `${fmt(c.w)} × ${fmt(c.h)}`;
+      case 'connector': { const K = conn(c); return `${K.name}, ${K.round ? 'Ø' + fmt(K.d) : fmt(K.w) + ' × ' + fmt(K.h)}`; }
+      case 'fan': return `${fmt(c.s)} × ${fmt(c.s)}`;
+      case 'handle': return `grip ${fmt(c.len)}, Ø${fmt(c.dia)}, stands off ${fmt(c.stand)}`;
+      case 'fastener': return `${c.kind}, Ø${fmt(c.d)}`;
+      case 'keypad': return `${c.rows} × ${c.cols} keys of ${fmt(c.key)} at ${fmt(c.pitch)}`;
+      case 'label': return `${fmt(c.size)} high`;
+      default: return '';
+    }
+  }
+  function schedule(doc, findings = []) {
+    return doc.controls.map(c => {
+      const fs = findings.filter(f => f.ctl === c.id || f.other === c.id), worst = fs.some(f => f.status === 'red') ? 'Does not meet' : fs.some(f => f.status === 'amber') ? 'Below preferred' : fs.some(f => f.tbc) ? 'To be confirmed' : fs.length ? 'Meets' : '';
+      return { id: c.id, type: TYPES[c.type].name, label: c.type === 'label' ? c.text : c.type === 'legend' ? (c.lines || []).join(' / ') : c.label || '', x: Math.round(c.x * 10) / 10, y: Math.round(c.y * 10) / 10, size: sizeText(c), result: worst };
+    });
+  }
+  function csv(doc, findings = []) {
+    const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const rows = [['Id', 'Type', 'Label', 'X from left (mm)', 'Y from top (mm)', 'Size (mm)', 'Result']];
+    for (const r of schedule(doc, findings)) rows.push([r.id, r.type, r.label, r.x, r.y, r.size, r.result]);
+    rows.push([]); rows.push(['Control', 'Other', 'Check', 'Value', 'Unit', 'Limit', 'Status', 'To be confirmed', 'Source']);
+    for (const f of findings) rows.push([f.ctl, f.other || '', f.check, f.value == null ? '' : f.value, f.unit, f.limit, f.status, f.tbc ? 'yes' : '', f.src]);
+    return rows.map(r => r.map(q).join(',')).join('\n') + '\n';
+  }
+
+  /* ---------------- example: a radio and power control panel, 19 inch, 3U ---------------- */
+  function example() {
+    const d = newDoc('Radio and power panel (example)', '19in', 3);
+    d.finish = 'dark'; d.notes = 'Example 3U rack panel: power, radio selection and lighting. Generic, not any equipment.';
+    const add = (type, x, y, o = {}) => { const c = { ...create(d, type, x, y), ...o }; d.controls.push(c); return c; };
+    add('line', 82, 66, { w: 120, h: 104, title: 'POWER' });
+    add('toggle', 52, 64, { id: 'pwr', label: 'MAIN', guard: 'cover', critical: true });
+    add('toggle', 92, 64, { id: 'aux', label: 'AUX' });
+    add('lamp', 120, 64, { id: 'pwrlamp', label: 'ON', colour: 'green' });
+    add('estop', 70, 101, { id: 'estop', d: 40, collar: 48, labelPos: 'none' });
+    add('line', 252, 66, { w: 196, h: 104, title: 'RADIO' });
+    add('lcd', 252, 38, { id: 'freq', w: 110, h: 24, text: ['243.000 MHZ', 'CH 12  PRESET'], textSize: 4 });
+    add('rotary', 188, 100, { id: 'mode', label: 'MODE', positions: ['OFF', 'T/R', 'GUARD', 'TEST'], step: 30 });
+    add('ganged', 248, 100, { id: 'freqknob', label: 'FREQ' });
+    add('knob', 306, 100, { id: 'vol', label: 'VOL', d: 20, h: 16 });
+    add('line', 410, 66, { w: 104, h: 104, title: 'LIGHTS' });
+    add('legend', 388, 50, { id: 'test', lines: ['LAMP', 'TEST'], lit: 'amber' });
+    add('legend', 412, 50, { id: 'dim', lines: ['DIM'], lit: 'green' });
+    add('knob', 400, 96, { id: 'panel', label: 'PANEL', d: 25, h: 16, skirt: true });
+    return d;
+  }
+
+  return { FORMAT, VERSION, STANDARDS, FINISH, COLOURS, TYPES, GROUPS, LIM, TABLE_III, TABLE_XIX, SRC, newDoc, sizeOf, create, nextId, normalise, validate, fits, gap, bounds,
+    check, sepReq, labelHeightReq, summary, svg, controlSvg, parts, touchPoint, schedule, csv, sizeText, example, isControl, CONNECTORS, CONN_SPACING };
+})();
+if (typeof module !== 'undefined') module.exports = HFE_PANEL;
+
+/* ---------------- example panels for the environment library's panel slots (ENV-15, PNL-05) ----------------
+   Generic example panels, built with the Panel Builder's model (core/panel.js), that fill the panel slots of the
+   environments (core/environments.js panelSlots, slot.panel = an id here) so each environment shows typical physical
+   controls in place of blank plates: aircraft console rail (DZUS) panels for the helicopter cockpit and the RPAS ground
+   control station, 19 inch rack panels for the tower cab and the ship's command position, and free-size panels for the
+   turret sight, the lorry dashboard and the helicopter's lower instrument panel. They are illustrative layouts with
+   typical sizes, not any equipment's panel, and they are drawn only: a panel made in the Panel Builder and placed in a
+   slot takes its place. Each is laid out to pass the Panel Builder's MIL-STD-1472H checks for size and spacing
+   (tests/panel.test.js checks that no example has a red finding).
+     HFE_PANEL_EX.get(id) -> a panel document (a fresh copy), HFE_PANEL_EX.ids */
+const HFE_PANEL_EX = (() => {
+  const P = HFE_PANEL;
+  // a panel: standard and size, finish, and its controls as [type, x, y, props]
+  function make(id, name, standard, size, finish, notes, list, o = {}) {
+    const d = standard === 'free' ? { ...P.newDoc(name, 'free'), w: size[0], h: size[1], units: null } : P.newDoc(name, standard, size);
+    Object.assign(d, { finish, notes: notes + ' Generic example, not any equipment.', ...o });
+    for (const [type, x, y, props] of list) { const c = { ...P.create(d, type, x, y), ...(props || {}) }; d.controls.push(c); }
+    d.example = id;
+    return d;
+  }
+  // the quarter-turn fasteners at the corners of a console rail panel
+  const dzusFix = h => [[7, 7], [139, 7], [7, h - 7], [139, h - 7]].map(([x, y]) => ['fastener', x, y, { d: 7, kind: 'quarter-turn' }]);
+  const H16 = 152.4, H12 = 114.3;
+
+  const LIB = {
+    // ---------------- aircraft console rail panels (146 mm wide) ----------------
+    'dzus-com': u => make('dzus-com', 'V/UHF radio control', 'dzus', u, 'black', 'Radio control head: frequency readout, frequency and volume knobs, mode selector and squelch.', [
+      ...dzusFix(u * 9.525),
+      ['lcd', 73, 26, { id: 'freq', w: 112, h: 22, text: ['243.000', 'PRE 12'], textSize: 4, glow: 'green' }],
+      ['ganged', 40, 74, { id: 'freqk', label: 'FREQ', labelSize: 4.5 }],
+      ['rotary', 106, 74, { id: 'mode', label: 'MODE', positions: ['OFF', 'T/R', 'T/R+G', 'ADF'], step: 30, labelSize: 4.5 }],
+      ['knob', 40, 122, { id: 'vol', label: 'VOL', d: 20, h: 15, labelSize: 4.5 }],
+      ['toggle', 106, 124, { id: 'sql', label: 'SQL', upText: 'ON', downText: 'OFF', labelSize: 4.5 }]
+    ]),
+    'dzus-nav': u => make('dzus-nav', 'Navigation radio control', 'dzus', u, 'black', 'Navigation receiver head: active and standby frequencies, transfer button, frequency and volume knobs.', [
+      ...dzusFix(u * 9.525),
+      ['lcd', 73, 26, { id: 'freq', w: 112, h: 22, text: ['108.30  ACT', '113.90  STBY'], textSize: 4, glow: 'green' }],
+      ['ganged', 40, 76, { id: 'freqk', label: 'FREQ', labelSize: 4.5 }],
+      ['push', 106, 76, { id: 'xfr', label: 'XFR', d: 14, legend: '↕', labelSize: 4.5 }],
+      ['knob', 40, 126, { id: 'vol', label: 'VOL', d: 20, h: 15, labelSize: 4.5 }],
+      ['toggle', 106, 126, { id: 'test', label: 'TEST', positions: 2, upText: 'ON', downText: 'NORM', labelSize: 4.5 }]
+    ]),
+    'dzus-ics': u => make('dzus-ics', 'Intercom and audio selector', 'dzus', u, 'black', 'Audio selector: a volume knob for each receiver, the intercom mode and the master volume.', [
+      ...dzusFix(u * 9.525),
+      ['knob', 28, 34, { id: 'com1', label: 'COM 1', d: 18, h: 14, labelSize: 4.5 }],
+      ['knob', 73, 34, { id: 'com2', label: 'COM 2', d: 18, h: 14, labelSize: 4.5 }],
+      ['knob', 118, 34, { id: 'nav', label: 'NAV', d: 18, h: 14, labelSize: 4.5 }],
+      ['rotary', 40, 84, { id: 'ics', label: 'ICS', positions: ['HOT', 'VOX', 'PTT'], step: 30, L: 28, labelSize: 4.5 }],
+      ['knob', 106, 84, { id: 'mstr', label: 'MASTER', d: 22, h: 15, labelSize: 4.5 }]
+    ]),
+    'dzus-xpdr': u => make('dzus-xpdr', 'Transponder control', 'dzus', u, 'black', 'Transponder: four-digit code on thumbwheels, mode selector and ident button.', [
+      ...dzusFix(u * 9.525),
+      ['thumb', 73, 30, { id: 'code', label: 'CODE', digits: 4, value: '7000', w: 8, labelSize: 4.5 }],
+      ['rotary', 40, 84, { id: 'mode', label: 'MODE', positions: ['OFF', 'SBY', 'ON', 'ALT'], step: 30, L: 28, labelSize: 4.5 }],
+      ['push', 106, 84, { id: 'ident', label: 'IDENT', d: 14, labelSize: 4.5 }]
+    ]),
+    'dzus-light': u => make('dzus-light', 'Cockpit lighting', 'dzus', u, 'black', 'Lighting: instrument and flood dimmers, NVG mode and lamp test.', [
+      ...dzusFix(u * 9.525),
+      ['knob', 40, 36, { id: 'inst', label: 'INST', d: 22, h: 15, skirt: true, labelSize: 4.5 }],
+      ['knob', 106, 36, { id: 'flood', label: 'FLOOD', d: 22, h: 15, skirt: true, labelSize: 4.5 }],
+      ['toggle', 40, 86, { id: 'nvg', label: 'NVG', upText: 'NVG', downText: 'DAY', labelSize: 4.5 }],
+      ['legend', 106, 86, { id: 'test', lines: ['LAMP', 'TEST'], lit: 'amber' }]
+    ]),
+    'dzus-elec': u => make('dzus-elec', 'Electrical power', 'dzus', u, 'black', 'Battery and generators, each with a fault light; the battery switch is guarded.', [
+      ...dzusFix(u * 9.525),
+      ['toggle', 33, 44, { id: 'batt', label: 'BATT', guard: 'cover', critical: true, labelSize: 4.5 }],
+      ['toggle', 73, 44, { id: 'gen1', label: 'GEN 1', labelSize: 4.5 }],
+      ['toggle', 113, 44, { id: 'gen2', label: 'GEN 2', labelSize: 4.5 }],
+      ['lamp', 33, 88, { id: 'battf', label: 'FAIL', colour: 'amber', on: false, labelSize: 4.5 }],
+      ['lamp', 73, 88, { id: 'gen1f', label: 'FAIL', colour: 'amber', on: false, labelSize: 4.5 }],
+      ['lamp', 113, 88, { id: 'gen2f', label: 'FAIL', colour: 'amber', on: false, labelSize: 4.5 }]
+    ]),
+    'dzus-fuel': u => make('dzus-fuel', 'Fuel system', 'dzus', u, 'black', 'Fuel pumps and crossfeed, fuel quantity meter.', [
+      ...dzusFix(u * 9.525),
+      ['meter', 73, 40, { id: 'qty', label: 'FUEL', d: 50, min: 0, max: 100, value: 64, unit: '%', labelPos: 'below', labelSize: 4.5 }],
+      ['toggle', 33, 108, { id: 'pump1', label: 'PUMP 1', labelSize: 4.5 }],
+      ['rotary', 73, 112, { id: 'xfeed', label: 'XFEED', positions: ['CLOSE', 'OPEN'], step: 40, L: 28, labelSize: 4.5 }],
+      ['toggle', 113, 108, { id: 'pump2', label: 'PUMP 2', labelSize: 4.5 }]
+    ]),
+    'dzus-eng': u => make('dzus-eng', 'Engine start', 'dzus', u, 'black', 'Engine start buttons and ignition switches; start buttons in barriers.', [
+      ...dzusFix(u * 9.525),
+      ['label', 73, 18, { text: 'ENGINE START', size: 4.5 }],
+      ['legend', 45, 52, { id: 'st1', lines: ['START', '1'], lit: 'green', barrier: true, s: 22 }],
+      ['legend', 101, 52, { id: 'st2', lines: ['START', '2'], lit: 'green', barrier: true, s: 22 }],
+      ['toggle', 45, 114, { id: 'ign1', label: 'IGN 1', labelSize: 4.5 }],
+      ['toggle', 101, 114, { id: 'ign2', label: 'IGN 2', labelSize: 4.5 }]
+    ]),
+    'dzus-ice': u => make('dzus-ice', 'Anti-ice', 'dzus', u, 'black', 'Pitot heat, windscreen and engine anti-ice.', [
+      ...dzusFix(u * 9.525),
+      ['toggle', 33, 54, { id: 'pitot', label: 'PITOT', labelSize: 4.5 }],
+      ['toggle', 73, 54, { id: 'ws', label: 'W/S', labelSize: 4.5 }],
+      ['toggle', 113, 54, { id: 'eng', label: 'ENG A/I', labelSize: 4.5 }]
+    ]),
+    'dzus-dlink': u => make('dzus-dlink', 'Data link control', 'dzus', u, 'black', 'Data link: link status lights, channel selector, transmit power and emergency link-loss button.', [
+      ...dzusFix(u * 9.525),
+      ['lamp', 40, 26, { id: 'up', label: 'UP', colour: 'green', labelSize: 4.5 }],
+      ['lamp', 106, 26, { id: 'down', label: 'DOWN', colour: 'green', labelSize: 4.5 }],
+      ['rotary', 40, 80, { id: 'chan', label: 'CHAN', positions: ['1', '2', '3', '4', '5'], step: 30, L: 28, labelSize: 4.5 }],
+      ['rotary', 106, 80, { id: 'pwr', label: 'POWER', positions: ['LOW', 'MED', 'HIGH'], step: 30, L: 28, labelSize: 4.5 }],
+      ['legend', 73, 128, { id: 'rtb', lines: ['LOST', 'LINK'], lit: 'amber', barrier: true, s: 19 }]
+    ]),
+    'dzus-blank': u => make('dzus-blank', 'Blank panel', 'dzus', u, 'black', 'Blanking plate for an empty rail position.', dzusFix(u * 9.525)),
+
+    // ---------------- helicopter lower instrument panel (free, 380 × 60) ----------------
+    'heli-lower': () => make('heli-lower', 'Flight control mode panel', 'free', [380, 60], 'black', 'Autopilot mode buttons in a row under the displays.', [
+      ...['HDG', 'ALT', 'IAS', 'NAV', 'APP', 'VS', 'TRIM'].map((t, i) => ['legend', 34 + i * 52, 32, { id: t.toLowerCase().replace('/', ''), lines: [t], lit: 'green', s: 22 }]),
+    ]),
+
+    // ---------------- 19 inch rack panels (482.6 mm wide) ----------------
+    'rack-radio': () => { const d = P.example(); d.example = 'rack-radio'; d.name = 'Back-up radio and power (example)'; return d; },
+    'rack-ics': () => make('rack-ics', 'Internal communications', '19in', 4, 'grey', 'Command intercom: a call button for each station, talk and listen selectors and a volume knob.', [
+      ['line', 186, 70, { w: 330, h: 104, title: 'STATIONS' }],
+      ...['BRIDGE', 'OPS', 'MCR', 'DC HQ', 'COMMS', 'FLIGHT'].map((t, i) => ['legend', 50 + i * 54, 64, { id: 'st' + (i + 1), lines: [t], lit: i === 0 ? 'amber' : 'green', s: 26 }]),
+      ['rotary', 400, 64, { id: 'net', label: 'NET', positions: ['1', '2', '3', 'ALL'], step: 30, labelSize: 4.5 }],
+      ['knob', 400, 132, { id: 'vol', label: 'VOL', d: 25, h: 16, labelSize: 4.5 }],
+      ['push', 186, 138, { id: 'talk', label: 'TALK', d: 22, operator: 'thumb', colour: 'grey', labelPos: 'below', labelSize: 4.5 }]
+    ]),
+    'rack-alarm': () => make('rack-alarm', 'Alarms and alerts', '19in', 4, 'grey', 'Alarm panel: lit alarm states, accept and silence buttons, and lamp test.', [
+      ...['FIRE', 'FLOOD', 'GAS', 'POWER', 'STEER', 'PROP'].map((t, i) => ['legend', 60 + (i % 3) * 70, 52 + Math.floor(i / 3) * 52, { id: t.toLowerCase(), lines: [t], lit: i < 3 ? 'red' : 'amber', s: 26 }]),
+      ['push', 340, 60, { id: 'accept', label: 'ACCEPT', d: 22, operator: 'thumb', colour: 'grey', labelSize: 4.5 }],
+      ['push', 400, 60, { id: 'silence', label: 'SILENCE', d: 22, operator: 'thumb', colour: 'black', labelSize: 4.5 }],
+      ['legend', 370, 128, { id: 'test', lines: ['LAMP', 'TEST'], lit: 'amber', s: 22 }]
+    ]),
+    // ---------------- free-size panels ----------------
+    'atc-lighting': () => make('atc-lighting', 'Aerodrome lighting control', 'free', [360, 140], 'board', 'Aerodrome ground lighting: on and off for each circuit (the stop bar in red), brightness step and lamp failure light.', [
+      ...[['RWY', 'EDGE'], ['APP', ''], ['TWY', ''], ['STOP', 'BAR'], ['OBST', '']].map(([a, b], i) => ['legend', 36 + i * 46, 46, { id: 'c' + (i + 1), lines: b ? [a, b] : [a], lit: i === 3 ? 'red' : 'green', s: 26 }]),
+      ['rotary', 290, 52, { id: 'step', label: 'STEP', positions: ['1', '2', '3', '4', '5'], step: 30, labelSize: 4.5 }],
+      ['lamp', 36, 112, { id: 'fail', label: 'LAMP FAIL', colour: 'amber', on: false, labelPos: 'below', labelSize: 4.5 }],
+      ['legend', 290, 112, { id: 'test', lines: ['TEST'], lit: 'amber', s: 19 }]
+    ]),
+    'afv-sight': () => make('afv-sight', 'Sight control', 'free', [220, 200], 'green', 'Gunner’s sight control: field of view, day or thermal channel, focus and gain, and a guarded laser switch.', [
+      ['rotary', 56, 44, { id: 'fov', label: 'FOV', positions: ['WIDE', 'NAR', 'ZOOM'], step: 30, labelSize: 4.5 }],
+      ['toggle', 160, 48, { id: 'chan', label: 'CHANNEL', arm: 40, upText: 'TI', downText: 'DAY', labelSize: 4.5 }],
+      ['knob', 40, 118, { id: 'focus', label: 'FOCUS', d: 25, h: 16, labelSize: 4.5 }],
+      ['knob', 180, 118, { id: 'gain', label: 'GAIN', d: 25, h: 16, labelSize: 4.5 }],
+      ['toggle', 108, 150, { id: 'laser', label: 'LASER', arm: 40, guard: 'cover', critical: true, upText: 'ARM', downText: 'SAFE', labelSize: 4.5 }]
+    ], { gloved: true, vehicle: true }),
+    'lorry-dash': () => make('lorry-dash', 'Dashboard switches', 'free', [320, 150], 'black', 'Dashboard rockers: lights, convoy and blackout lighting, hazard warning and diff lock, with their tell-tale lamps.', [
+      ...['LIGHTS', 'CONVOY', 'B/OUT', 'DIFF'].map((t, i) => ['rocker', 40 + i * 58, 64, { id: t.toLowerCase().replace('/', ''), label: t, labelSize: 4.5 }]),
+      ['push', 284, 64, { id: 'hazard', label: 'HAZARD', d: 25, operator: 'thumb', colour: 'red', legend: '▲', labelSize: 4.5 }],
+      ...['green', 'green', 'amber', 'amber'].map((c, i) => ['lamp', 40 + i * 58, 120, { id: 'l' + (i + 1), label: '', colour: c, on: i === 0, labelPos: 'none' }])
+    ], { vehicle: true })
+  };
+  const ids = Object.keys(LIB);
+  // a fresh copy of an example; for console rail panels, at the slot's height in units
+  function get(id, units) {
+    const f = LIB[id]; if (!f) return null;
+    return P.normalise(f(units || 16));
+  }
+  return { get, ids };
+})();
+if (typeof module !== 'undefined') module.exports = HFE_PANEL_EX;
 
 
 /* ---------------- state ---------------- */
@@ -6185,7 +7491,7 @@ function envObstacles(W) {
     if (sh.ceiling !== false) out.push(at([-xF, I.height, -L], [xF, I.height + T, L]));
   }
   const fix = (f, P) => {
-    if (f.deco) return;   // small details (knobs, switches) are drawn only
+    if (f.deco || f.k === 'poly') return;   // small details (knobs, switches) and flat polygons (cutaway skins) are drawn only
     const x = f.front != null ? front - f.front : (f.x || 0), id = 'env.fixture';
     if (f.k === 'prism' || f.k === 'plate') {
       const pf = f.k === 'plate' ? HFE_ENV.plateSolid(f) : f, sd = HFE_ENV.prismSdf(pf), uv = pf.pts.flat(), r = Math.hypot(Math.max(...uv.map(Math.abs)), (pf.a1 - pf.a0) / 2) + Math.abs((pf.a0 + pf.a1) / 2);
@@ -6852,7 +8158,7 @@ function renderFrame() {
   const clipped = prepShadows(); if (shadowsOn()) fitShadow();
   if (clipped) renderer.render(scene, cam); else composerFor().render();
 }
-const groups = { body: new THREE.Group(), ws: new THREE.Group(), zones: new THREE.Group(), ann: new THREE.Group(), env: new THREE.Group(), cad: new THREE.Group() };
+const groups = { body: new THREE.Group(), ws: new THREE.Group(), zones: new THREE.Group(), ann: new THREE.Group(), env: new THREE.Group(), cad: new THREE.Group(), pnl: new THREE.Group() };
 Object.values(groups).forEach(g => scene.add(g));
 let labelsForExport = [];
 function tok(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888'; }
@@ -6882,6 +8188,9 @@ function makeMats() {
     // cockpit fittings (core/environments.js jetCockpit, ejectionSeat): panel greys, black, warning yellow, readouts, seat cushions
     ck1: std('--ck-1', { roughness: 0.8 }), ck2: std('--ck-2', { roughness: 0.7 }), ckBlack: std('--ck-black', { roughness: 0.6 }), ckYellow: std('--ck-yellow', { roughness: 0.5 }),
     ckLcd: std('--ck-lcd', { roughness: 0.3, emissive: col('--ck-lcd'), emissiveIntensity: 0.6 }), ckSeat: std('--ck-seat', { roughness: 0.9 }),
+    // panel slots (empty mounts for the panel tool's panels), sun blinds, warning lights
+    ckRed: std('--bad', { roughness: 0.5, emissive: col('--bad'), emissiveIntensity: 0.3 }), slot: std('--ck-2', { roughness: 0.6, emissive: col('--accent'), emissiveIntensity: 0.25 }),
+    shade: std('--ck-black', { transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
     hudGlass: std('--panel-glass', { transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, roughness: 0.05, emissive: col('--ok'), emissiveIntensity: 0.15 })
   };
   ['ok', 'warn', 'bad', 'info'].forEach(s => MATS['arc_' + s] = new THREE.LineBasicMaterial({ color: col(s === 'info' ? '--dim' : '--' + s), depthTest: false, transparent: true }));
@@ -10018,10 +11327,11 @@ function update() {
   const { G, R } = solvePosture(M, W);
   const rows = evaluate(R, W, G); lastRows = rows;
   window.__last = { M, G, R, rows };
-  buildBody(M, G); buildWorkstation(M, G, W); buildEnv(G, W); buildZones(G, W); buildAnnotations(M, G, R, W, rows);
+  buildBody(M, G); buildWorkstation(M, G, W); buildEnv(G, W); PNL3D.build(); buildZones(G, W); buildAnnotations(M, G, R, W, rows);
   XC.after(rows);   // exact clearance (core/clearance.js): adds its rows, lines and map when it is on
   SYSLINK.changed();   // tell an open SysML v2 Editor (SYS-04)
   HMI3D.changed();    // tell an open HMI Builder which displays this scene has (HMI-03)
+  PNL3D.changed();    // and an open Panel Builder which slots it has (PNL-05)
   if (ANNSET) ANNSET.refresh(); applyVisibility(); renderTree(); if (ANNSET) ANNSET.sync(); syncProxies();
   renderResults(rows); renderManikinPanel(M); syncWsControls(); $('#kit-help').textContent = kitHelp();
   if (!$('#cfg').hidden) renderPlan();
@@ -10240,7 +11550,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '707776da845d' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'ea0b3bf90860' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -15562,7 +16872,7 @@ function bindEnv() {
 // materials for the environment's fixtures by name (core/environments.js object())
 function envMat(name) {
   return { console: MATS.envConsole, rack: MATS.envRack, dark: MATS.frame, metal: MATS.metal, glass: MATS.envGlass, wall: MATS.envWall2, frame: MATS.frame, display: MATS.envDisplay,
-    cockpit: MATS.ck1, cockpit2: MATS.ck2, black: MATS.ckBlack, yellow: MATS.ckYellow, lcd: MATS.ckLcd, seat: MATS.ckSeat }[name] || MATS.envConsole;
+    cockpit: MATS.ck1, cockpit2: MATS.ck2, black: MATS.ckBlack, yellow: MATS.ckYellow, lcd: MATS.ckLcd, seat: MATS.ckSeat, red: MATS.ckRed, slot: MATS.slot, shade: MATS.shade }[name] || MATS.envConsole;
 }
 function envFront(sh) {
   const I = sh.internal;
@@ -15613,8 +16923,11 @@ function buildEnv(G, W) {
   // fixtures: racks, pedestals, video walls, pipes, canopy. Shared ones in the shell frame, role ones at every seat.
   const addFix = (f, par, node) => {
     const m = HFE_ENV.object(THREE, f.front != null ? { ...f, x: front - f.front } : f, envMat, { RoundedBox: RoundedBoxGeometry });
-    par.add(tag(m, node)); m.traverse(o => { if (o !== m) o.userData.layer = 'ENV'; });
+    const nd = f.slot && node === 'env.fixtures' ? 'env.slot.' + f.slot : node;
+    par.add(tag(m, nd)); m.userData.slot = f.slot || undefined;
+    if (f.slot) { const ex = PNL3D.slotExample(E, f, nd); if (ex) { m.add(ex); examples.push(ex); } } m.traverse(o => { if (o !== m) o.userData.layer = 'ENV'; });
   };
+  const examples = [];   // example panels in the slots (PNL3D.slotExample)
   (E.fixtures || []).forEach(f => addFix(f, g, 'env.fixtures'));
   // each seat: its role fixtures and, for the other seats, a copy of the active console (desk, screens, items, seat)
   for (const r of E.roles) {
@@ -15629,6 +16942,8 @@ function buildEnv(G, W) {
     }
     seat.userData.node = active ? 'env.fixtures' : 'env.station.' + r.id; g.add(seat);
   }
+  // a panel's face reads left to right on a mirrored seat too
+  if (examples.length) { g.updateMatrixWorld(true); for (const ex of examples) if (ex.matrixWorld.determinant() < 0) ex.scale.z = -1; }
 }
 
 /* ---------------- theme ---------------- */
@@ -15641,7 +16956,7 @@ function onTheme() { syncThemeButtons(); makeMats(); makeCube(); update(); }
 new MutationObserver(onTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 /* ---------------- workspace shell: object browser, menus, splitters, full screen ---------------- */
-const VIS = { hidden: new Set(), collapsed: new Set(['man', 'ws.chair', 'ws.desk', 'ws.scr', 'ws.obj', 'zones', 'ann', 'ann.dims', 'ann.checks', 'ann.sight', 'env.shell']) };
+const VIS = { hidden: new Set(), collapsed: new Set(['man', 'ws.chair', 'ws.desk', 'ws.scr', 'ws.obj', 'zones', 'ann', 'ann.dims', 'ann.checks', 'ann.sight', 'env.shell', 'env.slot']) };
 try { const v = JSON.parse(localStorage.getItem('swf-vis') || 'null'); if (v) { VIS.hidden = new Set(v.hidden || []); if (v.collapsed) VIS.collapsed = new Set(v.collapsed); } } catch { /* storage blocked */ }
 const saveVis = () => { try { localStorage.setItem('swf-vis', JSON.stringify({ hidden: [...VIS.hidden], collapsed: [...VIS.collapsed] })); } catch { /* storage blocked */ } };
 // the three overlay toggles in the viewport header own these branches of the tree
@@ -15821,8 +17136,17 @@ function treeNodes() {
     add('env.shell', E.shell.kind === 'tube' ? 'Fuselage' : 'Enclosure', 'part', E.shell.kind === 'tube' ? `⌀${I.diameter} × ${I.length}` : `${I.length} × ${I.width} × ${I.height}`);
     add('env.shell.walls', E.shell.kind === 'tube' ? 'Wall and bulkheads' : E.shell.ceiling === false ? 'Walls' : 'Walls and ceiling', 'part'); add('env.shell.floor', 'Floor', 'part'); if (E.shell.door) add('env.shell.door', 'Door', 'part');
     if ((E.fixtures || []).length || (E.roleFixtures || []).length) add('env.fixtures', 'Fittings and displays', 'part', XC && XC.on ? 'exact clearance' : 'not assessed');
+    // panel slots (ENV-15): mounts the panel tool's panels fill; the other seats' slots go with their console copies
+    if ((E.panelSlots || []).length) {
+      const P = PNL3D.doc && PNL3D.doc.placement && PNL3D.doc.placement.env === E.id ? PNL3D.doc.placement.slot : null;
+      const what = sl => sl.id === P ? 'your panel' : sl.panel ? 'example' : 'empty', n = k => E.panelSlots.filter(sl => what(sl) === k).length;
+      add('env.slot', 'Panel slots', 'folder', [['your panel', 'your panel'], ['example', 'examples'], ['empty', 'empty']].filter(([k]) => n(k)).map(([k, w]) => `${n(k)} ${n(k) === 1 ? k : w}`).join(', '));
+      E.panelSlots.forEach(sl => add('env.slot.' + sl.id, sl.id === P ? PNL3D.doc.name : (sl.panel && PNL3D.exampleName(E, sl)) || sl.name, 'part',
+        sl.standard === 'dzus' ? `DZUS ${sl.h} mm` : sl.standard === '19in' ? `19 in, ${Math.round(sl.h / 44.45)}U` : `${sl.w} × ${sl.h}`));
+    }
     if (E.stations === 'mirror') E.roles.filter(r => r.id !== envRole(E).id).forEach(r => add('env.station.' + r.id, r.name.split(' (')[0] + ' console', 'desk', 'copy'));
   }
+  PNL3D.tree(add);   // a panel from the Panel Builder
   add('grid', 'Floor grid', 'grid');
   return out;
 }
@@ -15861,7 +17185,7 @@ function highlight(id) {
   if (hlBox) { scene.remove(hlBox); hlBox.geometry.dispose(); hlBox.material.dispose(); hlBox = null; }
   if (id && id !== 'grid' && !id.startsWith('ann')) {
     const box = new THREE.Box3(), hit = n => n && (n === id || n.startsWith(id + '.'));
-    for (const g of [groups.body, groups.ws, groups.zones, groups.env, groups.cad]) {
+    for (const g of [groups.body, groups.ws, groups.zones, groups.env, groups.cad, groups.pnl]) {
       if (!g.visible) continue;
       g.traverseVisible(o => { if (hit(o.userData.node) && !(o.parent && hit(o.parent.userData.node))) box.expandByObject(o); });
     }
@@ -16220,6 +17544,223 @@ const HMI3D = (() => {
   return { dress, dressCopies, onGlass, set, clear, changed, publish, boot, labelFor, displays, press, get doc() { return doc; }, get state() { return state; } };
 })();
 
+/* ---------------- panels from the Panel Builder (PNL-05) ----------------
+   A panel (core/panel.js, '.panel.json') drawn in its place: in a panel slot of the environment (env.slot.<id>, matched by
+   name) or at a free position from the seat. The face (plate, markings, labels, display windows) is a texture drawn from the
+   Panel Builder's own drawing, so text reads exactly as on the drawing; the controls stand out of it as simple solids.
+   Each control's viewing distance from the eye and straight-arm reach from the nearer shoulder go back to the Panel
+   Builder, which checks labels and reach with them. Messages on BroadcastChannel 'hfe-lab':
+     builder -> workspace  { type: 'panel', doc }, { type: 'panel-show', env, role }, { type: 'panel-ping' }
+     workspace -> builder  { type: 'panel-env', env, envName, role, roleName, slots }, { type: 'panel-measure', ... }
+   The panel is also read from localStorage ('hfe-lab.panel') when the page opens with ?panel, and from File > Panel. */
+const PNL3D = (() => {
+  let doc = null, chan = null, pubT = 0, measT = 0, face = null, faceKey = '';
+  const mats = new Map(), rad = d => d * Math.PI / 180;
+  try { chan = new BroadcastChannel('hfe-lab'); } catch { /* not available */ }
+  const here = () => doc && doc.placement && doc.placement.env === S.env.id && (!doc.placement.role || doc.placement.role === S.env.role);
+  function mat(c, o = {}) {
+    const k = c + '|' + (o.alpha || 1) + '|' + (o.glow ? 1 : 0); let m = mats.get(k);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.55, metalness: /^#(9|b|c)/i.test(c) ? 0.5 : 0.1 });
+      if (o.alpha && o.alpha < 1) { m.transparent = true; m.opacity = o.alpha; m.depthWrite = false; }
+      if (o.glow) { m.emissive = new THREE.Color(c); m.emissiveIntensity = 1.2; }
+      mats.set(k, m);
+    }
+    return m;
+  }
+  // the HMI Builder's screens for display windows of kind 'hmi', as pictures for the drawing
+  function hmiMap() {
+    const out = {}, H = HMI3D.doc, st = HMI3D.state; if (!H || !st) return out;
+    for (const c of doc.controls) {
+      if (c.type !== 'lcd' || c.kind !== 'hmi' || !c.screen) continue;
+      const s = H.screens.find(x => x.id === c.screen || x.name === c.screen); if (!s) continue;
+      const key = 'panel:' + doc.name + ':' + c.id; st.at[key] = s.id;
+      const cv = document.createElement('canvas'), k = Math.min(1, 1024 / s.w); cv.width = Math.round(s.w * k); cv.height = Math.round(s.h * k);
+      const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+      try { HFE_HMI.render(g, H, st, key, { scale: k, offX: 0, offY: 0, time: 0 }); out[c.id] = cv.toDataURL('image/png'); } catch { /* skip */ }
+    }
+    return out;
+  }
+  // the face texture: the drawing at about 4 px a millimetre, redrawn only when the drawing changes
+  function faceTexture() {
+    const svg = HFE_PANEL.svg(doc, { margin: 0, hmi: hmiMap() });
+    if (face && faceKey === svg) return face.texture;
+    const k = Math.min(4, 4096 / Math.max(doc.w, doc.h)), cv = document.createElement('canvas');
+    cv.width = Math.max(16, Math.round(doc.w * k)); cv.height = Math.max(16, Math.round(doc.h * k));
+    const g = cv.getContext('2d'), fin = HFE_PANEL.FINISH[doc.finish] || HFE_PANEL.FINISH.grey; g.fillStyle = fin.c; g.fillRect(0, 0, cv.width, cv.height);
+    if (face) face.texture.dispose();
+    const texture = new THREE.CanvasTexture(cv); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8;
+    face = { texture }; faceKey = svg;
+    const im = new Image();
+    im.onload = () => { if (face && face.texture === texture) { g.drawImage(im, 0, 0, cv.width, cv.height); texture.needsUpdate = true; requestRender(); } };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    return texture;
+  }
+  // where the panel's face is: the slot's front face, or the free position (centre of the face, from the seat)
+  function frame() {
+    const pl = doc.placement, M4 = new THREE.Matrix4();
+    if (pl.slot) {
+      let s = null; groups.env.updateWorldMatrix(true, true);
+      groups.env.traverse(o => { if (!s && o.userData.slot === pl.slot && (o.userData.node === 'env.slot.' + pl.slot || o.userData.node === 'env.fixtures')) s = o; });
+      if (s) {
+        M4.copy(s.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(-3.5, 0, 0));
+        if (M4.determinant() < 0) M4.multiply(new THREE.Matrix4().makeScale(1, 1, -1));   // a mirrored seat: keep the face reading left to right
+        return { M: M4, slot: true };
+      }
+    }
+    const o = new THREE.Object3D(); o.position.set(+pl.x || 0, +pl.y || 0, +pl.z || 0); o.rotation.set(0, rad(+pl.yaw || 0), -rad(+pl.tilt || 0), 'YXZ'); o.updateMatrix();
+    return { M: o.matrix, slot: false };
+  }
+  // panel frame (u right, v down from the top left corner, n out of the face) to the group's frame: x back into the panel
+  // (of the panel being assembled: the loaded one, or an example panel in a slot)
+  let cur = null;
+  const P3 = (u, v, n) => { const d = cur || doc; return new V3(-n, d.h / 2 - v, u - d.w / 2); };
+  // the plate, its face (texture) and the controls standing out of it, in the group's frame
+  function assemble(d, g, node, tex, ctlNode) {
+    cur = d;
+    const fin = HFE_PANEL.FINISH[d.finish] || HFE_PANEL.FINISH.grey;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(3, d.h, d.w), mat(fin.c)); plate.position.set(1.5, 0, 0); plate.userData.node = node; g.add(plate);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }));
+    front.rotation.y = -Math.PI / 2; front.position.set(-0.05, 0, 0); front.userData.node = node; front.receiveShadow = true; g.add(front);
+    for (const c of d.controls) for (const q of HFE_PANEL.parts(c)) solid(q, g, ctlNode(c));
+    cur = null;
+  }
+  /* example panels in the environment's slots (core/panel_examples.js; slot.panel names one): built once per panel and
+     size, then copied into each slot (the copies share geometry, so clearing the scene keeps it). A panel loaded from the
+     Panel Builder and placed in a slot takes the example's place. */
+  const exCache = new Map();
+  function example(id, slot) {
+    const units = slot.standard === 'dzus' ? Math.round(slot.h / HFE_PANEL.STANDARDS.dzus.unit) : null, key = id + '|' + units;
+    let e = exCache.get(key);
+    if (!e) {
+      const d = HFE_PANEL_EX.get(id, units); if (!d) return null;
+      const g = new THREE.Group(), k = Math.min(3, 1024 / Math.max(d.w, d.h)), cv = document.createElement('canvas');
+      cv.width = Math.max(16, Math.round(d.w * k)); cv.height = Math.max(16, Math.round(d.h * k));
+      const cx = cv.getContext('2d'), fin = HFE_PANEL.FINISH[d.finish] || HFE_PANEL.FINISH.grey; cx.fillStyle = fin.c; cx.fillRect(0, 0, cv.width, cv.height);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const im = new Image(); im.onload = () => { cx.drawImage(im, 0, 0, cv.width, cv.height); tex.needsUpdate = true; requestRender(); };
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(HFE_PANEL.svg(d, { margin: 0 }));
+      assemble(d, g, 'x', tex, () => 'x');
+      e = { doc: d, g }; exCache.set(key, e);
+    }
+    return e;
+  }
+  // the example for a slot fixture, as a copy placed just in front of the slot's face (null: none, or a loaded panel is there)
+  function slotExample(E, f, node) {
+    const sl = (E.panelSlots || []).find(x => x.id === f.slot); if (!sl || !sl.panel) return null;
+    if (doc && here() && doc.placement.slot === sl.id) return null;
+    const e = example(sl.panel, sl); if (!e) return null;
+    const c = e.g.clone(); c.position.set(-3.5, 0, 0); c.userData.pnlExample = sl.panel;
+    c.traverse(o => { o.userData = { ...o.userData, node, keepGeo: true, layer: 'ENV' }; });
+    return c;
+  }
+  const exampleName = (E, sl) => { const e = sl.panel && example(sl.panel, sl); return e ? e.doc.name : ''; };
+  function solid(q, par, node) {
+    const m0 = mat(q.col || '#1f2226', q), u = q.u, v = q.v, n0 = q.n0 || 0;
+    let m;
+    if (q.k === 'cyl') {
+      const r2 = q.r2 != null ? q.r2 : q.r, len = Math.max(0.5, q.len || 1);
+      m = new THREE.Mesh(new THREE.CylinderGeometry(r2, q.r, len, q.knurl ? 24 : 32), m0);
+      const dir = P3(0, 0, 1).sub(P3(0, 0, 0));
+      if (q.tu || q.tv) { dir.applyAxisAngle(new V3(0, 0, 1), -rad(q.tv || 0)).applyAxisAngle(new V3(0, 1, 0), -rad(q.tu || 0)); }
+      dir.normalize(); m.quaternion.setFromUnitVectors(YAX, dir);
+      m.position.copy(P3(u, v, 0)).addScaledVector(dir, n0 + len / 2);
+      if (q.dome) { const d = new THREE.Mesh(new THREE.SphereGeometry(r2, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), m0); d.scale.y = 0.45; d.position.set(0, len / 2, 0); m.add(d); }
+      if (q.pointer) { const p = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, r2 * 0.12), 0.6, r2 * 0.9), mat('#f2f2f2')); p.position.set(0, len / 2 + 0.3, -r2 * 0.45); m.add(p); }
+    } else if (q.k === 'box') {
+      const len = Math.max(0.5, q.len || 1);
+      m = new THREE.Mesh(new THREE.BoxGeometry(len, q.h, q.w), m0);
+      m.position.copy(P3(u, v, n0 + len / 2)); m.rotation.x = -rad(q.rot || 0);
+      if (q.pointer) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, q.h * 0.5, Math.max(1, q.w * 0.18)), mat('#f2f2f2')); p.position.set(-len / 2 - 0.3, q.h * 0.2, 0); m.add(p); }
+    } else if (q.k === 'sph') {
+      m = new THREE.Mesh(new THREE.SphereGeometry(q.r, 20, 14), m0); m.position.copy(P3(u, v, n0));
+    } else return;
+    m.userData.node = node; m.traverse(o => { o.userData.node = node; o.castShadow = true; });
+    par.add(m);
+  }
+  function build() {
+    const g = groups.pnl; clearGroup(g); g.matrixAutoUpdate = true; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1);
+    if (!doc || !here()) { measure(); return; }
+    const F = frame(); g.matrixAutoUpdate = false; g.matrix.copy(F.M); g.matrixWorldNeedsUpdate = true;
+    assemble(doc, g, 'pnl', faceTexture(), c => 'pnl.' + c.id);
+    g.updateMatrixWorld(true);
+    measure();
+  }
+  // each control's viewing distance from the eye and straight-arm reach from the nearer shoulder, as the reach zones
+  function measure() {
+    if (!measT) measT = setTimeout(() => { measT = 0; postMeasure(); }, 200);
+  }
+  function measurements() {
+    const L = window.__last; if (!doc || !here() || !L || !L.G) return null;
+    const G = L.G, eye = new V3(G.E.x, G.E.y, 0), Mw = groups.pnl.matrixWorld, HL = L.M.handlength, dist = {}, reach = {};
+    for (const c of doc.controls) {
+      const t = HFE_PANEL.touchPoint(c), p = P3(t.u, t.v, t.n).applyMatrix4(Mw), f = P3(c.x, c.y, 0).applyMatrix4(Mw);
+      dist[c.id] = Math.round(f.distanceTo(eye));
+      if (!HFE_PANEL.isControl(c)) continue;
+      const R = G.Lu + G.Lf + (t.grasp ? 0.4 : 1.0) * HL;
+      const d = Math.min(...[-1, 1].map(s => G.arms[s].S.distanceTo(p)));
+      reach[c.id] = { short: Math.round(d - R) };
+    }
+    return { dist, reach };
+  }
+  function postMeasure() {
+    const m = measurements(); if (!m || !chan) return;
+    const E = envNow(), r = envRole(E);
+    try { chan.postMessage({ type: 'panel-measure', name: doc.name, env: E.id, envName: E.name, role: r.id, roleName: r.name, ...m }); } catch { /* not ready */ }
+  }
+  function publish() {
+    pubT = 0; if (!chan) return;
+    try { const E = envNow(), r = envRole(E); chan.postMessage({ type: 'panel-env', env: E.id, envName: E.name, role: r.id, roleName: r.name, slots: E.panelSlots || [], panel: doc ? doc.name : null }); } catch { /* not ready */ }
+  }
+  function changed() { if (!pubT) pubT = setTimeout(publish, 300); }
+  function set(d, how) {
+    let n; try { n = HFE_PANEL.normalise(d); } catch (e) { toast(e.message); return false; }
+    doc = n; update();
+    if (how && how !== 'live') toast(here() ? `Panel “${doc.name}” placed${doc.placement.slot ? ' in slot ' + doc.placement.slot : ''}.` : `Panel “${doc.name}” loaded; it is placed in ${(HFE_ENV.get(doc.placement && doc.placement.env) || { name: 'no environment' }).name}, not this one.`);
+    return true;
+  }
+  function clear() { doc = null; update(); toast('Panel cleared'); }
+  if (chan) chan.addEventListener('message', e => {
+    const d = e.data || {};
+    if (d.type === 'panel' && d.doc) set(d.doc, 'live');
+    if (d.type === 'panel-ping') { publish(); postMeasure(); }
+    if ((d.type === 'hmi' || d.type === 'hmi-vars') && doc && doc.controls.some(c => c.type === 'lcd' && c.kind === 'hmi')) setTimeout(update, 50);
+    if (d.type === 'panel-show') {
+      const other = d.env && (d.env !== S.env.id || (d.role && d.role !== S.env.role)) && HFE_ENV.loadable(HFE_ENV.get(d.env));
+      if (other) { if (!$('#envlib').hidden && typeof closeEnvLib === 'function') closeEnvLib(); loadEnv(d.env, { role: d.role }); }
+      setTimeout(show, other ? 300 : 0);
+    }
+  });
+  // Show in 3D: outline the panel, open its branch of the browser and look at it in perspective from beside the operator's
+  // eye (from where the operator sees it, so overhead panels and the canopy do not get in the way)
+  function show() {
+    if (!doc || !here()) { toast(doc ? 'The panel is placed in another environment or seat.' : 'No panel loaded.'); return; }
+    VIS.collapsed.delete('pnl'); renderTree(); highlight('pnl');
+    const L = window.__last, Mw = groups.pnl.matrixWorld, c = new V3().applyMatrix4(Mw);
+    const eye = L && L.G ? new V3(L.G.E.x, L.G.E.y + 120, 0) : c.clone().add(new V3(-1, 0, 0).transformDirection(Mw).multiplyScalar(900));
+    const d = eye.sub(c), r = Math.max(450, Math.min(1.1 * d.length(), 2.5 * Math.max(doc.w, doc.h) + 300));
+    if (cam !== persp) setProj('persp');
+    markView(''); controls.target.copy(c); cam.position.copy(c).addScaledVector(d.normalize(), r); cam.up.set(0, 1, 0); cam.lookAt(c);
+    controls.update(); renderNow();
+    toast(`Panel “${doc.name}”${doc.placement.slot ? ' in slot ' + doc.placement.slot : ''}`);
+  }
+  function boot() {
+    $('#pnl-in').addEventListener('change', async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { set(JSON.parse(await f.text()), 'file'); } catch (err) { toast('That file is not a panel saved from the Panel Builder.'); }
+    });
+    let q; try { q = new URLSearchParams(location.search); } catch { return; }
+    if (q.has('panel')) { let st = null; try { st = JSON.parse(localStorage.getItem('hfe-lab.panel') || 'null'); } catch { /* blocked */ } if (st && st.doc && set(st.doc, 'stored') && here()) setTimeout(show, 600); }
+    publish();
+  }
+  const tree = add => {
+    if (!doc || !here()) return;
+    add('pnl', 'Panel: ' + doc.name, 'folder', doc.placement.slot ? 'slot ' + doc.placement.slot : 'free');
+    for (const c of doc.controls) if (c.type !== 'label' && c.type !== 'line') add('pnl.' + c.id, c.label || (HFE_PANEL.TYPES[c.type] || {}).name || c.type, 'part', (HFE_PANEL.TYPES[c.type] || {}).name || '');
+  };
+  return { build, set, clear, changed, publish, boot, tree, show, measurements, slotExample, exampleName, get doc() { return doc; } };
+})();
+
 /* ---------------- boot ---------------- */
 if (/(^|\.)hfe-lab\.dev$|\.github\.io$/.test(location.hostname)) { const m = $('.logo'), a = document.createElement('a'); a.href = '/'; a.className = 'logo'; a.innerHTML = m.innerHTML; a.title = 'HFE Lab home'; a.style.textDecoration = 'none'; m.replaceWith(a); }
 BODY.onTexture = () => requestRender(); renderLook(); bindLook();
@@ -16236,7 +17777,7 @@ if (innerWidth < 700) $('#br-min').click();
 bindEnv(); const envBoot = initEnv();
 resize(); setProj('ortho'); update();
 if (envBoot.ask) openEnvLib(true); else startFullScreenPrompt();
-SYSLINK.boot(); HMI3D.boot(); window.__hmi3d = HMI3D;
+SYSLINK.boot(); HMI3D.boot(); window.__hmi3d = HMI3D; PNL3D.boot(); window.__pnl3d = PNL3D;
 if (window.HFE_SPLASH) HFE_SPLASH.done();   // started: hide the splash screen (apps/common/splash.html)
 </script>
 </body></html>

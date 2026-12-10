@@ -336,7 +336,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       <div class="tp probs" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Edit</span><span class="sp"></span><span id="sb-build">Build e55b00a6bb01</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Edit</span><span class="sp"></span><span id="sb-build">Build a4c37fac33a2</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1528,6 +1528,176 @@ const HFE_ENV = (() => {
     return out;
   }
 
+  /* ---------------- panel slots (ENV-15): mount points for the panel tool ----------------
+     A slot is a place on a console or in a cockpit where a physical control panel goes: an aircraft console rail, a
+     19 inch rack opening, or a free area of a console top. Templates list them as panelSlots, and the panel tool's
+     panels (hfe-lab/panel) fill them by slot id when the standard and size match. Until filled, a slot is drawn as a
+     blank plate (node env.slot.<id>).
+       { id, name, frame: 'role' | 'shell', x, y, z, w, h, yaw, tilt, standard }
+     x, y, z: the centre of the slot's face, in the role frame (repeated at every seat) or the shell frame; w × h in mm;
+     panel: optional id of an example panel (core/panel_examples.js) shown in the slot until a panel is placed there.
+     The face looks towards -X at yaw 0, like a display, and tilt leans its top away from the operator (90 = a face
+     lying flat, looking up; -90 = on an overhead console, looking down). standard: 'dzus' (aircraft console rail: 146 mm
+     wide, heights in 9.525 mm units), '19in' (482.6 mm wide, 44.45 mm rack units) or 'free'. */
+  const SLOT_STD = { dzus: { w: 146, unit: 9.525 }, '19in': { w: 482.6, unit: 44.45 } };
+  const slot = (id, name, frame, x, y, z, w, h, o = {}) => ({ id, name, frame, x, y, z, w, h, yaw: 0, tilt: 0, standard: 'free', ...o });
+  // a column of DZUS slots down a console face: heights in units, from the top of the face at (x, y) along its slope
+  function dzusColumn(prefix, name, frame, x, y, z, units, opt = {}) {
+    const { panels = [], ...o } = opt, t = (o.tilt || 0) * Math.PI / 180, out = []; let s = 0;
+    units.forEach((u, i) => {
+      const h = u * SLOT_STD.dzus.unit, c = s + h / 2;
+      // down the face: the face's "down" direction is (-sin t, -cos t) in (x, y) for a face tilted back by t
+      out.push(slot(`${prefix}${i + 1}`, `${name} ${i + 1}`, frame, Math.round(x - c * Math.sin(t)), Math.round(y - c * Math.cos(t)), z, SLOT_STD.dzus.w, Math.round(h * 10) / 10, { standard: 'dzus', ...o, ...(panels[i] ? { panel: panels[i] } : {}) }));
+      s += h + 3;
+    });
+    return out;
+  }
+  // a slot as a drawn plate (a fixture), so an empty slot shows where a panel can go
+  const slotFixture = s => ({ k: 'box', x: s.x, y: s.y, z: s.z, d: 6, h: s.h, w: s.w, yaw: s.yaw || 0, tilt: -(s.tilt || 0), mat: 'slot', deco: true, slot: s.id });
+  // move fixtures given in one frame along x (shared fixtures drawn in a seat's frame, then placed in the shell frame)
+  function shiftX(list, dx) {
+    return list.map(f => {
+      const g = { ...f };
+      if (g.k === 'prism') { if ((g.axis || 'z') === 'x') { g.a0 += dx; g.a1 += dx; } else g.pts = g.pts.map(([u, v]) => [u + dx, v]); }
+      else if (g.k === 'plate') { if (g.axis === 'x') g.at += dx; else g.pts = g.pts.map(([u, v]) => [u + dx, v]); }
+      else if (g.k === 'tube' || g.k === 'poly') g.pts = g.pts.map(([x, y, z]) => [x + dx, y, z]);
+      else g.x = (g.x || 0) + dx;
+      return g;
+    });
+  }
+  // { k: 'poly', pts: [[x, y, z], ...], mat }: a flat polygon in 3D, seen from the side its points run anticlockwise
+  // round (one-sided, so a wall drops out from outside and the space reads as a cutaway). Drawn only: never solid.
+  const quad = (a, b, c, d, mat, o) => ({ k: 'poly', pts: [a, b, c, d], mat, ...o });
+
+  /* ---------------- helicopter cockpit (generic, indicative) ----------------
+     A two-pilot, side-by-side cockpit of a medium utility helicopter: crashworthy seats, a cyclic between each pilot's
+     knees and a collective lever beside the seat on the left, yaw pedals, an instrument panel with two multifunction
+     displays for each pilot and a shared centre display, a glareshield, the centre pedestal and overhead console with
+     aircraft console rails (DZUS) for panels, chin windows, a large windscreen with a centre post, and crew doors with
+     windows. Original, generic design: proportions follow public guidance on rotorcraft crew stations (MIL-STD-1333,
+     MIL-STD-1472, Def Stan 00-970 Part 7) and public photographs of the class in general; it copies no aircraft.
+     RK: the seat centres (shell z), and the panel near face (x = 0 in each seat's frame) placed in the shell at RK.x0. */
+  const RK = { seatZ: 560, halfW: 1080, roof: 1780, back: -1650, panTop: 880, panLow: 580, pedW: 150, x0: 250 };
+  const ROTOR_SLOTS = [
+    // centre pedestal top: two columns of console rails, sloping down and back between the seats (shell frame)
+    ...dzusColumn('ped-l', 'Pedestal, left column', 'shell', RK.x0 - 215, 645, -76, [16, 16, 12, 12], { tilt: 84, panels: ['dzus-com', 'dzus-nav', 'dzus-ics', 'dzus-xpdr'] }),
+    ...dzusColumn('ped-r', 'Pedestal, right column', 'shell', RK.x0 - 215, 645, 76, [16, 16, 12, 12], { tilt: 84, panels: ['dzus-com', 'dzus-dlink', 'dzus-ics', 'dzus-light'] }),
+    // overhead console: two columns on its underside, looking down at the pilots, from the back forwards
+    ...dzusColumn('ovh-l', 'Overhead, left column', 'shell', RK.x0 - 935, RK.roof - 204, -76, [12, 16, 16, 12], { tilt: -90, panels: ['dzus-elec', 'dzus-fuel', 'dzus-eng', 'dzus-ice'] }),
+    ...dzusColumn('ovh-r', 'Overhead, right column', 'shell', RK.x0 - 935, RK.roof - 204, 76, [12, 16, 16, 12], { tilt: -90, panels: ['dzus-light', 'dzus-blank', 'dzus-blank', 'dzus-elec'] }),
+    // each pilot's lower instrument panel, below the displays (role frame)
+    slot('lower', 'Lower instrument panel', 'role', -4, 615, 0, 380, 60, { standard: 'free', panel: 'heli-lower' })
+  ];
+  function rotorCockpit() {
+    // the shared structure, drawn in the frame of a seat's panel (x = 0 at the panel's near face), z across the cockpit
+    const out = [], { halfW: Wz, roof, back, panTop, panLow, pedW } = RK;
+    // floor sill, crew doors (lower skin, window and frame) and the rear bulkhead with the opening into the cabin
+    const doorLow = [[back, 0], [300, 0], [300, panLow], [back, panLow]];
+    out.push({ k: 'plate', axis: 'z', at: -Wz, face: 1, pts: doorLow, mat: 'cockpit', deco: true }, { k: 'plate', axis: 'z', at: Wz, face: -1, pts: doorLow, mat: 'cockpit', deco: true });
+    for (const s of [-1, 1]) {
+      const z = s * Wz, zi = s * (Wz - 4);
+      out.push(quad(...(s < 0 ? [[back + 120, panLow, zi], [180, panLow, zi], [-20, roof - 80, zi], [back + 120, roof - 80, zi]] : [[back + 120, panLow, zi], [back + 120, roof - 80, zi], [-20, roof - 80, zi], [180, panLow, zi]]), 'glass'));
+      out.push({ k: 'tube', pts: [[back + 100, panLow, z], [200, panLow, z], [-10, roof - 60, z], [back + 100, roof - 60, z], [back + 100, panLow, z]], r: 22, mat: 'cockpit2', deco: true });
+      out.push({ k: 'tube', pts: [[-420, panLow + 10, z], [-420, roof - 70, z]], r: 18, mat: 'cockpit2', deco: true });   // door's window divider
+      out.push({ k: 'box', x: -700, y: 980, z: s * (Wz - 40), d: 160, h: 40, w: 30, mat: 'yellow', deco: true });   // door jettison handle
+    }
+    for (const [z0, z1] of [[-Wz, -380], [380, Wz]]) out.push({ k: 'plate', axis: 'x', at: back, face: 1, pts: [[z0, 0], [z1, 0], [z1, roof], [z0, roof]], mat: 'cockpit', deco: true });
+    out.push({ k: 'plate', axis: 'x', at: back, face: 1, pts: [[-380, 1500], [380, 1500], [380, roof], [-380, roof]], mat: 'cockpit', deco: true });
+    // roof, seen from below only
+    out.push(quad([0, roof, -Wz], [0, roof, Wz], [back, roof, Wz], [back, roof, -Wz], 'cockpit'));
+    // instrument panel's centre section (the seats' panels are the workstation's), the panels outboard to the doors,
+    // and the glareshield over the full width
+    out.push({ k: 'box', x: 150, y: (panTop + 420) / 2, z: 0, d: 300, h: panTop - 420, w: 2 * pedW, mat: 'cockpit' });
+    for (const s of [-1, 1]) out.push({ k: 'box', x: 120, y: (panTop + panLow) / 2, z: s * (Wz - 50), d: 240, h: panTop - panLow, w: 100, mat: 'cockpit' });
+    out.push({ k: 'prism', axis: 'z', a0: -Wz, a1: Wz, pts: [[-70, panTop + 25], [-60, panTop], [330, panTop], [330, panTop + 50], [40, panTop + 40]], mat: 'black' });
+    // centre pedestal between the seats: its top slopes down and back from the panel
+    out.push({ k: 'prism', axis: 'z', a0: -pedW, a1: pedW, pts: [[300, 0], [300, 420], [80, 660], [-200, 640], [-900, 560], [-900, 0]], mat: 'cockpit' });
+    out.push({ k: 'box', x: -760, y: 575, z: 0, d: 200, h: 20, w: 2 * pedW - 30, mat: 'black', deco: true });   // stowage tray
+    // overhead console hanging from the roof between the pilots
+    out.push({ k: 'prism', axis: 'z', a0: -175, a1: 175, pts: [[-80, roof], [-80, roof - 60], [-260, roof - 200], [-950, roof - 200], [-950, roof]], mat: 'cockpit' });
+    // nose: the lower skin under the panel with the chin windows ahead of each pilot's pedals
+    out.push({ k: 'prism', axis: 'z', a0: -Wz, a1: Wz, pts: [[300, 0], [900, 0], [900, 40], [300, 40]], mat: 'cockpit', deco: true });
+    for (const s of [-1, 1]) {
+      const za = s * (RK.seatZ - 300), zb = s * (RK.seatZ + 300), lo = [[300, 40], [820, 330]];
+      const P = (u, z) => [u[0], u[1], z];
+      out.push(quad(...(s < 0 ? [P(lo[0], zb), P(lo[1], zb), P(lo[1], za), P(lo[0], za)] : [P(lo[0], za), P(lo[1], za), P(lo[1], zb), P(lo[0], zb)]), 'glass'));
+      out.push({ k: 'tube', pts: [P(lo[0], za), P(lo[1], za), P(lo[1], zb), P(lo[0], zb), P(lo[0], za)], r: 14, mat: 'cockpit2', deco: true });
+    }
+    // nose: the avionics bay ahead of the panel, under the coaming that runs from the glareshield to the windscreen
+    out.push({ k: 'prism', axis: 'z', a0: -Wz + 30, a1: Wz - 30, pts: [[300, 380], [820, 330], [640, panTop + 60], [330, panTop + 50], [300, panTop]], mat: 'cockpit2', deco: true });
+    // windscreen: two large panes either side of a centre post, from the nose up to the roof, and its frame
+    const wsB = [640, panTop + 60], wsT = [0, roof];
+    out.push(quad([wsB[0], wsB[1], 30], [wsB[0], wsB[1], Wz], [wsT[0], wsT[1], Wz], [wsT[0], wsT[1], 30], 'glass'), quad([wsB[0], wsB[1], -Wz], [wsB[0], wsB[1], -30], [wsT[0], wsT[1], -30], [wsT[0], wsT[1], -Wz], 'glass'));
+    out.push({ k: 'tube', pts: [[wsB[0], wsB[1], 0], [wsT[0], wsT[1], 0]], r: 32, mat: 'cockpit2', deco: true });
+    out.push({ k: 'tube', pts: [[wsB[0], wsB[1], -Wz], [wsB[0], wsB[1], Wz]], r: 26, mat: 'cockpit2', deco: true }, { k: 'tube', pts: [[wsT[0], wsT[1], -Wz], [wsT[0], wsT[1], Wz]], r: 26, mat: 'cockpit2', deco: true });
+    for (const s of [-1, 1]) out.push({ k: 'tube', pts: [[wsB[0], wsB[1], s * Wz], [300, panLow, s * Wz]], r: 24, mat: 'cockpit2', deco: true }, { k: 'tube', pts: [[wsB[0], wsB[1], s * Wz], [wsT[0], wsT[1], s * Wz]], r: 26, mat: 'cockpit2', deco: true });
+    // wet compass on the centre post and the centre display between the pilots' panels
+    out.push({ k: 'box', x: 470, y: panTop + 300, z: 0, d: 70, h: 70, w: 80, mat: 'black', deco: true });
+    out.push(disp(8.4, '3:4', { x: -14, y: panTop - 170, z: 0, yaw: 0, tilt: 10 }));
+    return out;
+  }
+  // panel details at each pilot's seat (role frame): caution and warning lights over the displays, master caution and
+  // warning buttons, a standby instrument, a clock and a row of switches below the displays
+  function rotorPanel() {
+    const out = [], y = RK.panTop;
+    // the panel's face over the workstation's panel, in the cockpit's grey
+    out.push({ k: 'box', x: 125, y: (RK.panTop + RK.panLow) / 2, z: 0, d: 252, h: RK.panTop - RK.panLow + 2, w: 804, mat: 'cockpit' });
+    out.push({ k: 'box', x: -6, y: y - 26, z: 0, d: 6, h: 24, w: 300, mat: 'lcd', deco: true });
+    for (const [z, m] of [[-195, 'yellow'], [195, 'red']]) out.push({ k: 'box', x: -10, y: y - 26, z, d: 14, h: 30, w: 46, mat: m, deco: true });
+    out.push({ k: 'cyl', axis: 'x', x: -10, y: 760, z: 330, len: 18, r: 46, mat: 'cockpit2', deco: true }, { k: 'cyl', axis: 'x', x: -20, y: 760, z: 330, len: 4, r: 38, mat: 'lcd', deco: true });
+    out.push({ k: 'cyl', axis: 'x', x: -8, y: 760, z: -330, len: 14, r: 30, mat: 'black', deco: true });
+    for (let i = 0; i < 7; i++) out.push({ k: 'cyl', axis: 'x', x: -14, y: 660, z: -270 + i * 30, len: 22, r: 3, mat: 'metal', deco: true });
+    return out;
+  }
+
+  /* ---------------- air traffic control tower cab (generic, indicative) ----------------
+     An octagonal glazed cab on top of a control tower: windows that lean out at the top (15°, to throw reflections
+     down and away from the controllers' eyes), thin mullions at the corners, low consoles round the windows so a
+     seated controller sees over them to the ground, sun blinds, the stair head, and a supervisor's position behind.
+     Generic and indicative: proportions follow public guidance on tower cab design (FAA Order 6480.7, ATCT and TRACON
+     design guidelines; CAP 670, ATS safety requirements) and public photographs; it copies no tower. Shell frame. */
+  const AT = { a: 4300, sill: 960, top: 3300, lean: 15 };
+  function atcCab() {
+    const out = [], { a, sill, top } = AT, grow = (top - sill) * Math.tan(AT.lean * Math.PI / 180), c8 = Math.cos(Math.PI / 8);
+    // a point at angle th (0 = straight ahead, +x; positive towards +z) a flat distance r out from the centre
+    const at = (r, th, y) => [Math.round(r * Math.cos(th)), y, Math.round(r * Math.sin(th))];
+    for (let k = 0; k < 8; k++) {
+      const t0 = (k - 0.5) * Math.PI / 4, t1 = (k + 0.5) * Math.PI / 4, rv = a / c8, rt = (a + grow) / c8;
+      // the sill wall below the glass, the window (leaning out) and the mullion at the corner; each face seen from inside
+      out.push(quad(at(rv, t0, 0), at(rv, t1, 0), at(rv, t1, sill), at(rv, t0, sill), 'wall'));
+      out.push(quad(at(rv, t0, sill), at(rv, t1, sill), at(rt, t1, top), at(rt, t0, top), 'glass'));
+      out.push({ k: 'tube', pts: [at(rv - 10, t0, sill), at(rt - 10, t0, top)], r: 45, mat: 'cockpit2', deco: true });
+      out.push({ k: 'tube', pts: [at(rv - 30, t0, sill), at(rv - 30, t1, sill)], r: 30, mat: 'cockpit2', deco: true });   // sill ledge
+      // sun blinds: drawn part down on the faces that look towards the sun (rear and sides here)
+      if (k >= 3 && k <= 5) out.push(quad(at(rv + grow * 0.85 - 40, t1, top - 120), at(rv + grow * 0.85 - 40, t0, top - 120), at(rt - 60, t0, top - 20), at(rt - 60, t1, top - 20), 'shade'));
+    }
+    // ceiling (seen from below) and the roof's edge band; a light gun on its bracket by the front window
+    const rt = (a + grow) / c8;
+    out.push({ k: 'poly', pts: Array.from({ length: 8 }, (_, k) => at(rt, (k + 0.5) * Math.PI / 4, top)), mat: 'wall' });
+    out.push({ k: 'tube', pts: [[a - 900, top, -1600], [a - 900, top - 500, -1600]], r: 12, mat: 'metal', deco: true }, { k: 'cyl', axis: 'x', x: a - 830, y: top - 560, z: -1600, len: 260, r: 70, mat: 'black', deco: true });
+    // stair head at the rear with its guard rail; consoles on the front diagonal faces (assistant and approach liaison)
+    out.push({ k: 'box', x: -2600, y: 2, z: 0, d: 1500, h: 4, w: 1100, mat: 'black', deco: true });
+    out.push({ k: 'tube', pts: [[-1850, 1050, -550], [-3350, 1050, -550], [-3350, 1050, 550], [-1850, 1050, 550]], r: 20, mat: 'metal' });
+    for (const [x, z] of [[-1850, -550], [-3350, -550], [-3350, 550], [-1850, 550]]) out.push({ k: 'cyl', x, z, y0: 0, y1: 1050, r: 18, mat: 'metal' });
+    for (const s of [-1, 1]) {
+      const th = s * Math.PI / 4, r = a - 160 - 400, c = at(r, th, 380);
+      out.push({ k: 'box', x: c[0], y: 380, z: c[2], d: 800, h: 760, w: 2600, yaw: -s * 45, mat: 'console' });
+      for (const dz of [-700, 0, 700]) {
+        const p = at(r + 50, th, 0), u = [-Math.sin(th), Math.cos(th)];
+        out.push(disp(21.5, '16:9', { x: p[0] + u[0] * dz, y: 900, z: p[2] + u[1] * dz, yaw: -s * 45, tilt: 30 }));
+      }
+    }
+    return out;
+  }
+
+  // panel slots in the other templates: radio panels in the GCS pedestal, a sight control panel on the turret wall,
+  // the lorry's dashboard switch panel, and the ship's command position
+  const GCS_SLOTS = dzusColumn('ped', 'Pedestal rail', 'shell', 1176 - 600 + 270, 1044, -76, [16, 16, 16], { tilt: 90, panels: ['dzus-com', 'dzus-ics', 'dzus-dlink'] })
+    .concat(dzusColumn('ped', 'Pedestal rail', 'shell', 1176 - 600 + 270, 1044, 76, [16, 16, 16], { tilt: 90, panels: ['dzus-com', 'dzus-xpdr', 'dzus-light'] }).map((s, i) => ({ ...s, id: 'ped' + (i + 4), name: 'Pedestal rail ' + (i + 4) })));
+  const AFV_SLOTS = [slot('sight', 'Sight control panel', 'role', 406, 1290, 0, 220, 200, { panel: 'afv-sight' })];
+  const LORRY_SLOTS = [slot('dash', 'Dashboard switch panel', 'role', 668, 900, -480, 320, 150, { tilt: 15, panel: 'lorry-dash' })];
+  const SHIP_SLOTS = [-1, 1].map(s => slot(s < 0 ? 'cmd-l' : 'cmd-r', `Command position panel, ${s < 0 ? 'left' : 'right'}`, 'shell', 2600 - 3900 - 200, 904, s * 520, 482.6, 177.8, { standard: '19in', tilt: 80, panel: s < 0 ? 'rack-ics' : 'rack-alarm' }));
+
   const T = [
     {
       id: 'desk-workstation', name: 'Seated desk workstation', family: 'Office and general', domain: 'office', status: 'available',
@@ -1561,6 +1731,7 @@ const HFE_ENV = (() => {
         ],
         hands: { L: 'o3', R: 'o2' }
       },
+      panelSlots: GCS_SLOTS,
       roleFixtures: [
         // outboard stack of large displays, turned towards the seat
         disp(20.1, '4:3', { x: 470, y: 1180, z: -720, yaw: 38, tilt: 0 }),
@@ -1569,9 +1740,9 @@ const HFE_ENV = (() => {
         { k: 'box', x: 760, y: 1100, z: -120, d: 240, h: 2200, w: 1500, mat: 'rack' }
       ],
       fixtures: [
-        // pedestal between the seats: radios, phone, papers
+        // pedestal between the seats: radio and intercom panels on console rails in its top (panel slots)
         { k: 'box', front: 600, y: 520, z: 0, d: 560, h: 1040, w: 420, mat: 'console' },
-        { k: 'box', front: 640, y: 1080, z: 0, d: 200, h: 80, w: 210, mat: 'dark' },
+        ...GCS_SLOTS.map(slotFixture),
         // shared displays above the pedestal
         disp(20.1, '4:3', { front: 300, y: 1230, z: 0, yaw: 0, tilt: 0 }),
         disp(20.1, '4:3', { front: 300, y: 1580, z: 0, yaw: 0, tilt: -10 })
@@ -1719,7 +1890,8 @@ const HFE_ENV = (() => {
         ],
         hands: { L: 'o2', R: 'o1' }
       },
-      fixtures: [{ k: 'box', front: 3900, y: 450, z: 0, d: 900, h: 900, w: 2200, mat: 'console' }],
+      fixtures: [{ k: 'box', front: 3900, y: 450, z: 0, d: 900, h: 900, w: 2200, mat: 'console' }, ...SHIP_SLOTS.map(slotFixture)],
+      panelSlots: SHIP_SLOTS,
       checks: { now: ALL_NOW, planned: ['Passage width behind occupied seats', 'Head clearance to deckhead fittings', 'Static deck inclination (ENV-10)', 'Display legibility in low lighting'] },
       sources: ['Illustrative only: not any class of ship', 'Def Stan 00-250 and BS EN ISO 11064 for the planned checks'],
       reqs: ['ENV-07', 'ENV-08', 'ENV-10']
@@ -1745,9 +1917,10 @@ const HFE_ENV = (() => {
           objects: [{ id: 'w', type: 'wheel', model: 'wheel-lorry', x: 200, z: 0, base: 830, tilt: 60, use: 'frequent' }, lt.kb],
           hands: { L: 'w', R: 'w' }
         },
+        panelSlots: LORRY_SLOTS,
         roleFixtures: [
           // dashboard, steering column shroud and pedals
-          { k: 'box', x: 1000 - 140, y: 900, z: -300, d: 380, h: 260, w: 1500, mat: 'console' },
+          { k: 'box', x: 1000 - 140, y: 900, z: -300, d: 380, h: 260, w: 1500, mat: 'console' }, slotFixture(LORRY_SLOTS[0]),
           { k: 'box', x: 600, y: 90, z: 100, d: 50, h: 160, w: 70, mat: 'dark', tilt: 30 },
           { k: 'box', x: 600, y: 110, z: -80, d: 50, h: 160, w: 110, mat: 'dark', tilt: 30 }
         ],
@@ -1780,11 +1953,12 @@ const HFE_ENV = (() => {
         ],
         hands: { L: 'hL', R: 'hR' }
       },
+      panelSlots: AFV_SLOTS,
       roleFixtures: [
         // shelf for the hand controllers, sight eyepiece, roof hatch ring and vision blocks
         { k: 'box', x: 370, y: 640, z: 0, d: 240, h: 100, w: 440, mat: 'console' },
         { k: 'box', x: 260, y: 1210, z: 0, d: 160, h: 110, w: 120, mat: 'dark' },
-        { k: 'box', x: 560, y: 1290, z: 0, d: 300, h: 260, w: 260, mat: 'rack' },
+        { k: 'box', x: 560, y: 1290, z: 0, d: 300, h: 260, w: 260, mat: 'rack' }, slotFixture(AFV_SLOTS[0]),
         { k: 'cyl', x: -120, z: 0, y0: 1560, y1: 1580, r: 300, mat: 'dark' },
         { k: 'box', x: 780, y: 1440, z: 0, d: 20, h: 90, w: 220, mat: 'glass' }
       ],
@@ -1885,6 +2059,76 @@ const HFE_ENV = (() => {
         reqs: ['ENV-07', 'ENV-08', 'ENV-14']
       };
     })(),
+    {
+      id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
+      summary: 'Two pilots side by side in a medium utility helicopter, drawn in detail: crashworthy seats, a cyclic between each pilot’s knees and a collective beside the seat, yaw pedals, an instrument panel with two displays each and a shared centre display, the centre pedestal and overhead console with console rails for panels, chin windows, a large windscreen and crew doors. For reach to the flight controls and consoles, sightlines over the panel and through the chin windows, and head clearance.',
+      // both pilots have the same controls on the same sides (the collective always on the left), so the seats are copies,
+      // not mirror images
+      roles: [{ id: 'pilot', name: 'Pilot (right seat)', z: RK.seatZ }, { id: 'copilot', name: 'Co-pilot (left seat)', z: -RK.seatZ }],
+      // the shell is the cockpit between the doors, nose and rear bulkhead: the cockpit's own fixtures draw its walls
+      // (walls: false), and the box still bounds the body for collision. Panel near face at RK.x0 in the shell.
+      shell: { kind: 'box', internal: { length: 2300, width: 2800, height: 1850 }, ceiling: false, walls: false, frontGap: 900 },
+      stations: 'mirror',
+      ws: {
+        chair: 'crew', armrests: false, recline: 10, seatH: 400, seatMin: 350, seatMax: 480, seatDepth: 450, seatWidth: 460, seatGap: 480, footFwd: 30, footrest: 0, pedals: true, headH: 720,
+        deskSize: 'custom', deskWidth: 800, deskDepth: 250, deskH: RK.panTop, deskT: RK.panTop - RK.panLow, legroom: 250, deskStyle: 'panel',
+        // two multifunction displays in each pilot's panel, portrait, as on current utility helicopters; the HMI
+        // Builder's flight presets show on them
+        screens: { count: 2, layout: 'custom', bottom: -255, tilt: 8, list: [
+          { ...scr(10.4, '4:3', -14, -118, 0, 0), orient: 'portrait', bezel: 'mfd' }, { ...scr(10.4, '4:3', -14, 118, 0, 0), orient: 'portrait', bezel: 'mfd' },
+          scr(24, '16:10', 450, 0, 0, 0), scr(24, '16:10', 450, 0, 0, 0)] },
+        objects: [
+          { id: 'cyc', type: 'stick', model: 'cyclic', x: -390, z: 0, yaw: 0, base: 0, use: 'frequent' },
+          { id: 'col', type: 'throttle', model: 'collective', x: -600, z: -310, yaw: 0, base: 0, use: 'frequent' }
+        ],
+        hands: { L: 'col', R: 'cyc' }
+      },
+      roleFixtures: [...rotorPanel(), ...ROTOR_SLOTS.filter(s => s.frame === 'role').map(slotFixture)],
+      fixtures: [...shiftX(rotorCockpit(), RK.x0), ...ROTOR_SLOTS.filter(s => s.frame === 'shell').map(slotFixture)],
+      panelSlots: ROTOR_SLOTS,
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Over-the-nose and chin window vision from the design eye point (MIL-STD-1333, Def Stan 00-970)', 'Cyclic and collective motion envelopes against the knees and thighs', 'Reach to the pedestal and overhead panels with the harness locked', 'Crash seat stroke clearance and door transit with kit'] },
+      sources: ['Original generic design, not any aircraft type', 'Medium utility helicopter cockpits about 2.2 to 2.4 m wide at the shoulders, after public type data and photographs; all positions indicative',
+        'MIL-STD-1333 (aircrew station geometry), Def Stan 00-970 Part 7 (rotorcraft) and MIL-STD-1472 for proportions and the planned checks', 'Console rails (DZUS): panels 146 mm (5.75 in) wide in 9.525 mm (0.375 in) height units (ARINC 601 console panels)'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-15']
+    },
+    (() => {
+      const slots = [slot('hw', 'Console hardware panel (3U)', 'role', 680, 772, 420, 482.6, 133.35, { standard: '19in', tilt: 80, panel: 'rack-radio' }),
+        slot('lt', 'Lighting and signals panel', 'role', 660, 772, -420, 360, 140, { standard: 'free', tilt: 80, panel: 'atc-lighting' })];
+      return {
+        id: 'atc-tower', name: 'Air traffic control tower cab', family: 'Air: ground (aerodrome control)', domain: 'air', status: 'preview',
+        summary: 'An octagonal glazed tower cab: windows leaning out at the top, thin corner mullions, sun blinds, low consoles round the windows with displays set low so the controllers see over them, an air and a ground controller at the front, a supervisor behind and the stair head at the rear. For sightlines over the consoles and past the mullions, display placement below the sightline and reach.',
+        roles: [{ id: 'air', name: 'Air controller (front left)', z: -800 }, { id: 'ground', name: 'Ground controller (front right)', z: 800 }, { id: 'sup', name: 'Supervisor (behind)', z: 0, dx: -2600 }],
+        // the box bounds the cab for collision; the octagon's walls, windows and ceiling are fixtures (atcCab)
+        shell: { kind: 'box', internal: { length: 2 * AT.a, width: 2 * AT.a, height: AT.top }, ceiling: false, walls: false, frontGap: 160 },
+        stations: 'mirror',
+        ws: {
+          chair: 'taskHead', armrests: true,
+          deskSize: 'custom', deskWidth: 1500, deskDepth: 800, deskH: 760, deskT: 40, legroom: 450, deskStyle: 'console',
+          // displays set low and leaning back, so their tops stay under the line from the eye to the window sill: the air
+          // situation display, the electronic flight strips and the voice communications panel
+          screens: { count: 3, layout: 'custom', bottom: 0, tilt: 35, list: [
+            scr(24, '16:10', 470, 60, 0, 0, 35), { ...scr(21.5, '16:9', 330, -470, 12, 0, 62), mount: 'flush' }, { ...scr(15, '4:3', 330, 560, -15, 0, 45), mount: 'flush' },
+            scr(24, '16:10', 450, 0, 0, 0)] },
+          objects: [
+            { id: 'o1', type: 'keyboard', kb: 'tkl', x: 170, z: -80, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' },
+            { id: 'o2', type: 'tbFinger', model: 'tb-panel', x: 170, z: 300, yaw: 0, use: 'frequent' }
+          ],
+          hands: { L: 'o1', R: 'o2' }
+        },
+        roleFixtures: [
+          // binoculars and a desk microphone on the console
+          { k: 'cyl', axis: 'z', x: 700, y: 800, z: -640, len: 120, r: 30, mat: 'black', deco: true }, { k: 'cyl', axis: 'z', x: 700, y: 800, z: -560, len: 120, r: 30, mat: 'black', deco: true },
+          { k: 'cyl', x: 640, z: 720, y0: 760, y1: 780, r: 50, mat: 'black', deco: true }, { k: 'tube', pts: [[640, 780, 720], [600, 980, 720], [520, 1040, 720]], r: 6, mat: 'metal', deco: true },
+          ...slots.map(slotFixture)
+        ],
+        fixtures: atcCab(),
+        panelSlots: slots,
+        checks: { now: ALL_NOW, planned: ['Sightlines from each controller’s eye to the runway thresholds, taxiways and approaches over the consoles (FAA JO 6480.7, CAP 670)', 'Mullion obscuration of the airfield from each position', 'Reflections and glare in the glazing at night and in low sun', 'Supervisor sightlines over the front row to the airfield and to every controller'] },
+        sources: ['Original generic design, not any tower', 'FAA Order JO 6480.7 (ATCT and TRACON design policy) and CAP 670 (ATS safety requirements): glazing leaning out at the top, mullions kept thin, consoles low so displays sit under the sightline; all dimensions indicative',
+          'Console rack panels to EIA-310 (19 inch, 44.45 mm units)', 'MIL-STD-1472 and BS EN ISO 11064 for the planned checks'],
+        reqs: ['ENV-07', 'ENV-08', 'ENV-15']
+      };
+    })(),
     // planned templates (ENV-08): listed so users can see the roadmap; they cannot be loaded yet
     { id: 'vehicle-commander', name: 'Vehicle commander head out of the hatch', family: 'Land: vehicle', domain: 'land', status: 'planned',
       summary: 'The commander standing head-out of a roof hatch: head and helmet clearance, hatch transit with kit, the view over the hull. The seated turret crew are in the Armoured vehicle turret template.',
@@ -1893,12 +2137,8 @@ const HFE_ENV = (() => {
       summary: 'Driver seat, pedals, steering and vision blocks, head-out and closed-down.', checks: { planned: ['Pedal and control reach', 'Knee clearance', 'Vision blocks'] } },
     { id: 'dismounted', name: 'Doorways, steps and firing positions', family: 'Land: dismounted', domain: 'land', status: 'planned',
       summary: 'Apertures, step heights, trench and firing-step profiles, kneeling and prone positions.', checks: { planned: ['Aperture transit', 'Step heights', 'Weapon sight alignment'] } },
-    { id: 'rotary-cabin', name: 'Rotary-wing cockpit', family: 'Air: rotary wing', domain: 'air', status: 'planned',
-      summary: 'Pilot stations with cyclic and collective, pedals and the instrument panel. The cabin is in the Helicopter cabin template.', checks: { planned: ['Cyclic and collective reach', 'Pedal reach', 'Door transit with kit'] } },
     { id: 'ship-bridge', name: 'Ship’s bridge', family: 'Maritime: surface', domain: 'maritime', status: 'planned',
-      summary: 'Standing and seated bridge consoles, bridge windows and sightlines over the bow, bridge wings.', checks: { planned: ['Sightlines over the console to the horizon', 'Standing console reach', 'Window and mullion obscuration'] } },
-    { id: 'atc-tower', name: 'Air traffic control tower cab', family: 'Air: ground', domain: 'air', status: 'planned',
-      summary: 'Controller positions in a glazed tower cab: sightlines to the runway thresholds over the consoles, and glare.', checks: { planned: ['Sightlines to the airfield over the consoles', 'Glazing mullion obscuration'] } }
+      summary: 'Standing and seated bridge consoles, bridge windows and sightlines over the bow, bridge wings.', checks: { planned: ['Sightlines over the console to the horizon', 'Standing console reach', 'Window and mullion obscuration'] } }
   ];
   /* ---------------- drawing and solid shape of a fixture ----------------
      object(THREE, f, mat, opts): a THREE object for fixture f in its parent's frame, using mat(name) for materials
@@ -1927,6 +2167,12 @@ const HFE_ENV = (() => {
       m = new THREE.Mesh(new THREE.ShapeGeometry(shapeFrom(THREE, f.pts, f.axis === 'x')), m0);
       if (f.axis === 'x') { m.rotation.y = Math.PI / 2; m.position.x = f.at; m.scale.z = f.face < 0 ? -1 : 1; }
       else { m.position.z = f.at; m.scale.z = f.face < 0 ? -1 : 1; }
+    } else if (f.k === 'poly') {
+      // a flat convex polygon, as a fan of triangles from its first point
+      const P = f.pts, pos = [];
+      for (let i = 1; i < P.length - 1; i++) pos.push(...P[0], ...P[i], ...P[i + 1]);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+      m = new THREE.Mesh(g, m0);
     } else if (f.k === 'tube') {
       const P = f.pts.map(p => new THREE.Vector3(p[0], p[1], p[2]));
       if (P.length === 2) {
@@ -1985,11 +2231,11 @@ const HFE_ENV = (() => {
     if (w.hands) w.hands = { L: w.hands.R, R: w.hands.L };
     return w;
   }
-  return { list: T, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK };
+  return { list: T, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
-const BUILD = 'e55b00a6bb01';
+const BUILD = 'a4c37fac33a2';
 const H = HFE_HMI;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
