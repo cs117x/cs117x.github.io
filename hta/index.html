@@ -441,7 +441,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hta.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build f76088e21ed4</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hta.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build e4aaa2f87d90</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -538,7 +538,9 @@ const HFE_EVIDENCE = (() => {
   }
 
   // the parts of a project that are not inputs: they never change its inputs hash
-  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations'];   // look: appearance is cosmetic; annotations: which labels show
+  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations', 'options', 'option'];
+  // look: appearance is cosmetic; annotations: which labels show; options: the saved design options (PRJ-04), each with
+  // its own inputs hash, and option: the name of the one the design came from
   function inputs(p) { const o = {}; for (const k of Object.keys(p)) if (!NOT_INPUTS.includes(k)) o[k] = p[k]; return o; }
   const inputsHash = p => sha256(canonical(inputs(p)));
 
@@ -550,11 +552,59 @@ const HFE_EVIDENCE = (() => {
     // the standards profile (core/standards.js) is only recorded when it is not the tool's default, so projects saved
     // before profiles existed keep the same inputs hash
     if (st.standard) p.standard = st.standard;
+    // the HMI prototype on the displays and the physical panel (PRJ-04): inputs, since a different screen or panel layout
+    // is a different design; recorded only when there is one, so projects without them keep their inputs hash
+    if (st.hmi) p.hmi = st.hmi;
+    if (st.panel) p.panel = st.panel;
     // which annotations show and the saved annotation sets (OUT-08): display only, so not inputs
     if (st.annotations) p.annotations = st.annotations;
+    if (st.option) p.option = st.option;
     p.inputsHash = inputsHash(p);
-    if (st.results) p.results = st.results.map(r => ({ key: r.key, name: r.name, status: r.status, text: r.text }));
+    if (st.results) p.results = slim(st.results);
+    if (st.options && st.options.length) p.options = st.options;
     return p;
+  }
+  const slim = rows => rows.map(r => ({ key: r.key, name: r.name, status: r.status, text: r.text }));
+
+  /* Design options (PRJ-04): named alternatives kept in one project, each a full set of inputs with its own inputs hash and
+     the results it gave when it was saved. `option(name, p)` makes one from a project (or the state given to project()). */
+  function option(name, st, note) {
+    const p = st.format === FORMAT ? st : project(st);
+    // a deep copy: the application's state objects go on changing after the option is saved
+    const o = { name: String(name || 'Option'), note: note || '', inputs: JSON.parse(JSON.stringify(inputs(p))), inputsHash: p.inputsHash || inputsHash(p) };
+    delete o.inputs.option;
+    if (p.results) o.results = slim(p.results);
+    return o;
+  }
+  // put an option's inputs back into a project, keeping the project's title, marking and option list
+  function fromOption(p, o) {
+    const q = { format: FORMAT, schema: SCHEMA, title: p.title || '', marking: p.marking || '', saved: null, tool: p.tool || null, ...JSON.parse(JSON.stringify(o.inputs)) };
+    if (p.look) q.look = p.look;
+    q.option = o.name;
+    q.inputsHash = inputsHash(q);
+    if (o.results) q.results = o.results;
+    if (p.options) q.options = p.options;
+    return q;
+  }
+  /* Compare options side by side: one row per check key in any option, each option's status and value, and whether they
+     differ. `sets` is [{ name, results }]. Rows that differ come first, in the order the first option lists its checks. */
+  function compareOptions(sets) {
+    const order = [], seen = new Set();
+    for (const s of sets) for (const r of s.results || []) if (!seen.has(r.key)) { seen.add(r.key); order.push(r.key); }
+    const maps = sets.map(s => new Map((s.results || []).map(r => [r.key, r])));
+    const rank = { ok: 0, green: 0, warn: 1, amber: 1, bad: 2, red: 2 };   // the workspace's words and the plain ones; 'info' and missing rank last
+    const rows = order.map(k => {
+      const cells = maps.map(m => { const r = m.get(k); return r ? { status: r.status, text: r.text } : null; });
+      const first = maps.map(m => m.get(k)).find(Boolean);
+      const st = cells.map(c => c ? c.status : 'none');
+      const differ = st.some(x => x !== st[0]) || cells.some(c => (c ? c.text : null) !== (cells[0] ? cells[0].text : null));
+      const statusDiffer = st.some(x => x !== st[0]);
+      const best = statusDiffer ? st.reduce((b, x, i) => (rank[x] ?? 3) < (rank[st[b]] ?? 3) ? i : b, 0) : null;
+      return { key: k, name: first.name, cells, differ, statusDiffer, best };
+    });
+    const count = sets.map((s, i) => { const c = {}; for (const r of rows) { const x = r.cells[i]; if (x) c[x.status] = (c[x.status] || 0) + 1; } return c; });
+    return { names: sets.map(s => s.name), rows: rows.filter(r => r.statusDiffer).concat(rows.filter(r => !r.statusDiffer)), count,
+      differ: rows.filter(r => r.statusDiffer).length };
   }
 
   /* Read any file this tool has saved, newest format or older, into a current project. Returns { project, from, notes }.
@@ -618,7 +668,7 @@ const HFE_EVIDENCE = (() => {
     return `${info.tool || 'HFE Lab'} build ${info.build || 'unknown'} · inputs ${short(info.inputsHash)} · ${info.dataset || 'dataset not recorded'}${info.datasetHash ? ' ' + short(info.datasetHash) : ''} · ${info.standardShort ? 'checked against ' + info.standardShort + ' · ' : ''}${info.validation || 'Not validated'} · ${when.slice(0, 16).replace('T', ' ')} UTC`;
   }
 
-  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, migrate, compare, stamp, stampLine };
+  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, option, fromOption, compareOptions, migrate, compare, stamp, stampLine };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
@@ -3085,7 +3135,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'f76088e21ed4';
+const BUILD = 'e4aaa2f87d90';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];

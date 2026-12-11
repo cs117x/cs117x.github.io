@@ -498,6 +498,10 @@ textarea{width:100%;min-height:90px;font-size:11px;border:1px solid var(--rule);
 table.kv{border-collapse:collapse;width:100%;font-size:12px}
 table.kv th{text-align:left;font-weight:600;color:var(--muted);padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap}
 table.kv td{padding:3px 0;overflow-wrap:anywhere}
+.opt-add{display:flex;gap:6px}.opt-add input{flex:1}
+table.opt-t{border-collapse:collapse;width:100%;font-size:12px}
+table.opt-t th,table.opt-t td{border-bottom:1px solid var(--rule);padding:3px 6px;text-align:left;vertical-align:top}
+table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{color:var(--muted)}
 .cmp-ok{color:var(--ok);background:var(--ok-bg);border-radius:3px;padding:6px 8px}
 .cmp-warn{color:var(--warn);background:var(--warn-bg);border-radius:3px;padding:6px 8px}
 .pmap-grid{border-collapse:separate;border-spacing:2px;font-size:11px;font-variant-numeric:tabular-nums}
@@ -1002,6 +1006,7 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
         <li>Hip joint: half buttock depth forward of the back of the buttock, half thigh clearance above the seat. Knee joint: midway between buttock–popliteal and buttock–knee lengths, and halfway between popliteal height and knee height. Ankle joint: lateral malleolus height.</li>
         <li>Shoulder joint: 11% of shoulder–elbow length below the acromion. Upper-arm link: 82% of shoulder–elbow length. Forearm link: radiale–stylion (or elbow–wrist) length. On a keyboard the fingertips reach the home row at 75% of hand length from the wrist, wrist 30 mm above the key tops.</li>
         <li>Reach zones are drawn on the desk at 30 mm above its surface. Normal zone: forearm plus 40% of hand length (to the centre of grip), swung from every elbow position that keeps both shoulder checks (flexion and abduction) in their green range, with the elbow clear of the trunk. Maximum zone: upper arm plus forearm plus 40% of hand length, swung from each shoulder. Both assume no trunk lean. Desk objects are judged against the zones in 3D at their reach point, so an object on a raised base is judged at its real height.</li>
+        <li>Panel controls (a panel from the Panel Builder): each control's reach is the distance from the nearer shoulder joint to the point the hand touches (the Panel Builder's touch point), less the straight arm: upper arm plus forearm plus the whole hand length for a fingertip control, or 40% of it for one that is grasped. It is the maximum zone's rule, measured from the shoulders as solved for the seated posture, with no extra trunk lean. Green with no shortfall, amber up to 25 mm short (the tolerance used for the hands' devices). Same measurement as the Panel Builder's reach check (MIL-STD-1472H gives no single reach envelope; the arm lengths are the manikin's own).</li>
         <li>Screens: side-by-side screens are hinged edge to edge at the set angle and gap, symmetrically about the chosen centre. Curved screens bend about a vertical axis at their stated radius. The head pitches to view the main screen; it does not turn, so horizontal angles are reported as gaze angles from straight ahead.</li>
         <li>Seated shoulder and cervicale heights for ANSUR II are derived per subject as standing height minus (stature − sitting height), because ANSUR II has no seated acromion height.</li>
         <li>Neck flexion pivots at C7. In auto head mode the head tilts until the eyes look down at the main screen centre by the preferred eye rotation, limited to −10° to 45°. Head inclination 0° means the Frankfurt plane is level.</li>
@@ -1081,6 +1086,11 @@ table.kv td{padding:3px 0;overflow-wrap:anywhere}
       <input class="file" type="file" id="pnl-in" accept=".json,application/json" hidden>
       <div class="err" id="json-err"></div>
       <div id="prj-cmp"></div>
+      <h3>Design options</h3>
+      <p class="help">Keep the alternatives for this position in one project: each option is the whole design (environment, workstation, screens, limits, kit, HMI prototype and panel) with its own inputs hash and the results it gave when saved. Compare re-runs every option for the manikin showing now and lists the checks whose ratings differ first.</p>
+      <div class="opt-add"><input type="text" id="opt-name" maxlength="60" placeholder="Option name, e.g. B2 panel beside the stick"><button class="btn" id="opt-save">Save design as option</button></div>
+      <div id="opt-list"></div>
+      <div id="opt-cmp"></div>
       <h3>Stamp on every output</h3>
       <p class="help">The inputs hash is SHA-256 of everything that changes a result (environment, manikin, workstation, limits, kit and population settings). The same design gives the same hash, whoever saves it and whenever.</p>
       <div class="table-wrap"><table class="kv" id="prj-stamp"></table></div>
@@ -2600,7 +2610,9 @@ const HFE_EVIDENCE = (() => {
   }
 
   // the parts of a project that are not inputs: they never change its inputs hash
-  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations'];   // look: appearance is cosmetic; annotations: which labels show
+  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations', 'options', 'option'];
+  // look: appearance is cosmetic; annotations: which labels show; options: the saved design options (PRJ-04), each with
+  // its own inputs hash, and option: the name of the one the design came from
   function inputs(p) { const o = {}; for (const k of Object.keys(p)) if (!NOT_INPUTS.includes(k)) o[k] = p[k]; return o; }
   const inputsHash = p => sha256(canonical(inputs(p)));
 
@@ -2612,11 +2624,59 @@ const HFE_EVIDENCE = (() => {
     // the standards profile (core/standards.js) is only recorded when it is not the tool's default, so projects saved
     // before profiles existed keep the same inputs hash
     if (st.standard) p.standard = st.standard;
+    // the HMI prototype on the displays and the physical panel (PRJ-04): inputs, since a different screen or panel layout
+    // is a different design; recorded only when there is one, so projects without them keep their inputs hash
+    if (st.hmi) p.hmi = st.hmi;
+    if (st.panel) p.panel = st.panel;
     // which annotations show and the saved annotation sets (OUT-08): display only, so not inputs
     if (st.annotations) p.annotations = st.annotations;
+    if (st.option) p.option = st.option;
     p.inputsHash = inputsHash(p);
-    if (st.results) p.results = st.results.map(r => ({ key: r.key, name: r.name, status: r.status, text: r.text }));
+    if (st.results) p.results = slim(st.results);
+    if (st.options && st.options.length) p.options = st.options;
     return p;
+  }
+  const slim = rows => rows.map(r => ({ key: r.key, name: r.name, status: r.status, text: r.text }));
+
+  /* Design options (PRJ-04): named alternatives kept in one project, each a full set of inputs with its own inputs hash and
+     the results it gave when it was saved. `option(name, p)` makes one from a project (or the state given to project()). */
+  function option(name, st, note) {
+    const p = st.format === FORMAT ? st : project(st);
+    // a deep copy: the application's state objects go on changing after the option is saved
+    const o = { name: String(name || 'Option'), note: note || '', inputs: JSON.parse(JSON.stringify(inputs(p))), inputsHash: p.inputsHash || inputsHash(p) };
+    delete o.inputs.option;
+    if (p.results) o.results = slim(p.results);
+    return o;
+  }
+  // put an option's inputs back into a project, keeping the project's title, marking and option list
+  function fromOption(p, o) {
+    const q = { format: FORMAT, schema: SCHEMA, title: p.title || '', marking: p.marking || '', saved: null, tool: p.tool || null, ...JSON.parse(JSON.stringify(o.inputs)) };
+    if (p.look) q.look = p.look;
+    q.option = o.name;
+    q.inputsHash = inputsHash(q);
+    if (o.results) q.results = o.results;
+    if (p.options) q.options = p.options;
+    return q;
+  }
+  /* Compare options side by side: one row per check key in any option, each option's status and value, and whether they
+     differ. `sets` is [{ name, results }]. Rows that differ come first, in the order the first option lists its checks. */
+  function compareOptions(sets) {
+    const order = [], seen = new Set();
+    for (const s of sets) for (const r of s.results || []) if (!seen.has(r.key)) { seen.add(r.key); order.push(r.key); }
+    const maps = sets.map(s => new Map((s.results || []).map(r => [r.key, r])));
+    const rank = { ok: 0, green: 0, warn: 1, amber: 1, bad: 2, red: 2 };   // the workspace's words and the plain ones; 'info' and missing rank last
+    const rows = order.map(k => {
+      const cells = maps.map(m => { const r = m.get(k); return r ? { status: r.status, text: r.text } : null; });
+      const first = maps.map(m => m.get(k)).find(Boolean);
+      const st = cells.map(c => c ? c.status : 'none');
+      const differ = st.some(x => x !== st[0]) || cells.some(c => (c ? c.text : null) !== (cells[0] ? cells[0].text : null));
+      const statusDiffer = st.some(x => x !== st[0]);
+      const best = statusDiffer ? st.reduce((b, x, i) => (rank[x] ?? 3) < (rank[st[b]] ?? 3) ? i : b, 0) : null;
+      return { key: k, name: first.name, cells, differ, statusDiffer, best };
+    });
+    const count = sets.map((s, i) => { const c = {}; for (const r of rows) { const x = r.cells[i]; if (x) c[x.status] = (c[x.status] || 0) + 1; } return c; });
+    return { names: sets.map(s => s.name), rows: rows.filter(r => r.statusDiffer).concat(rows.filter(r => !r.statusDiffer)), count,
+      differ: rows.filter(r => r.statusDiffer).length };
   }
 
   /* Read any file this tool has saved, newest format or older, into a current project. Returns { project, from, notes }.
@@ -2680,7 +2740,7 @@ const HFE_EVIDENCE = (() => {
     return `${info.tool || 'HFE Lab'} build ${info.build || 'unknown'} · inputs ${short(info.inputsHash)} · ${info.dataset || 'dataset not recorded'}${info.datasetHash ? ' ' + short(info.datasetHash) : ''} · ${info.standardShort ? 'checked against ' + info.standardShort + ' · ' : ''}${info.validation || 'Not validated'} · ${when.slice(0, 16).replace('T', ' ')} UTC`;
   }
 
-  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, migrate, compare, stamp, stampLine };
+  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, option, fromOption, compareOptions, migrate, compare, stamp, stampLine };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
@@ -4826,6 +4886,10 @@ if (typeof module !== 'undefined') module.exports = HFE_PANEL_EX;
 
 
 /* ---------------- state ---------------- */
+// up to eight screens a position (ENV-11): the four of a typical array plus the bolt-on and outboard displays that new
+// systems add; the default list holds four and grows when more are asked for, so setups with four or fewer are unchanged
+const MAX_SCR = 8;
+function ensureScreens(SC) { while (SC.list.length < Math.min(MAX_SCR, SC.count | 0)) { const p = SC.list[SC.list.length - 1]; SC.list.push(p ? { ...p } : SCREEN_DEFAULT()); } }
 const SCREEN_DEFAULT = () => ({ size: 27, aspect: '16:9', orient: 'landscape', curve: 0, tilt: null, dy: 0, x: 450, z: 0, yaw: 0 });
 const WS_DEFAULT = {
   chair: 'task', seatMin: 410, seatMax: 540, headH: 720, depthMin: null, depthMax: null, armMin: null, armMax: null, lumbarH: 220,
@@ -4855,6 +4919,8 @@ const CHECKS = [
   { id: 'wrist', group: 'Upper limb', name: 'Wrist extension, implied (− is flexion)', unit: '°', g: [-10, 15], a: [-20, 25], arm: true },
   { id: 'homeVsElbow', group: 'Upper limb', name: 'Home row relative to seated elbow height', unit: 'mm', g: [-50, 10], a: [-100, 40] },
   { id: 'reach', group: 'Upper limb', name: 'Reach shortfall to the hand’s device', unit: 'mm', g: [null, 0], a: [null, 25], arm: true },
+  // one row per control of the panel from the Panel Builder (PNL-09): pnlReach#<control id>
+  { id: 'pnlReach', group: 'Upper limb', name: 'Reach shortfall to a panel control', unit: 'mm', g: [null, 0], a: [null, 25] },
   { id: 'recline', group: 'Trunk and seat', name: 'Trunk recline, hip–shoulder line from vertical', unit: '°', g: [0, 20], a: [-10, 30] },
   { id: 'hip', group: 'Trunk and seat', name: 'Trunk–thigh angle', unit: '°', g: [95, 125], a: [85, 135] },
   { id: 'seatDepth', group: 'Trunk and seat', name: 'Clearance between seat front and back of knee', unit: 'mm', g: [50, null], a: [0, null] },
@@ -4930,7 +4996,7 @@ function presetPop(sex) { const fam = POPS[S.pop].family; return Object.keys(POP
 /* ---------------- screens layout ---------------- */
 const pdir = p => ({ x: Math.sin(p), z: Math.cos(p) }), pnrm = p => ({ x: -Math.cos(p), z: Math.sin(p) });
 function layoutScreens(W, deskY) {
-  const SC = W.screens, n = clamp(SC.count | 0, 1, 4), layout = n === 1 ? 'row' : SC.layout;
+  const SC = W.screens; ensureScreens(SC); const n = Math.min(clamp(SC.count | 0, 1, MAX_SCR), SC.list.length), layout = n === 1 ? 'row' : SC.layout;
   const list = SC.list.slice(0, n).map((s, i) => {
     const d = screenDims(s), R = +s.curve || 0;
     const o = { i, src: s, w: d.w, h: d.h, R, tiltR: rad(s.tilt == null || s.tilt === '' ? SC.tilt : s.tilt) };
@@ -7831,7 +7897,7 @@ const unitTxt = (v, u) => fmt(v) + (u === '°' ? '°' : u ? ` ${u}` : '');
 const OFF_SEAT_NA = new Set(['homeVsElbow', 'seatDepth', 'seatWidth', 'armrest', 'seatPop', 'thigh', 'legroom', 'seatRange', 'headrest', 'depthRange', 'lumbarRange', 'armRange', 'recline', 'hip', 'knee']);
 const NO_DESK_NA = new Set(['abdomen', 'thigh', 'legroom', 'deskRange', 'clearDesk']);
 const PRONE_NA = new Set(['elbow', 'shFlex', 'shAbd', 'wrist', 'reach', 'rula', 'reba', 'shStrength', 'elStrength']);
-function evaluate(R, W, G) {
+function evaluate(R, W, G, M) {
   const rows = [], nS = G.scr.list.length;
   const push = (c, key, name, v, extra = {}) => {
     const lim = S.lim[c.id]; let status, text;
@@ -7848,7 +7914,7 @@ function evaluate(R, W, G) {
   rows.forEach(r => { if (nS === 1) r.name = r.name.charAt(0).toUpperCase() + r.name.slice(1); });
   push(CHECK.arrayEdge, 'arrayEdge', CHECK.arrayEdge.name, R.arrayEdge);
   for (const c of CHECKS) {
-    if (c.group === 'Vision') continue;
+    if (c.group === 'Vision' || c.id === 'pnlReach') continue;
     if (c.id === 'armrest' && !W.armrests) continue;
     if (c.id === 'deskRange' && R.deskRange == null) continue;
     if (c.id === 'headrest' && R.headrest == null) continue;
@@ -7871,6 +7937,15 @@ function evaluate(R, W, G) {
     rows.push({ key: 'obj#' + o.id, base: null, group: 'Desk objects', name: `${name}, reach (${o.use === 'occasional' ? 'occasional use' : 'frequent use'})`, status, text, v: ob.dm,
       gtxt: o.use === 'occasional' ? 'Maximum zone' : 'Normal zone', atxt: o.use === 'occasional' ? '≤ 100 mm beyond maximum' : 'Maximum zone',
       note: ob.zone === 'beyond' ? 'The user would have to lean or stretch.' : (o.use !== 'occasional' && ob.zone === 'max') ? 'Reachable, but needs the arm extended. Move it closer for frequent use.' : '' });
+  }
+  // every control on the panel from the Panel Builder (PNL-09): straight-arm reach from the nearer shoulder to the point the
+  // hand touches, as the Panel Builder's own reach check, so a requirement traced to pnlReach fails when nobody can reach
+  let PP = null; try { PP = PNL3D.points(); } catch { PP = null; }
+  if (PP && M && offSeat(W) !== 'prone') for (const q of PP.list) {
+    const Rr = G.Lu + G.Lf + (q.grasp ? 0.4 : 1.0) * M.handlength;
+    const sh = [-1, 1].map(sd => G.arms[sd].S.distanceTo(q.p)), d = Math.min(...sh), v = Math.round(d - Rr);
+    push(CHECK.pnlReach, 'pnlReach#' + q.id, `Panel ${PP.name}: ${q.label}, reach`, v, { side: sh[0] <= sh[1] ? 'L' : 'R' });
+    const r = rows[rows.length - 1]; r.text = v > 0 ? `${fmt(v)} mm short` : `In reach, ${fmt(-v)} mm to spare`;
   }
   rows.forEach(r => { if (!r.note) r.note = noteFor(r.base, r.key, R, W, G, r.status); });
   return rows;
@@ -7896,6 +7971,7 @@ function noteFor(id, key, R, W, G, st) {
     case 'headIncl': if (bodySeated(W)) return W.headMode === 'auto' ? `Whole-body solver: gaze to the main screen with the eyes ${W.eyeDep}° down in the head, within the neck's range of motion.` : 'Neck flexion set manually.';
       return W.headMode === 'auto' ? `Head set by gaze to the main screen: eyes rotate ${W.eyeDep}° down within the head.` : 'Head angle set manually.';
     case 'homeVsElbow': return R.homeVsElbow > 10 ? 'Home row is above elbow height: raise the seat (with a footrest) or lower the keyboard surface.' : R.homeVsElbow < -50 ? 'Home row is well below elbow height.' : '';
+    case 'pnlReach': return st === 'ok' ? 'Within straight-arm reach of the nearer shoulder, seated as solved.' : 'Beyond straight-arm reach from the nearer shoulder, seated as solved: the user would lean, unstrap or stand. Move the panel or this control towards the operator.';
     case 'reach': if (!(R.reach.L > 0 || R.reach.R > 0)) return '';
       return R.lean > 0.5 ? `Still short after leaning ${fmt(R.lean)}° forward within the trunk's range of motion.` : bodySeated(W) ? 'Arm extended and still short.' : 'Arm fully extended and still short: the user would lean forward.';
     case 'seatPop':
@@ -11119,7 +11195,7 @@ function renderCfg() {
   if (cfgStep === 'screens') {
     const n = SC.count;
     let h = `<div class="sec">Array</div><div class="fgrid">`;
-    h += `<div class="field"><label>Number of screens</label><div class="seg" role="group" aria-label="Number of screens">${[1, 2, 3, 4].map(k => `<button data-sc-count="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</div></div>`;
+    h += `<div class="field"><label>Number of screens</label><div class="seg" role="group" aria-label="Number of screens">${Array.from({ length: MAX_SCR }, (_, i) => i + 1).map(k => `<button data-sc-count="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</div></div>`;
     if (n > 1) h += fSel('Arrangement', 'data-s="layout"', [['row', 'Side by side'], ['stack', 'Stacked vertically'], ['custom', 'Custom positions']], SC.layout, 's-layout');
     if (n > 1 && SC.layout === 'row') {
       h += fSel('Centre on the user', 'data-s="centreOn"', [['array', 'Whole array'], ...Array.from({ length: n }, (_, i) => [String(i), `Screen ${i + 1}`])], SC.centreOn, 's-centre');
@@ -11210,7 +11286,7 @@ function renderPlan() {
   // screens and gaze
   G.scr.list.forEach((s, i) => {
     const c = s.P.centre, ga = R.screens[i].gazeH;
-    const rs = (window.__last.rows.filter(r => r.key.endsWith('#' + i) && r.base) || []);
+    const rs = (window.__last.rows.filter(r => r.key.endsWith('#' + i) && r.base && r.base !== 'pnlReach') || []);
     const stc = worst(rs.map(r => r.status));
     h += `<line x1="0" y1="${-G.E.x}" x2="${c.z}" y2="${-c.x}" stroke="var(--accent)" stroke-width="${sw}" stroke-dasharray="${sw * 5} ${sw * 4}"/>`;
     h += `<polyline points="${s.outline.map(p => P(p.x, p.z)).join(' ')}" fill="none" stroke="var(--screen)" stroke-width="${sw * 9}" stroke-linecap="round" ${W.screens.layout === 'custom' && W.screens.count > 1 ? `data-drag-scr="${i}" style="cursor:move"` : ''}/>`;
@@ -11325,9 +11401,11 @@ function update() {
   const { vals: M } = currentManikin(); lastM = M;
   const W = S.ws;
   const { G, R } = solvePosture(M, W);
-  const rows = evaluate(R, W, G); lastRows = rows;
+  const rows = evaluate(R, W, G, M); lastRows = rows;
   window.__last = { M, G, R, rows };
-  buildBody(M, G); buildWorkstation(M, G, W); buildEnv(G, W); PNL3D.build(); buildZones(G, W); buildAnnotations(M, G, R, W, rows);
+  buildBody(M, G); buildWorkstation(M, G, W); buildEnv(G, W);
+  if (PNL3D.build() && !update.again) { update.again = true; try { update(); } finally { update.again = false; } return; }   // the panel's controls moved: rate their reach
+  buildZones(G, W); buildAnnotations(M, G, R, W, rows);
   XC.after(rows);   // exact clearance (core/clearance.js): adds its rows, lines and map when it is on
   SYSLINK.changed();   // tell an open SysML v2 Editor (SYS-04)
   HMI3D.changed();    // tell an open HMI Builder which displays this scene has (HMI-03)
@@ -11502,7 +11580,7 @@ function bind() {
     const b = e.target.closest('button'); if (!b) return;
     const W = S.ws, SC = W.screens;
     if (b.dataset.scCount) {
-      const n = +b.dataset.scCount, prev = SC.count; SC.count = n;
+      const n = +b.dataset.scCount, prev = SC.count; SC.count = n; ensureScreens(SC);
       if (n > prev && SC.layout === 'custom') for (let i = prev; i < n; i++) { const p = SC.list[i - 1], d = screenDims(p); SC.list[i].x = p.x; SC.list[i].z = p.z + d.w + 20; }
       if (+SC.centreOn >= n) SC.centreOn = 'array';
       update(); renderCfg();
@@ -11550,7 +11628,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'ea0b3bf90860' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '5ec8b571a719' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -11564,7 +11642,9 @@ function projectNow(results = lastRows) {
   return HFE_EVIDENCE.project({ title: S.project.title, marking: S.project.marking, saved: new Date().toISOString(), tool: { ...TOOL },
     env: S.env, manikin: { pop: S.pop, pct: S.pct, method: S.method, custom: S.custom || currentManikin().vals, customEdited: !!S.custom },
     ws: S.ws, lim: S.lim, kit: S.kit, look: S.look, population: { pol: POPA.pol }, results, annotations: ANNSET.state(),
-    standard: S.standard === HFE_STANDARDS.DEFAULT ? null : S.standard });   // left out for the default, so older projects keep their inputs hash
+    standard: S.standard === HFE_STANDARDS.DEFAULT ? null : S.standard,   // left out for the default, so older projects keep their inputs hash
+    hmi: HMI3D.doc || null, panel: PNL3D.doc || null,   // the HMI prototype and the panel are part of the design (PRJ-04)
+    options: S.project.options || [], option: S.project.option || '' });   // saved design options: not inputs
 }
 function stampInfo() {
   const P = POPS[S.pop];
@@ -16132,7 +16212,7 @@ function fitPerson(M, W0, pol) {
 }
 function popaAssess(pol) {
   return M => {
-    const W = fitPerson(M, S.ws, pol), { G, R } = solvePosture(M, W), rows = evaluate(R, W, G);
+    const W = fitPerson(M, S.ws, pol), { G, R } = solvePosture(M, W), rows = evaluate(R, W, G, M);
     if (XC && XC.on) rows.push(...XC.popRows(M, G));   // imported CAD models, when exact clearance is on (core/clearance.js)
     return { rows, set: { seatH: W.seatH, footrest: W.footrest, deskH: W.deskH, armH: W.armrests ? W.armH : null, headH: (CHAIRS[W.chair] || {}).head ? W.headH : null, screenBottom: W.screens.bottom } };
   };
@@ -16159,8 +16239,8 @@ async function popaRun(pol = POPA.pol, onProgress) {
     if (!run) return null;
     before += subjects.length;
     const overall = popOverall(run, counted);
-    const nS = Math.max(...run.checks.filter(c => /#\d+$/.test(c.key) && c.base).map(c => +c.key.split('#')[1])) + 1;
-    const screens = Array.from({ length: nS }, (_, i) => popOverall(run, c => c.base && c.key.endsWith('#' + i)));
+    const nS = Math.max(...run.checks.filter(c => /#\d+$/.test(c.key) && c.base && c.base !== 'pnlReach').map(c => +c.key.split('#')[1])) + 1;
+    const screens = Array.from({ length: nS }, (_, i) => popOverall(run, c => c.base && c.base !== 'pnlReach' && c.key.endsWith('#' + i)));
     let family = null;
     if (pol.family) {
       family = popFamily(subjects, DIMS, { k: pol.k, p: pol.p / 100 });
@@ -16363,7 +16443,10 @@ function applyProject(p) {
   if (p.kit && BODY.kit.loadouts[p.kit]) { S.kit = p.kit; $('#kit').value = S.kit; }
   S.look = { ...LOOK_DEFAULT, ...(p.look || {}) }; renderLook();
   if (p.population && p.population.pol) { const d = POPA.pol; POPA.pol = { ...d, ...p.population.pol, groups: { ...d.groups, ...(p.population.pol.groups || {}) } }; }
-  S.project = { title: p.title || '', marking: p.marking || '' };
+  S.project = { title: p.title || '', marking: p.marking || '', options: Array.isArray(p.options) ? p.options : [], option: p.option || '' };
+  // the HMI prototype and the panel saved with the design (PRJ-04); a project without them clears the ones showing
+  if (p.hmi) HMI3D.set(p.hmi, null, 'project'); else if (HMI3D.doc) HMI3D.clear(true);
+  if (p.panel) PNL3D.set(p.panel, 'project'); else if (PNL3D.doc) PNL3D.clear(true);
   ANNSET.load(p.annotations);   // which annotations show, and the saved annotation sets (not inputs)
   renderLimits(); popOptions(); update();
 }
@@ -16390,15 +16473,67 @@ function renderPrj() {
     for (const n of C.notes) h += `<p class="help">${esc(n)}</p>`;
     if (C.hashFile && C.hashFile !== C.hashNow) h += `<p class="help">Inputs hash in the file ${esc(C.hashFile.slice(0, 16))}…, after opening ${esc(C.hashNow.slice(0, 16))}…: the file holds settings this build fills in or normalises.</p>`;
     const X = C.cmp;
-    if (X && X.identical) h += `<div class="cmp-ok">✓ Reproduced: all ${X.total} results are identical to the ones saved in the file.</div>`;
+    if (X && X.identical) h += `<div class="cmp-ok">✓ Reproduced: all ${X.total} results are identical to the ones saved in the ${C.from === 'design option' ? 'option' : 'file'}.</div>`;
     else if (X) {
       h += `<div class="cmp-warn">! ${X.same} of ${X.total} results are identical; ${X.changed.length} changed, ${X.added.length} new, ${X.removed.length} no longer produced.</div>`;
       h += `<div class="table-wrap"><table class="popa-t"><thead><tr><th>Check</th><th>In the file</th><th>Now</th></tr></thead><tbody>${X.changed.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(STATUS[r.was.status].word)}: ${esc(r.was.text)}</td><td>${esc(STATUS[r.now.status].word)}: ${esc(r.now.text)}</td></tr>`).join('')}${X.added.map(r => `<tr><td>${esc(r.name)}</td><td>—</td><td>${esc(STATUS[r.status].word)}: ${esc(r.text)}</td></tr>`).join('')}${X.removed.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(STATUS[r.status].word)}: ${esc(r.text)}</td><td>—</td></tr>`).join('')}</tbody></table></div>`;
     }
   }
   $('#prj-cmp').innerHTML = h;
+  renderOptions();
 }
 function openPrj() { renderPrj(); $('#prj').hidden = false; }
+
+/* ---------------- design options (PRJ-04): alternatives kept in one project, opened and compared side by side ---------------- */
+let OPT_CMP = null;   // the last comparison
+const optList = () => S.project.options || (S.project.options = []);
+function saveOption(name) {
+  name = String(name || '').trim() || `Option ${String.fromCharCode(65 + optList().length)}`;
+  update();
+  const o = HFE_EVIDENCE.option(name, projectNow()), L = optList(), i = L.findIndex(x => x.name === name);
+  if (i >= 0) L[i] = o; else L.push(o);
+  S.project.option = name; OPT_CMP = null; renderPrj();
+  toast(`Design saved as option “${name}” (inputs ${o.inputsHash.slice(0, 12)}).`);
+  return o;
+}
+function openOption(name, quiet) {
+  const o = optList().find(x => x.name === name); if (!o) return null;
+  applyProject(HFE_EVIDENCE.fromOption(projectNow(null), o));
+  const cmp = o.results ? HFE_EVIDENCE.compare(o.results, lastRows) : null;
+  PRJ_CMP = { file: `option “${o.name}”`, from: 'design option', notes: [], cmp, hashFile: o.inputsHash, hashNow: projectNow(null).inputsHash };
+  if (!quiet) { toast(`Option “${o.name}” opened${cmp ? (cmp.identical ? `: all ${cmp.total} results reproduced` : `: ${cmp.changed.length + cmp.added.length + cmp.removed.length} results differ from when it was saved`) : ''}.`); renderPrj(); }
+  return PRJ_CMP;
+}
+function removeOption(name) { S.project.options = optList().filter(x => x.name !== name); if (S.project.option === name) S.project.option = ''; OPT_CMP = null; renderPrj(); }
+// re-run every option for the manikin showing now, then put the design back as it was
+function compareOptions() {
+  const L = optList(); if (!L.length) return null;
+  const was = projectNow(null), keep = { title: S.project.title, marking: S.project.marking, options: L, option: S.project.option }, sets = [];
+  for (const o of L) {
+    const q = HFE_EVIDENCE.fromOption(was, o); q.manikin = was.manikin; q.look = was.look;
+    applyProject(q); update();
+    sets.push({ name: o.name, inputsHash: o.inputsHash, results: lastRows.map(r => ({ key: r.key, name: r.name, status: r.status, text: r.text })) });
+  }
+  applyProject({ ...was, ...keep }); update();
+  OPT_CMP = { subject: subjectText(), ...HFE_EVIDENCE.compareOptions(sets), hashes: sets.map(s => s.inputsHash) };
+  renderPrj();
+  return OPT_CMP;
+}
+function renderOptions() {
+  const L = optList();
+  $('#opt-list').innerHTML = L.length ? `<div class="table-wrap"><table class="opt-t"><thead><tr><th>Option</th><th>Inputs hash</th><th>Results when saved</th><th></th></tr></thead><tbody>${L.map(o => {
+    const n = { ok: 0, warn: 0, bad: 0 }; for (const r of o.results || []) if (n[r.status] !== undefined) n[r.status]++;
+    return `<tr><td>${esc(o.name)}${o.name === S.project.option ? ' (showing)' : ''}</td><td><code>${esc(o.inputsHash.slice(0, 12))}</code></td><td><span class="pill ok">✓ ${n.ok}</span> <span class="pill warn">! ${n.warn}</span> <span class="pill bad">✕ ${n.bad}</span></td><td style="white-space:nowrap"><button class="btn small" data-opt-open="${esc(o.name)}">Open</button> <button class="btn small" data-opt-rm="${esc(o.name)}" aria-label="Remove ${esc(o.name)}">Remove</button></td></tr>`;
+  }).join('')}</tbody></table></div>${L.length > 1 ? '<div class="btnrow"><button class="btn primary" id="opt-run">Compare options</button></div>' : ''}` : '<p class="help">No options saved yet.</p>';
+  const C = OPT_CMP; let h = '';
+  if (C) {
+    const same = new Set(C.hashes).size < C.hashes.length;
+    h += `<p class="help">Compared for ${esc(C.subject)}. ${C.differ ? `${C.differ} check${C.differ > 1 ? 's' : ''} rate differently; the best rating in each of those rows is marked.` : 'Every check rates the same in every option.'}${same ? ' Two or more options have the same inputs hash: they are the same design.' : ''}</p>`;
+    const cell = (c, best) => c ? `<td${best ? ' class="best"' : ''}><span class="pill ${c.status}">${STATUS[c.status] ? STATUS[c.status].glyph : ''}</span> ${esc(c.text)}</td>` : '<td>—</td>';
+    h += `<div class="table-wrap"><table class="opt-t"><thead><tr><th>Check</th>${C.names.map((n, i) => `<th>${esc(n)}<br><code>${esc(C.hashes[i].slice(0, 12))}</code></th>`).join('')}</tr></thead><tbody>${C.rows.map(r => `<tr${r.statusDiffer ? '' : ' class="same"'}><td>${esc(r.name)}</td>${r.cells.map((c, i) => cell(c, r.best === i)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  $('#opt-cmp').innerHTML = h;
+}
 function bindPrj() {
   $('#prj-open').onclick = openPrj;
   $('#prj-close').onclick = () => { $('#prj').hidden = true; };
@@ -16408,6 +16543,14 @@ function bindPrj() {
   $('#prj-mark').addEventListener('input', e => { S.project.marking = e.target.value.trim(); renderPrj(); });
   $('#prj-save').onclick = saveProject;
   $('#prj-load').onclick = () => $('#json-in').click();
+  $('#opt-save').onclick = () => { saveOption($('#opt-name').value); $('#opt-name').value = ''; };
+  $('#prj').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.optOpen) openOption(b.dataset.optOpen);
+    else if (b.dataset.optRm) removeOption(b.dataset.optRm);
+    else if (b.id === 'opt-run') { const job = window.HFE_BUSY ? HFE_BUSY.start('Comparing options…') : null; setTimeout(() => { try { compareOptions(); } finally { if (job) HFE_BUSY.end(job); } }, 30); }
+  });
+  window.__prj = { saveOption, openOption, removeOption, compareOptions, list: optList, project: () => projectNow() };
 }
 
 /* ---------------- placement map (design-space exploration) ----------------
@@ -16435,7 +16578,7 @@ function pmapLayout(scr, i, cell, o, O, deskY) {
 async function pmapRun(opt = PMAP.opt, pol = POPA.pol, onProgress) {
   opt = structuredClone(opt); pol = structuredClone(pol);
   const keys = popaPops(pol.scope); if (!keys.length) throw new Error('The selected dataset has no individual records.');
-  const nS = clamp(S.ws.screens.count | 0, 1, 4), i = clamp(opt.screen | 0, 0, nS - 1); opt.screen = i;
+  const nS = clamp(S.ws.screens.count | 0, 1, MAX_SCR), i = clamp(opt.screen | 0, 0, nS - 1); opt.screen = i;
   const L = window.__last, O = { x: L.G.E.x, y: L.G.E.y }, cells = pmapCells(opt), lim = S.lim;
   const total = keys.reduce((a, k) => a + POPS[k].rec.n, 0); let before = 0;
   const groups = [];
@@ -16487,7 +16630,7 @@ async function pmapRun(opt = PMAP.opt, pol = POPA.pol, onProgress) {
 const pmapClass = (p, t) => p == null ? 'na' : p >= t ? 'ok' : p >= t - 10 ? 'warn' : 'bad';
 const pmapStale = R => R && R.wsSig !== HFE_EVIDENCE.canonical({ ws: S.ws, lim: S.lim, kit: S.kit });
 function renderPmapForm() {
-  const o = PMAP.opt, n = clamp(S.ws.screens.count | 0, 1, 4), pr = layoutScreens(S.ws, S.ws.deskH).primary;
+  const o = PMAP.opt, n = clamp(S.ws.screens.count | 0, 1, MAX_SCR), pr = layoutScreens(S.ws, S.ws.deskH).primary;
   o.screen = clamp(o.screen, 0, n - 1);
   $('#pmap-scr').innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i}"${i === o.screen ? ' selected' : ''}>Screen ${i + 1}${n > 1 && i === pr ? ' (main)' : ''}</option>`).join('');
   $('#pmap-path').value = o.path; $('#pmap-ls').value = o.ls; $('#pmap-az-row').hidden = o.path === 'line'; $('#pmap-ls-row').hidden = o.path !== 'line';
@@ -16696,7 +16839,7 @@ function mergeWs(w) {
   const ws = structuredClone(WS_DEFAULT); if (!w) return ws;
   for (const k of Object.keys(ws)) if (!['screens', 'objects', 'hands'].includes(k) && w[k] != null) ws[k] = w[k];
   if (w.pedals) ws.pedals = true;   // rudder pedals (a cockpit template): only set where on, so other setups are unchanged
-  if (w.screens) { Object.assign(ws.screens, { ...w.screens, list: ws.screens.list.map((d, i) => ({ ...d, ...((w.screens.list || [])[i] || {}) })) }); }
+  if (w.screens) { Object.assign(ws.screens, { ...w.screens, list: ws.screens.list.map((d, i) => ({ ...d, ...((w.screens.list || [])[i] || {}) })).concat((w.screens.list || []).slice(ws.screens.list.length).map(d => ({ ...SCREEN_DEFAULT(), ...d }))) }); }
   else {
     if (w.monSize) ws.screens.list[0].size = +w.monSize; if (w.monDist != null) ws.screens.dist = w.monDist;
     if (w.monBottom != null) ws.screens.bottom = w.monBottom; if (w.monTilt != null) ws.screens.tilt = w.monTilt;
@@ -17473,10 +17616,10 @@ const HMI3D = (() => {
     for (const t of tex.values()) { t.texture.dispose(); t.flipTex.dispose(); t.mat.dispose(); t.flip.dispose(); }
     tex.clear(); glass.clear(); update();
     const n3 = doc.displays.filter(x => (!x.env || x.env === S.env.id) && (!x.role || x.role === S.env.role)).length;
-    if (how && how !== 'live') toast(n3 ? `HMI “${doc.name}” on ${n3} screen${n3 > 1 ? 's' : ''}. Click a screen to press it.` : `HMI “${doc.name}” loaded; none of its displays is in this environment and seat.`);
+    if (how && how !== 'live' && how !== 'project') toast(n3 ? `HMI “${doc.name}” on ${n3} screen${n3 > 1 ? 's' : ''}. Click a screen to press it.` : `HMI “${doc.name}” loaded; none of its displays is in this environment and seat.`);
     return true;
   }
-  function clear() { doc = null; state = null; for (const t of tex.values()) { t.texture.dispose(); t.flipTex.dispose(); t.mat.dispose(); t.flip.dispose(); } tex.clear(); glass.clear(); update(); toast('HMI cleared from the screens'); }
+  function clear(quiet) { doc = null; state = null; for (const t of tex.values()) { t.texture.dispose(); t.flipTex.dispose(); t.mat.dispose(); t.flip.dispose(); } tex.clear(); glass.clear(); update(); if (!quiet) toast('HMI cleared from the screens'); }
   // the displays of this scene, for the Builder: physical size and viewing distance of each screen
   function displays() {
     const L = window.__last; if (!L || !L.G || !L.G.scr) return [];
@@ -17678,13 +17821,29 @@ const PNL3D = (() => {
     m.userData.node = node; m.traverse(o => { o.userData.node = node; o.castShadow = true; });
     par.add(m);
   }
+  // the world point each control is touched at, for the reach rows (evaluate, PNL-09) and the population run: kept from the
+  // last build, since a slot's place comes from the environment's drawn fixtures. build() says whether they changed.
+  let pts = null, ptsKey = '';
+  function cachePoints() {
+    let list = null, key = '';
+    if (doc && here()) {
+      const Mw = groups.pnl.matrixWorld; cur = doc;
+      list = doc.controls.filter(c => HFE_PANEL.isControl(c)).map(c => { const t = HFE_PANEL.touchPoint(c); return { id: c.id, label: c.label || (HFE_PANEL.TYPES[c.type] || {}).name || c.type, grasp: !!t.grasp, p: P3(t.u, t.v, t.n).applyMatrix4(Mw) }; });
+      cur = null;
+      key = doc.name + '|' + list.map(q => `${q.id}:${q.grasp ? 1 : 0}:${q.p.toArray().map(x => Math.round(x * 10)).join(',')}`).join(';');
+    }
+    pts = list ? { name: doc.name, list } : null;
+    if (key === ptsKey) return false;
+    ptsKey = key; return true;
+  }
   function build() {
     const g = groups.pnl; clearGroup(g); g.matrixAutoUpdate = true; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.set(1, 1, 1);
-    if (!doc || !here()) { measure(); return; }
+    if (!doc || !here()) { measure(); return cachePoints(); }
     const F = frame(); g.matrixAutoUpdate = false; g.matrix.copy(F.M); g.matrixWorldNeedsUpdate = true;
     assemble(doc, g, 'pnl', faceTexture(), c => 'pnl.' + c.id);
     g.updateMatrixWorld(true);
     measure();
+    return cachePoints();
   }
   // each control's viewing distance from the eye and straight-arm reach from the nearer shoulder, as the reach zones
   function measure() {
@@ -17716,10 +17875,10 @@ const PNL3D = (() => {
   function set(d, how) {
     let n; try { n = HFE_PANEL.normalise(d); } catch (e) { toast(e.message); return false; }
     doc = n; update();
-    if (how && how !== 'live') toast(here() ? `Panel “${doc.name}” placed${doc.placement.slot ? ' in slot ' + doc.placement.slot : ''}.` : `Panel “${doc.name}” loaded; it is placed in ${(HFE_ENV.get(doc.placement && doc.placement.env) || { name: 'no environment' }).name}, not this one.`);
+    if (how && how !== 'live' && how !== 'project') toast(here() ? `Panel “${doc.name}” placed${doc.placement.slot ? ' in slot ' + doc.placement.slot : ''}.` : `Panel “${doc.name}” loaded; it is placed in ${(HFE_ENV.get(doc.placement && doc.placement.env) || { name: 'no environment' }).name}, not this one.`);
     return true;
   }
-  function clear() { doc = null; update(); toast('Panel cleared'); }
+  function clear(quiet) { doc = null; update(); if (!quiet) toast('Panel cleared'); }
   if (chan) chan.addEventListener('message', e => {
     const d = e.data || {};
     if (d.type === 'panel' && d.doc) set(d.doc, 'live');
@@ -17758,7 +17917,7 @@ const PNL3D = (() => {
     add('pnl', 'Panel: ' + doc.name, 'folder', doc.placement.slot ? 'slot ' + doc.placement.slot : 'free');
     for (const c of doc.controls) if (c.type !== 'label' && c.type !== 'line') add('pnl.' + c.id, c.label || (HFE_PANEL.TYPES[c.type] || {}).name || c.type, 'part', (HFE_PANEL.TYPES[c.type] || {}).name || '');
   };
-  return { build, set, clear, changed, publish, boot, tree, show, measurements, slotExample, exampleName, get doc() { return doc; } };
+  return { build, set, clear, changed, publish, boot, tree, show, measurements, slotExample, exampleName, points: () => pts, get doc() { return doc; } };
 })();
 
 /* ---------------- boot ---------------- */

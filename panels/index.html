@@ -362,7 +362,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       <div class="tp" id="p-s" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build 53870959b619</span></footer>
+  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build baebdf92a1ae</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -3305,7 +3305,9 @@ const HFE_EVIDENCE = (() => {
   }
 
   // the parts of a project that are not inputs: they never change its inputs hash
-  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations'];   // look: appearance is cosmetic; annotations: which labels show
+  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations', 'options', 'option'];
+  // look: appearance is cosmetic; annotations: which labels show; options: the saved design options (PRJ-04), each with
+  // its own inputs hash, and option: the name of the one the design came from
   function inputs(p) { const o = {}; for (const k of Object.keys(p)) if (!NOT_INPUTS.includes(k)) o[k] = p[k]; return o; }
   const inputsHash = p => sha256(canonical(inputs(p)));
 
@@ -3317,11 +3319,59 @@ const HFE_EVIDENCE = (() => {
     // the standards profile (core/standards.js) is only recorded when it is not the tool's default, so projects saved
     // before profiles existed keep the same inputs hash
     if (st.standard) p.standard = st.standard;
+    // the HMI prototype on the displays and the physical panel (PRJ-04): inputs, since a different screen or panel layout
+    // is a different design; recorded only when there is one, so projects without them keep their inputs hash
+    if (st.hmi) p.hmi = st.hmi;
+    if (st.panel) p.panel = st.panel;
     // which annotations show and the saved annotation sets (OUT-08): display only, so not inputs
     if (st.annotations) p.annotations = st.annotations;
+    if (st.option) p.option = st.option;
     p.inputsHash = inputsHash(p);
-    if (st.results) p.results = st.results.map(r => ({ key: r.key, name: r.name, status: r.status, text: r.text }));
+    if (st.results) p.results = slim(st.results);
+    if (st.options && st.options.length) p.options = st.options;
     return p;
+  }
+  const slim = rows => rows.map(r => ({ key: r.key, name: r.name, status: r.status, text: r.text }));
+
+  /* Design options (PRJ-04): named alternatives kept in one project, each a full set of inputs with its own inputs hash and
+     the results it gave when it was saved. `option(name, p)` makes one from a project (or the state given to project()). */
+  function option(name, st, note) {
+    const p = st.format === FORMAT ? st : project(st);
+    // a deep copy: the application's state objects go on changing after the option is saved
+    const o = { name: String(name || 'Option'), note: note || '', inputs: JSON.parse(JSON.stringify(inputs(p))), inputsHash: p.inputsHash || inputsHash(p) };
+    delete o.inputs.option;
+    if (p.results) o.results = slim(p.results);
+    return o;
+  }
+  // put an option's inputs back into a project, keeping the project's title, marking and option list
+  function fromOption(p, o) {
+    const q = { format: FORMAT, schema: SCHEMA, title: p.title || '', marking: p.marking || '', saved: null, tool: p.tool || null, ...JSON.parse(JSON.stringify(o.inputs)) };
+    if (p.look) q.look = p.look;
+    q.option = o.name;
+    q.inputsHash = inputsHash(q);
+    if (o.results) q.results = o.results;
+    if (p.options) q.options = p.options;
+    return q;
+  }
+  /* Compare options side by side: one row per check key in any option, each option's status and value, and whether they
+     differ. `sets` is [{ name, results }]. Rows that differ come first, in the order the first option lists its checks. */
+  function compareOptions(sets) {
+    const order = [], seen = new Set();
+    for (const s of sets) for (const r of s.results || []) if (!seen.has(r.key)) { seen.add(r.key); order.push(r.key); }
+    const maps = sets.map(s => new Map((s.results || []).map(r => [r.key, r])));
+    const rank = { ok: 0, green: 0, warn: 1, amber: 1, bad: 2, red: 2 };   // the workspace's words and the plain ones; 'info' and missing rank last
+    const rows = order.map(k => {
+      const cells = maps.map(m => { const r = m.get(k); return r ? { status: r.status, text: r.text } : null; });
+      const first = maps.map(m => m.get(k)).find(Boolean);
+      const st = cells.map(c => c ? c.status : 'none');
+      const differ = st.some(x => x !== st[0]) || cells.some(c => (c ? c.text : null) !== (cells[0] ? cells[0].text : null));
+      const statusDiffer = st.some(x => x !== st[0]);
+      const best = statusDiffer ? st.reduce((b, x, i) => (rank[x] ?? 3) < (rank[st[b]] ?? 3) ? i : b, 0) : null;
+      return { key: k, name: first.name, cells, differ, statusDiffer, best };
+    });
+    const count = sets.map((s, i) => { const c = {}; for (const r of rows) { const x = r.cells[i]; if (x) c[x.status] = (c[x.status] || 0) + 1; } return c; });
+    return { names: sets.map(s => s.name), rows: rows.filter(r => r.statusDiffer).concat(rows.filter(r => !r.statusDiffer)), count,
+      differ: rows.filter(r => r.statusDiffer).length };
   }
 
   /* Read any file this tool has saved, newest format or older, into a current project. Returns { project, from, notes }.
@@ -3385,11 +3435,11 @@ const HFE_EVIDENCE = (() => {
     return `${info.tool || 'HFE Lab'} build ${info.build || 'unknown'} · inputs ${short(info.inputsHash)} · ${info.dataset || 'dataset not recorded'}${info.datasetHash ? ' ' + short(info.datasetHash) : ''} · ${info.standardShort ? 'checked against ' + info.standardShort + ' · ' : ''}${info.validation || 'Not validated'} · ${when.slice(0, 16).replace('T', ' ')} UTC`;
   }
 
-  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, migrate, compare, stamp, stampLine };
+  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, option, fromOption, compareOptions, migrate, compare, stamp, stampLine };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
-const BUILD = '53870959b619';
+const BUILD = 'baebdf92a1ae';
 const P = HFE_PANEL;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
