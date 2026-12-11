@@ -6352,6 +6352,7 @@ const HFE_ERGO = (() => {
     DELEVA: 'de Leva P (1996) Adjustments to Zatsiorsky–Seluyanov\'s segment inertia parameters. J Biomech 29(9):1223–1230, Table 4 (the same values as core/solver.js SEGMENT_MASS).',
     FREYLAW12: 'Frey-Law LA, Laake A, Avin KG, Heitsman J, Marler T, Abdel-Malek K (2012) Knee and elbow 3D strength surfaces: peak torque–angle–velocity relationships. J Appl Biomech 28(6):726–737, doi:10.1123/jab.28.6.726 (PMC7050840). Tables 4 and 5, isometric (0 °/s) peak elbow flexion and extension torque, mean (SD), 30 men and 23 to 24 women aged about 23, Biodex dynamometer, shoulder at about 25° flexion, forearm supinated, passive torque subtracted. Elbow angle 0° is full extension.',
     NICOLOZAKES21: 'Nicolozakes CP, Ludvig D, Baillargeon EM, Perreault EJ, Seitz AL (2021) Muscle contraction has a reduced effect on increasing glenohumeral stability in the apprehension position. Med Sci Sports Exerc 53(11):2354–2362, doi:10.1249/MSS.0000000000002708 (PMC8516675). Table 1, maximum voluntary shoulder torque, mean ± SD, neutral position (90° abduction, 0° external rotation, 20° horizontal adduction, elbow at 90°), 8 men and 9 women aged about 25.',
+    ARONIS26: 'Aronis G, Kurz M, Wimmer F, Hackl H, Angeli T, Gföhler M (2026) Maximum shoulder torque and muscle activation during standing arm flexion: reference data for biomechanical and ergonomic applications. J Funct Morphol Kinesiol 11(1):20, CC BY. Table 1, maximum isometric flexion torque at arm elevations of 90° to 160° from vertical, 14 men aged 37 ± 13: 77.2, 71.8, 68.9, 64.9, 59.9, 52.4, 48.3 and 43.2 N·m. Used as the shape of the change with elevation only (relative to its 90° value), scaling the Nicolozakes et al. values; the same shape is assumed for women, who were not measured.',
     FREYLAW10: 'Frey Law LA, Avin KG (2010) Endurance time is joint-specific: a modelling and meta-analysis investigation. Ergonomics 53(1):109–129, doi:10.1080/00140130903389068. Table 2, power model ET = b0 · f^b1 (ET in s, f the fraction of maximum voluntary contraction): elbow b0 17.98, b1 −2.21 (fitted from 10 to 100 % MVC); shoulder b0 14.86, b1 −1.83 (15 to 70 % MVC).',
     SSPP: 'University of Michigan Center for Ergonomics, 3D Static Strength Prediction Program user\'s manual 6.0.6, p.3: percent capable is the share of the population with the strength for the joint moment; the strength design limit is 99 % of men and 75 % of women capable, the strength upper limit 25 % of men and 1 % of women.',
     HFDS14: 'FAA Human Factors Design Standard (HFDS), Chapter 14 (Oct 2009), 14.5.2.1: control forces should be based on the 5th percentile (1st for critical tasks) of the user population\'s strength.',
@@ -6675,6 +6676,16 @@ const HFE_ERGO = (() => {
   };
   // NICOLOZAKES21 Table 1, neutral position, N·m [mean, SD]
   const SHOULDER_STRENGTH = { male: { abduction: [54, 20], adduction: [59, 23] }, female: { abduction: [26, 10], adduction: [30, 9] } };
+  // ARONIS26 Table 1: shoulder flexion torque by arm elevation from vertical, as a share of the 90° value (77.24 N·m)
+  const SHOULDER_ELEV = { angles: [90, 100, 110, 120, 130, 140, 150, 160], rel: [77.24, 71.81, 68.85, 64.92, 59.92, 52.37, 48.29, 43.19].map(v => v / 77.24) };
+  // the shoulder's elevation strength at an arm elevation (deg from hanging): NICOLOZAKES21 at 90°, scaled above 90° by the
+  // ARONIS26 shape (linear between its angles, held at its 160° value above that); no data below 90°, so the 90° value there
+  function shoulderStrength(sex, elev) {
+    const [m, sd] = SHOULDER_STRENGTH[sex].abduction, A = SHOULDER_ELEV.angles, R = SHOULDER_ELEV.rel, a = clamp(elev, A[0], A[A.length - 1]);
+    let i = 0; while (i < A.length - 2 && a > A[i + 1]) i++;
+    const k = R[i] + (a - A[i]) / (A[i + 1] - A[i]) * (R[i + 1] - R[i]);
+    return { mean: m * k, sd: sd * k, scale: k, scaled: elev > A[0] };
+  }
   const ENDURANCE = { elbow: { b0: 17.98, b1: -2.21, fit: [0.10, 1.00] }, shoulder: { b0: 14.86, b1: -1.83, fit: [0.15, 0.70] } };
   const STRENGTH_LIMITS = { sdl: { male: 99, female: 75 }, sul: { male: 25, female: 1 }, design: 95 };
 
@@ -6740,14 +6751,15 @@ const HFE_ERGO = (() => {
     step(steps, 'Elbow endurance, average person', enE.f, enE.seconds, `ET = 17.98·f^−2.21 s${enE.fitted ? '' : ' (outside the 10–100 % MVC it was fitted on)'}`, 'FREYLAW10');
     out.elbow = { angle, moment: tauE, dir: dirE, mean: st.mean, sd: st.sd, capable: capE, endurance: enE };
     // shoulder: the whole arm's gravity moment; it always calls for elevation in the plane the arm hangs from
-    const Ms = moment(S, masses), tauS = V.len(Ms), sh = SHOULDER_STRENGTH[sex].abduction;
-    const elev = Math.acos(clamp(-u[1], -1, 1)) * 180 / Math.PI;
+    const Ms = moment(S, masses), tauS = V.len(Ms);
+    const elev = Math.acos(clamp(-u[1], -1, 1)) * 180 / Math.PI, shS = shoulderStrength(sex, elev), sh = [shS.mean, shS.sd];
     step(steps, 'Shoulder moment', { elevation: elev }, tauS, '|Σ r × m·g| about the shoulder joint centre', 'TOOL');
-    step(steps, 'Shoulder strength', null, { mean: sh[0], sd: sh[1] }, `${sex} abduction at 90° abduction, used for elevation in any plane and at any angle (angle dependence not modelled)`, 'NICOLOZAKES21');
+    step(steps, 'Shoulder strength', null, { mean: SHOULDER_STRENGTH[sex].abduction[0], sd: SHOULDER_STRENGTH[sex].abduction[1] }, `${sex} abduction at 90° abduction, used for elevation in any plane`, 'NICOLOZAKES21');
+    step(steps, 'Shoulder strength at this elevation', elev, { mean: sh[0], sd: sh[1] }, shS.scaled ? `× ${shS.scale.toFixed(3)}: flexion strength at ${elev.toFixed(0)}° elevation as a share of that at 90° (mean and SD scaled alike; held at the 160° share above 160°)` : 'at or below 90° elevation: the 90° value (no open data below 90°)', 'ARONIS26');
     const capS = percentCapable(tauS, sh[0], sh[1]), enS = endurance('shoulder', tauS / sh[0]);
     step(steps, 'Shoulder percent capable', tauS, capS, '100·(1 − Φ((moment − mean)/SD))', 'SSPP');
     step(steps, 'Shoulder endurance, average person', enS.f, enS.seconds, `ET = 14.86·f^−1.83 s${enS.fitted ? '' : ' (outside the 15–70 % MVC it was fitted on)'}`, 'FREYLAW10');
-    out.shoulder = { angle: elev, moment: tauS, dir: 'elevation', mean: sh[0], sd: sh[1], capable: capS, endurance: enS };
+    out.shoulder = { angle: elev, moment: tauS, dir: 'elevation', mean: sh[0], sd: sh[1], scale: shS.scale, capable: capS, endurance: enS };
     return out;
   }
 
@@ -6802,7 +6814,7 @@ const HFE_ERGO = (() => {
     return { type, group: t[0], name: t[1], force, crit, limit, ok: force <= limit, margin: limit - force, withstand: t[5], src: CREW_LOADS_SRC };
   }
   return { SOURCES, rula, reba, niosh, nioshLift, nioshCLI, fm, l5s1, l5s1Posture, hcbcf, L5S1_LIMITS, CREW_LOADS, CREW_LOADS_SRC, crewLoad,
-    armStrength, elbowStrength, endurance, normCdf, percentCapable, ARM_MASS, ELBOW_STRENGTH, SHOULDER_STRENGTH, ENDURANCE, STRENGTH_LIMITS,
+    armStrength, elbowStrength, shoulderStrength, SHOULDER_ELEV, endurance, normCdf, percentCapable, ARM_MASS, ELBOW_STRENGTH, SHOULDER_STRENGTH, ENDURANCE, STRENGTH_LIMITS,
     TABLES: { RULA_A, RULA_B, RULA_C, REBA_A, REBA_B, REBA_C, FM_F, FM_T, CM_T } };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ERGO;
@@ -6847,6 +6859,9 @@ const HFE_CAPTURE = (() => {
     SHARE: 'One camera does not separate pelvis tilt from lumbar and thoracic flexion: the trunk\'s flexion is shared between the three by equal regularisation, after the lumbopelvic rhythm (Esola M.A. et al. (1996) Analysis of lumbar spine and hip motion during forward bending. Spine 21(1):71–78, where the lumbar spine and the hips share the motion). Forearm twist and wrist deviation come from the hand landmarks, which are the least reliable. A tool convention, to be validated.',
     HEAD: 'The head\'s forward direction is taken from the ear landmarks to the eye landmarks, a line that rises about 10° above the Frankfurt plane in a level head (the tragion sits near eye height, the pupil some 10–15 mm above the orbitale, 80–90 mm forward of the tragion). Checked against MediaPipe on rendered pictures of the manikin in known postures, where the neck otherwise read about 10° into extension. A tool convention, to be validated on people.',
     VIEW: 'One camera judges depth worst: what moves towards or away from it (forward lean and neck flexion in a picture taken from the front) is the least reliable part of the fit. On rendered test pictures, side and three-quarter views gave the trunk within about 5° in upright postures; views within 45° of the front read the trunk up to 15–20° too far forward. The dialog flags such pictures.',
+    IMAGE: 'MediaPipe gives each landmark twice: in the picture (pixels) and in the world (metres, with depth). On rendered test pictures the picture positions were the more accurate across the picture (median direction error of the forearm 7° against 15°), so the tool takes the across and up positions from the picture, scaled to metres by least squares over the body landmarks, and keeps the world depth. A tool convention, checked on renders (docs/VALIDATION.md).',
+    FUSE: 'Photos of one posture from two or more sides are fused segment by segment, each weighted by how square the segment lies to that camera, since depth along the line of sight is what one camera judges worst. On rendered test pictures, a side photo and a 45° photo together cut the mean upper arm and elbow errors by about 40 % against either alone (docs/VALIDATION.md). A tool convention.',
+    CALIB: 'An optional photo of the person with the head level calibrates where their ear-to-eye line sits, in place of the assumed 10° (HEAD), as markerless systems calibrate on a neutral pose. A tool convention.',
     THRESH: 'Twist or side bend of the trunk or neck counts in RULA and REBA when it is more than 10°, and the arm counts as abducted when it is more than 20° from the trunk\'s sagittal plane, the same conventions the tool uses for its own posture (TOOL in core/ergonomics.js). RULA scores a wrist as neutral and a trunk as upright only at exactly 0°, which a measured angle never is: within 5° of zero they are taken as neutral and upright. A tool convention.'
   };
 
@@ -6878,8 +6893,21 @@ const HFE_CAPTURE = (() => {
      opts: { tilt: camera pitched down by this many degrees (default 0, the camera level), minVis (default 0.5) }
      Returns { dirs: { seg: [x, y, z] }, vis: { seg: 0..1 }, swapped, view (degrees: where the camera stands, 0 in front
      of the person, ±90 to their side), frontal (within 45° of the front or back: depth matters most, VIEW), frame }. */
+  /* MediaPipe's world landmarks with their across and up positions taken from its picture landmarks instead (IMAGE):
+     the picture positions are the more accurate, the world landmarks keep their depth. img: { img2d (33 points, 0..1
+     of the picture's width and height), w, h } */
+  function withImage(world, img) {
+    const I = img.img2d.map(p => [p.x * img.w, p.y * img.h]), ix = [...Array(22)].map((_, i) => i + 11);
+    const mi = [0, 1].map(c => ix.reduce((a, i) => a + I[i][c], 0) / ix.length), mw = ['x', 'y'].map(c => ix.reduce((a, i) => a + world[i][c], 0) / ix.length);
+    let num = 0, den = 0;
+    for (const i of ix) for (const c of [0, 1]) { num += (I[i][c] - mi[c]) * (world[i][c ? 'y' : 'x'] - mw[c]); den += (I[i][c] - mi[c]) ** 2; }
+    const k = den > 0 ? num / den : 0;
+    if (!(k > 0)) return world;
+    return world.map((p, i) => ({ ...p, x: mw[0] + k * (I[i][0] - mi[0]), y: mw[1] + k * (I[i][1] - mi[1]) }));
+  }
   function fromWorld(world, opts = {}) {
     if (!world || world.length < 33) throw new Error('need the 33 MediaPipe pose landmarks');
+    if (opts.image && opts.image.img2d && opts.image.img2d.length >= 33) world = withImage(world, opts.image);
     // to a right-handed frame with y up and z towards the camera (a half turn about x), then undo the camera's pitch
     const t = (opts.tilt || 0) * D2R, c = Math.cos(t), s = Math.sin(t);
     const P = world.map(p => { const y = -p.y, z = -p.z; return [p.x, c * y - s * z, s * y + c * z]; });
@@ -6912,6 +6940,27 @@ const HFE_CAPTURE = (() => {
     }
     // the trunk's length share is kept to place the shoulders (a direction from the hip midpoint)
     return { dirs, vis, swapped, view, frontal: Math.abs(view) < 45 || Math.abs(view) > 135, frame: { fwd: F.fwd, up: F.up, right: F.right, tilt: opts.tilt || 0 } };
+  }
+
+  /* Several photos of one posture from different sides (FUSE): each segment's direction is the average of what each
+     photo saw, weighted by how square the segment lies to that camera (1 − cos² of its angle to the line of sight) and
+     by its visibility, so a segment pointing at one camera is taken from the other. caps: from fromWorld, each with
+     its own frame (the person's hips), so their directions are already in the same person frame. */
+  function fuse(caps) {
+    caps = caps.filter(Boolean);
+    if (caps.length < 2) return caps[0];
+    const out = { dirs: {}, vis: {}, swapped: caps.some(c => c.swapped), view: caps[0].view, views: caps.map(c => c.view), fused: caps.length,
+      frontal: caps.every(c => c.frontal), frame: caps[0].frame };
+    for (const seg of new Set(caps.flatMap(c => Object.keys(c.dirs)))) {
+      let acc = [0, 0, 0], wt = 0, vis = 0;
+      for (const c of caps) {
+        const d = c.dirs[seg]; if (!d) continue;
+        const v = c.view * D2R, cam = [Math.cos(v), 0, Math.sin(v)], along = dot(d, cam), w = Math.max(0.05, 1 - along * along) * (c.vis[seg] == null ? 1 : c.vis[seg]);
+        acc = add(acc, scl(d, w)); wt += w; vis = Math.max(vis, c.vis[seg] == null ? 1 : c.vis[seg]);
+      }
+      if (wt > 0 && len(acc) > 1e-9) { out.dirs[seg] = unit(acc); out.vis[seg] = vis; }
+    }
+    return out;
   }
 
   // a guess at the stance from the captured legs (seated when both thighs are well forward of vertical, kneeling when the
@@ -6957,7 +7006,8 @@ const HFE_CAPTURE = (() => {
     aim('shoulders', 'trunk', [0, 0, 1], AIM_W.shoulders);
     // the head: from the ears to the eyes is forward, rising HEAD_UP above the head's level forward axis (HEAD); the ear
     // line is its lateral axis
-    aim('head', 'head', [Math.cos(HEAD_UP), Math.sin(HEAD_UP), 0], AIM_W.head);
+    const hu = opts.headUp == null ? HEAD_UP : opts.headUp * D2R;
+    aim('head', 'head', [Math.cos(hu), Math.sin(hu), 0], AIM_W.head);
     aim('headSide', 'head', [0, 0, 1], AIM_W.headSide);
     for (const [k, s] of [['L', -1], ['R', 1]]) {
       aim('upperarm' + k, 'upperarm' + k, [0, -1, 0], AIM_W.upperarm);
@@ -7007,6 +7057,18 @@ const HFE_CAPTURE = (() => {
     });
     // joints the picture took to (or past) a limit: the solver stops them there
     return { q: res.q, F, L: res.L, cost: res.cost, iters: res.iters, err, used, unseen, active: res.active, stance: st };
+  }
+
+  /* A photo of the same person with the head level (looking straight ahead, the Frankfurt plane horizontal) calibrates
+     how far their ear-to-eye line, as the pose model finds it, rises above the head's forward axis (HEAD): returns the
+     headUp (degrees) that makes that photo read as a neutral neck. Pass it as fit's headUp for the person's other photos. */
+  function calibrateHead(sk, cap, opts = {}) {
+    let hu = HEAD_UP * R2D;
+    for (let i = 0; i < 3; i++) {
+      const f = fit(sk, cap, { ...opts, headUp: hu }), n = neckAngles(sk, f.F);
+      hu -= n;            // the neck read as extension (−) means the ear-to-eye line rises more than assumed
+    }
+    return Math.max(-30, Math.min(60, hu));
   }
 
   // the posture's lowest point at floorY: feet (on their soles), knees and toes. Returns the new q (the root moved).
@@ -7096,7 +7158,8 @@ const HFE_CAPTURE = (() => {
     return { v: 1, src: meta.src || 'photo', name: meta.name || '', t: meta.t == null ? null : r(meta.t), stance: meta.stance || guessStance(cap),
       tilt: cap.frame ? cap.frame.tilt : 0, swapped: !!cap.swapped, view: cap.view == null ? null : Math.round(cap.view),
       dirs: Object.fromEntries(Object.entries(cap.dirs).map(([k, d]) => [k, d.map(r)])),
-      vis: Object.fromEntries(Object.entries(cap.vis).map(([k, v]) => [k, r(v)])) };
+      vis: Object.fromEntries(Object.entries(cap.vis).map(([k, v]) => [k, r(v)])),
+      ...(meta.headUp != null ? { headUp: +meta.headUp } : {}), ...(cap.fused ? { fused: cap.fused } : {}) };
   }
 
   // landmarks as MediaPipe gives them, from a fitted manikin: for tests (a round trip) and for the demonstration
@@ -7137,7 +7200,7 @@ const HFE_CAPTURE = (() => {
     });
   }
 
-  return { SOURCES, LM, BONES, SEGS, SEG_LABEL, DEFAULTS, fromWorld, guessStance, targetsFor, fit, ground, support, ergoInput, score, jointTable, keep, toWorld };
+  return { SOURCES, LM, BONES, SEGS, SEG_LABEL, DEFAULTS, HEAD_UP: HEAD_UP * R2D, withImage, fromWorld, fuse, calibrateHead, guessStance, targetsFor, fit, ground, support, ergoInput, score, jointTable, keep, toWorld };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_CAPTURE;
 
@@ -7732,6 +7795,7 @@ function capturePose(M, W, G0, st) {
   const SV = HFE_SOLVER, CP = HFE_CAPTURE, sk = bodySkeleton(M), ix = sk.dofIndex, Rf = sk.ref, V = p => new V3(p[0], p[1], p[2]);
   const cap = W.capture, stance = st || 'seated';
   const opts = { stance: stance === 'halfKneeling' ? 'kneeling' : stance, minVis: 0.5 };
+  if (cap.headUp != null) opts.headUp = cap.headUp;     // set from the person's neutral-head photo
   if (!st) Object.assign(opts, { root: [G0.H.x, G0.H.y, 0], tilt: rad(W.recline) - Rf.rho0,
     extra: [{ type: 'collide', obstacles: sceneObstacles(W, G0), grow: kitFx().segs, margin: 2, selfMargin: SELF_GIVE, w: 20 }] });
   const fit = CP.fit(sk, cap, opts);
@@ -7990,7 +8054,7 @@ function noteFor(id, key, R, W, G, st) {
       const et = r.endurance.seconds, etT = !isFinite(et) ? 'unlimited' : et >= 3600 ? 'over an hour' : et >= 120 ? `about ${Math.round(et / 60)} min` : `about ${Math.round(et)} s`;
       const lim = HFE_ERGO.STRENGTH_LIMITS, sex = R.strength[k].sex;
       const what = j === 'elbow' ? `${fmt(Math.abs(r.moment), 1)} N·m of elbow ${r.dir} at ${fmt(r.angle)}° of flexion, against ${sexW}'s isometric ${r.dir} strength there of ${fmt(r.mean, 1)} ± ${fmt(r.sd, 1)} N·m (Frey-Law et al. 2012)`
-        : `${fmt(r.moment, 1)} N·m to hold the arm up, against ${sexW}'s shoulder abduction strength of ${fmt(r.mean)} ± ${fmt(r.sd)} N·m measured at 90° abduction (Nicolozakes et al. 2021; the change of strength with shoulder angle is not modelled)`;
+        : `${fmt(r.moment, 1)} N·m to hold the arm up, against ${sexW}'s shoulder strength at ${fmt(r.angle)}° of arm elevation of ${fmt(r.mean)} ± ${fmt(r.sd)} N·m (abduction at 90° from Nicolozakes et al. 2021${r.scale < 1 ? `, lowered to ${fmt(100 * r.scale)} % above 90° by the change with elevation measured by Aronis et al. 2026 in men` : ''})`;
       const sup = ks.length < 2 ? ` The ${k === 'L' ? 'right' : 'left'} forearm rests on the armrest and is not worked out.` : '';
       return `Worse side (${k === 'R' ? 'right' : 'left'}): ${what}. ${fmt(r.capable, 1)} % of ${sexW} capable, with strength taken as normally distributed (as 3DSSPP). Held still, the average person lasts ${etT} at ${fmt(100 * r.endurance.f)} % of maximum (Frey Law and Avin 2010${r.endurance.fitted ? '' : ', outside the range the curve was fitted on'}).${sup} Arm segments from de Leva (1996), no hand load. Green is 95 % capable (the 5th percentile, FAA HFDS 14.5.2.1); red is below 25 %. For comparison, 3DSSPP's design limit is ${lim.sdl[sex]} % of ${sexW} and its upper limit ${lim.sul[sex]} %. Strength values are from small samples of young adults and are indicative.`;
     }
@@ -11611,7 +11675,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '5ec8b571a719' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '64d252831eac' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -15863,7 +15927,7 @@ SG.H = HFE_SETUP; SG.png = sgPng; SG.figs = sgFigs; window.__setup = SG;
    .task file loaded here) are fetched on first use and then cached by the browser. Nothing is uploaded. */
 const MP_BASE = 'offline:';
 const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
-const CAPN = { opt: { stance: 'auto', tilt: 0, wrist: 'picture', loadKg: 0, muscle: true, fps: 5, smooth: true }, lmk: null, mode: null, modelBuf: null, modelName: '',
+const CAPN = { opt: { stance: 'auto', tilt: 0, wrist: 'picture', loadKg: 0, muscle: true, fps: 5, smooth: true, headUp: null, headName: '' }, lmk: null, mode: null, modelBuf: null, modelName: '',
   src: null, frames: [], sel: -1, busy: false, url: null };
 try { const v = JSON.parse(localStorage.getItem('hfe-capture') || 'null'); if (v && typeof v === 'object') Object.assign(CAPN.opt, v); } catch { /* storage blocked */ }
 const saveCapn = () => { try { localStorage.setItem('hfe-capture', JSON.stringify(CAPN.opt)); } catch { /* storage blocked */ } };
@@ -15887,16 +15951,41 @@ async function capLandmarker(mode) {
   return CAPN.lmk;
 }
 
+/* Find the person, trying harder when the first look finds no one. Camouflage (MTP, DPM) breaks up the outline the model
+   looks for: on rendered test pictures it found a person in MTP in 78 of 200 pictures in colour, and in about 180 when it
+   also tried a greyscale copy and then a lower confidence (docs/VALIDATION.md). A plain picture is found on the first try,
+   so its result is unchanged. Returns { r, pass } (pass: 'colour', 'greyscale' or 'greyscale, low confidence'). */
+async function capDetect(L, el, w, h, ts) {
+  const found = r => r && r.worldLandmarks && r.worldLandmarks.length;
+  const run = src => ts == null ? L.detect(src) : L.detectForVideo(src, ts++);
+  let r = run(el);
+  if (found(r)) return { r, pass: 'colour' };
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'); g.filter = 'grayscale(1)'; g.drawImage(el, 0, 0, w, h);
+  r = run(cv);
+  if (found(r)) return { r, pass: 'greyscale' };
+  if (ts != null) return { r: null, pass: null };      // a video keeps its settings: changing them restarts its tracking
+  try {
+    await L.setOptions({ minPoseDetectionConfidence: 0.2, minPosePresenceConfidence: 0.2 });
+    r = run(cv);
+  } finally { await L.setOptions({ minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5 }); }
+  return found(r) ? { r, pass: 'greyscale, low confidence' } : { r: null, pass: null };
+}
+
 // the manikin on screen, as a solver skeleton
 const capSkeleton = () => bodySkeleton((window.__last && window.__last.M) || manikinFromDataset().vals);
 const capSex = () => String(S.pop || '').endsWith('f') ? 'female' : 'male';
 
 // fit and score one frame's landmarks; q0 warm-starts a video frame from the one before
+/* The picture's own x and y (img2d) are steadier than the model's 3D x and y, so they replace them (fromWorld's image
+   option), keeping the model's depth. Other views of the same posture (fr.more, photos only) are fused segment by segment,
+   each weighted by how square the segment is to that camera. A neutral-head photo sets headUp. */
+const capCap = (fr, tilt) => HFE_CAPTURE.fromWorld(fr.world, { tilt, image: fr.img2d ? { img2d: fr.img2d, w: fr.w || CAPN.src.w || 640, h: fr.h || CAPN.src.h || 480 } : null });
 function capFit(fr, q0) {
-  const CP = HFE_CAPTURE, O = CAPN.opt, sk = capSkeleton();
-  fr.cap = CP.fromWorld(fr.world, { tilt: +O.tilt || 0 });
+  const CP = HFE_CAPTURE, O = CAPN.opt, sk = capSkeleton(), tilt = +O.tilt || 0;
+  fr.cap = fr.more && fr.more.length ? CP.fuse([capCap(fr, tilt), ...fr.more.map(m => capCap(m, tilt))]) : capCap(fr, tilt);
   fr.stance = O.stance === 'auto' ? CP.guessStance(fr.cap) : O.stance;
-  fr.fit = CP.fit(sk, fr.cap, { stance: fr.stance, q0 });
+  fr.fit = CP.fit(sk, fr.cap, { stance: fr.stance, q0, headUp: O.headUp == null ? undefined : +O.headUp });
   fr.score = CP.score(sk, fr.fit.q, fr.fit.F, HFE_ERGO, { stance: fr.stance, wrist: O.wrist, loadKg: +O.loadKg || 0, muscle: !!O.muscle });
   return fr;
 }
@@ -15906,7 +15995,9 @@ function capSmooth(frames) {
     if (!f.world) return f;
     const nb = [frames[i - 1], f, frames[i + 1]].filter(g => g && g.world);
     return { ...f, world: f.world.map((p, j) => ({ x: nb.reduce((a, g) => a + g.world[j].x, 0) / nb.length, y: nb.reduce((a, g) => a + g.world[j].y, 0) / nb.length,
-      z: nb.reduce((a, g) => a + g.world[j].z, 0) / nb.length, visibility: Math.min(...nb.map(g => g.world[j].visibility == null ? 1 : g.world[j].visibility)) })) };
+      z: nb.reduce((a, g) => a + g.world[j].z, 0) / nb.length, visibility: Math.min(...nb.map(g => g.world[j].visibility == null ? 1 : g.world[j].visibility)) })),
+      img2d: f.img2d && nb.every(g => g.img2d) ? f.img2d.map((p, j) => ({ x: nb.reduce((a, g) => a + g.img2d[j].x, 0) / nb.length, y: nb.reduce((a, g) => a + g.img2d[j].y, 0) / nb.length,
+        z: p.z, visibility: p.visibility })) : f.img2d };
   });
 }
 const lmList = a => a.map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
@@ -15922,10 +16013,10 @@ async function capOpenFile(file) {
     if (!video) {
       const img = new Image(); img.src = CAPN.url; await img.decode();
       CAPN.src.el = img; CAPN.src.w = img.naturalWidth; CAPN.src.h = img.naturalHeight;
-      const L = await capLandmarker('IMAGE'), r = L.detect(img);
-      if (!r.worldLandmarks || !r.worldLandmarks.length) { capStatus('No person found in the picture. Try one where the whole upper body is in view.'); return; }
-      CAPN.frames = [capFit({ t: null, world: lmList(r.worldLandmarks[0]), img2d: lmList(r.landmarks[0]) })];
-      CAPN.sel = 0; capStatus(`Fitted. Pose model on the ${CAPN.delegate}.`);
+      const L = await capLandmarker('IMAGE'), { r, pass } = await capDetect(L, img, img.naturalWidth, img.naturalHeight);
+      if (!r) { capStatus('No person found in the picture. Try one where the whole upper body is in view.'); return; }
+      CAPN.frames = [capFit({ t: null, world: lmList(r.worldLandmarks[0]), img2d: lmList(r.landmarks[0]), w: img.naturalWidth, h: img.naturalHeight, pass })];
+      CAPN.sel = 0; capStatus(`Fitted${pass !== 'colour' ? ' (person found on a ' + pass + ' copy)' : ''}. Pose model on the ${CAPN.delegate}.`);
     } else {
       const v = document.createElement('video'); v.src = CAPN.url; v.muted = true; v.playsInline = true; v.preload = 'auto';
       await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('this browser cannot play that video')); });
@@ -15934,8 +16025,8 @@ async function capOpenFile(file) {
       for (let i = 0; i < n; i++) {
         const t = Math.min(v.duration - 0.01, i * step);
         await new Promise(res => { v.onseeked = res; v.currentTime = t; });
-        const r = L.detectForVideo(v, Math.round(t * 1000) + 1);
-        raw.push({ t, world: r.worldLandmarks && r.worldLandmarks[0] ? lmList(r.worldLandmarks[0]) : null, img2d: r.landmarks && r.landmarks[0] ? lmList(r.landmarks[0]) : null });
+        const { r } = await capDetect(L, v, v.videoWidth, v.videoHeight, Math.round(t * 1000) + 1);
+        raw.push({ t, world: r ? lmList(r.worldLandmarks[0]) : null, img2d: r ? lmList(r.landmarks[0]) : null, w: v.videoWidth, h: v.videoHeight });
         capStatus(`Finding the person: frame ${i + 1} of ${n}`);
         if (i % 4 === 3) await new Promise(r_ => setTimeout(r_, 0));
       }
@@ -15953,6 +16044,41 @@ async function capOpenFile(file) {
     }
   } catch (e) { capStatus('Could not analyse it: ' + (e && e.message || e)); }
   finally { CAPN.busy = false; capRender(); }
+}
+// another photo of the same posture from another side: fused with the first (photos only)
+async function capAddView(file) {
+  const fr = CAPN.frames[0];
+  if (CAPN.busy || !fr || CAPN.src.kind !== 'photo') return;
+  CAPN.busy = true; capRender();
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const L = await capLandmarker('IMAGE'), { r } = await capDetect(L, img, img.naturalWidth, img.naturalHeight);
+    if (!r) { capStatus('No person found in the other view.'); return; }
+    (fr.more = fr.more || []).push({ world: lmList(r.worldLandmarks[0]), img2d: lmList(r.landmarks[0]), w: img.naturalWidth, h: img.naturalHeight, name: file.name });
+    capFit(fr);
+    capStatus(`Fused ${fr.more.length + 1} views of the posture (${fr.cap.views.map(v => Math.round(v) + '°').join(', ')}).`);
+  } catch (e) { capStatus('Could not analyse it: ' + (e && e.message || e)); }
+  finally { URL.revokeObjectURL(url); CAPN.busy = false; capRender(); }
+}
+/* A photo of the same person sitting or standing up straight, looking straight ahead: the model's eyes and ears sit
+   differently on each face, so the neck can read 20° or more into extension (docs/VALIDATION.md). That photo sets the
+   ear-to-eye angle that counts as a neutral neck for this person's other pictures. */
+async function capNeutralHead(file) {
+  if (CAPN.busy) return;
+  CAPN.busy = true; capRender();
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const L = await capLandmarker('IMAGE'), { r } = await capDetect(L, img, img.naturalWidth, img.naturalHeight);
+    if (!r) { capStatus('No person found in the neutral photo.'); return; }
+    const fr = { world: lmList(r.worldLandmarks[0]), img2d: lmList(r.landmarks[0]), w: img.naturalWidth, h: img.naturalHeight };
+    const cap = capCap(fr, +CAPN.opt.tilt || 0), stance = CAPN.opt.stance === 'auto' ? HFE_CAPTURE.guessStance(cap) : CAPN.opt.stance;
+    CAPN.opt.headUp = Math.round(HFE_CAPTURE.calibrateHead(capSkeleton(), cap, { stance }) * 10) / 10; CAPN.opt.headName = file.name; saveCapn();
+    capStatus(`Neutral head set from ${file.name}: the ear-to-eye line rises ${fmt(CAPN.opt.headUp)}° (the default is 10°).`);
+    capForm(); capRefit();
+  } catch (e) { capStatus('Could not analyse it: ' + (e && e.message || e)); }
+  finally { URL.revokeObjectURL(url); CAPN.busy = false; capRender(); }
 }
 const capWorst = () => CAPN.frames.filter(f => f.score).reduce((a, f) => !a || f.score.worst.rula * 20 + f.score.worst.reba > a.score.worst.rula * 20 + a.score.worst.reba ? f : a, null);
 
@@ -15973,6 +16099,9 @@ function capForm() {
     sel('cap-stance', 'Stance', [['auto', 'From the picture'], ['seated', 'Seated'], ['standing', 'Standing'], ['crouching', 'Crouching'], ['kneeling', 'Kneeling']], O.stance) +
     `<div class="field"><label for="cap-tilt">Camera pitched down</label><div class="numin"><input type="number" id="cap-tilt" min="-60" max="60" step="1" value="${+O.tilt || 0}"><span class="u">°</span></div></div>` +
     sel('cap-wrist', 'Wrists', [['picture', 'From the picture (least reliable)'], ['neutral', 'Taken as neutral (as the tool assumes)']], O.wrist) +
+    `<div class="btnrow"><button class="btn" id="cap-addview" disabled title="Another photo of the same posture from another side (for example side-on and three-quarter): the two are combined, which halves the arm error on test pictures">Add another view…</button></div><input type="file" id="cap-view-file" accept="image/*" hidden>` +
+    `<div class="field"><label>Neutral head</label><span class="help" id="cap-head-note">${O.headUp == null ? 'Default (ear-to-eye line 10° up)' : `${fmt(O.headUp)}°, from ${esc(O.headName || 'a photo')}`}</span></div>` +
+    `<div class="btnrow"><button class="btn" id="cap-head" title="A photo of the same person upright and looking straight ahead, taken once: it removes the neck's bias for that person">Set from a photo…</button><button class="btn" id="cap-head-reset"${O.headUp == null ? ' disabled' : ''}>Default</button></div><input type="file" id="cap-head-file" accept="image/*" hidden>` +
     `<div class="sec">Scoring</div>` +
     `<div class="field"><label for="cap-load">Load in the hands</label><div class="numin"><input type="number" id="cap-load" min="0" max="50" step="0.5" value="${+O.loadKg || 0}"><span class="u">kg</span></div></div>` +
     `<label class="chk"><input type="checkbox" id="cap-muscle"${O.muscle ? ' checked' : ''}> Posture held over a minute, or repeated more than 4 times a minute</label>` +
@@ -15993,6 +16122,7 @@ function capRender() {
   $('#cap-apply') && ($('#cap-apply').disabled = !(fr && fr.fit) || CAPN.busy);
   $('#cap-csv') && ($('#cap-csv').disabled = !CAPN.frames.some(f => f.score));
   $('#cap-clear') && ($('#cap-clear').disabled = !S.ws.capture);
+  $('#cap-addview') && ($('#cap-addview').disabled = !(fr && fr.fit && CAPN.src.kind === 'photo') || CAPN.busy);
   if (CAPN.busy && !fr) { out.innerHTML = '<p class="popa-empty">Working…</p>'; return; }
   if (!fr) {
     out.innerHTML = `<p class="popa-empty">Open a photo or a short video of a person at work. The whole body in view, side-on or three-quarter, with the camera level, gives the best fit. ${S.ws.capture ? `<br><br>The manikin now takes a captured posture (${esc(S.ws.capture.name || S.ws.capture.src)}). Choose a pose from the library, or Take it off, to go back.` : ''}</p>`;
@@ -16023,7 +16153,8 @@ function capRender() {
       tile('REBA, left', sc.reba.L.score, rcls(sc.reba.L.score), capActionTxt(sc.reba.L)) + tile('REBA, right', sc.reba.R.score, rcls(sc.reba.R.score), capActionTxt(sc.reba.R)) + `</div>`;
     const I = sc.input, row = (n, l, r) => `<tr><td>${n}</td><td class="num">${l}</td><td class="num">${r == null ? '' : r}</td></tr>`, d = v => fmt(v) + '°';
     const v = Math.round(fr.cap.view), where = Math.abs(v) < 20 ? 'in front' : Math.abs(v) > 160 ? 'behind' : `${Math.abs(v)}° round to the ${v > 0 ? 'right' : 'left'}`;
-    h += `<p class="help">Stance: ${esc(HFE_SOLVER.STANCE_LABEL[fr.stance] || fr.stance)}${CAPN.opt.stance === 'auto' ? ' (from the picture)' : ''}. Camera ${where} of the person. ${fr.cap.swapped ? 'Left and right were swapped by the pose model and put right. ' : ''}</p>`;
+    const views = fr.cap.fused ? `${fr.cap.fused} views fused (cameras at ${fr.cap.views.map(a => Math.round(a) + '°').join(', ')}).` : `Camera ${where} of the person.`;
+    h += `<p class="help">Stance: ${esc(HFE_SOLVER.STANCE_LABEL[fr.stance] || fr.stance)}${CAPN.opt.stance === 'auto' ? ' (from the picture)' : ''}. ${views} ${fr.cap.swapped ? 'Left and right were swapped by the pose model and put right. ' : ''}${fr.pass && fr.pass !== 'colour' ? `Person found on a ${fr.pass} copy of the picture (camouflage). ` : ''}${CAPN.opt.headUp == null ? 'Neck read with the default head (set a neutral-head photo to remove its bias).' : ''}</p>`;
     if (fr.cap.frontal) h += `<p class="popa-val">Taken from ${Math.abs(v) > 135 ? 'behind' : 'the front'}: leaning forward or back and bending the neck move towards or away from the camera, which one camera judges least well. On test pictures the trunk read up to 20° too far forward from this side. A picture from the side or three-quarter view is more reliable.</p>`;
     h += `<div class="table-wrap"><table class="popa-t"><thead><tr><th>Scored angle</th><th class="num">Left</th><th class="num">Right</th></tr></thead><tbody>` +
       row('Trunk flexion from vertical', d(I.trunk)) + row('Trunk twist, side bend', d(I.twist.trunkRot) + ', ' + d(I.twist.trunkLat)) +
@@ -16064,7 +16195,7 @@ function capDraw() {
 
 function capApply() {
   const fr = CAPN.frames[CAPN.sel]; if (!fr || !fr.fit) return;
-  S.ws.capture = { ...HFE_CAPTURE.keep(fr.cap, { src: CAPN.src.kind, name: CAPN.src.name, t: fr.t, stance: fr.stance }),
+  S.ws.capture = { ...HFE_CAPTURE.keep(fr.cap, { src: CAPN.src.kind, name: CAPN.src.name, t: fr.t, stance: fr.stance, headUp: CAPN.opt.headUp }),
     score: { wrist: CAPN.opt.wrist, loadKg: +CAPN.opt.loadKg || 0, muscle: !!CAPN.opt.muscle } };
   S.ws.stance = fr.stance;
   update(); syncWsControls();
@@ -16108,10 +16239,15 @@ function bindCapture() {
     else if (id === 'cap-apply') capApply();
     else if (id === 'cap-clear') capClear();
     else if (id === 'cap-csv') capCsv();
+    else if (id === 'cap-addview') $('#cap-view-file').click();
+    else if (id === 'cap-head') $('#cap-head-file').click();
+    else if (id === 'cap-head-reset') { CAPN.opt.headUp = null; CAPN.opt.headName = ''; saveCapn(); capForm(); if (CAPN.frames.length) capRefit(); }
   });
   $('#cap-form').addEventListener('change', async e => {
     const t = e.target, O = CAPN.opt;
     if (t.id === 'cap-file') { const f = t.files[0]; t.value = ''; if (f) capOpenFile(f); return; }
+    if (t.id === 'cap-view-file') { const f = t.files[0]; t.value = ''; if (f) capAddView(f); return; }
+    if (t.id === 'cap-head-file') { const f = t.files[0]; t.value = ''; if (f) capNeutralHead(f); return; }
     if (t.id === 'cap-model-file') {
       const f = t.files[0]; t.value = ''; if (!f) return;
       CAPN.modelBuf = new Uint8Array(await f.arrayBuffer()); CAPN.modelName = f.name; if (CAPN.lmk) { CAPN.lmk.close(); CAPN.lmk = null; }

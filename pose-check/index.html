@@ -101,7 +101,7 @@ details summary{cursor:pointer;font-weight:600}
       <div id="pc-detail" hidden>
         <div class="row">
           <label>Posture <input id="pc-pid" class="pid"></label>
-          <label>Use <select id="pc-role"><option value="both">reference and test</option><option value="ref">reference only</option><option value="test">test only</option></select></label>
+          <label>Use <select id="pc-role"><option value="both">reference and test</option><option value="ref">reference only</option><option value="test">test only</option><option value="neutral">neutral head (calibration)</option></select></label>
           <label>You face <select id="pc-facing"><option value="right">right</option><option value="left">left</option></select> in the picture</label>
           <label>Side nearer the camera <select id="pc-near"><option value="R">your right</option><option value="L">your left</option></select></label>
           <label>Zoom <select id="pc-zoom"><option value="1">fit</option><option value="2">2×</option><option value="3">3×</option></select></label>
@@ -1290,6 +1290,7 @@ const HFE_ERGO = (() => {
     DELEVA: 'de Leva P (1996) Adjustments to Zatsiorsky–Seluyanov\'s segment inertia parameters. J Biomech 29(9):1223–1230, Table 4 (the same values as core/solver.js SEGMENT_MASS).',
     FREYLAW12: 'Frey-Law LA, Laake A, Avin KG, Heitsman J, Marler T, Abdel-Malek K (2012) Knee and elbow 3D strength surfaces: peak torque–angle–velocity relationships. J Appl Biomech 28(6):726–737, doi:10.1123/jab.28.6.726 (PMC7050840). Tables 4 and 5, isometric (0 °/s) peak elbow flexion and extension torque, mean (SD), 30 men and 23 to 24 women aged about 23, Biodex dynamometer, shoulder at about 25° flexion, forearm supinated, passive torque subtracted. Elbow angle 0° is full extension.',
     NICOLOZAKES21: 'Nicolozakes CP, Ludvig D, Baillargeon EM, Perreault EJ, Seitz AL (2021) Muscle contraction has a reduced effect on increasing glenohumeral stability in the apprehension position. Med Sci Sports Exerc 53(11):2354–2362, doi:10.1249/MSS.0000000000002708 (PMC8516675). Table 1, maximum voluntary shoulder torque, mean ± SD, neutral position (90° abduction, 0° external rotation, 20° horizontal adduction, elbow at 90°), 8 men and 9 women aged about 25.',
+    ARONIS26: 'Aronis G, Kurz M, Wimmer F, Hackl H, Angeli T, Gföhler M (2026) Maximum shoulder torque and muscle activation during standing arm flexion: reference data for biomechanical and ergonomic applications. J Funct Morphol Kinesiol 11(1):20, CC BY. Table 1, maximum isometric flexion torque at arm elevations of 90° to 160° from vertical, 14 men aged 37 ± 13: 77.2, 71.8, 68.9, 64.9, 59.9, 52.4, 48.3 and 43.2 N·m. Used as the shape of the change with elevation only (relative to its 90° value), scaling the Nicolozakes et al. values; the same shape is assumed for women, who were not measured.',
     FREYLAW10: 'Frey Law LA, Avin KG (2010) Endurance time is joint-specific: a modelling and meta-analysis investigation. Ergonomics 53(1):109–129, doi:10.1080/00140130903389068. Table 2, power model ET = b0 · f^b1 (ET in s, f the fraction of maximum voluntary contraction): elbow b0 17.98, b1 −2.21 (fitted from 10 to 100 % MVC); shoulder b0 14.86, b1 −1.83 (15 to 70 % MVC).',
     SSPP: 'University of Michigan Center for Ergonomics, 3D Static Strength Prediction Program user\'s manual 6.0.6, p.3: percent capable is the share of the population with the strength for the joint moment; the strength design limit is 99 % of men and 75 % of women capable, the strength upper limit 25 % of men and 1 % of women.',
     HFDS14: 'FAA Human Factors Design Standard (HFDS), Chapter 14 (Oct 2009), 14.5.2.1: control forces should be based on the 5th percentile (1st for critical tasks) of the user population\'s strength.',
@@ -1613,6 +1614,16 @@ const HFE_ERGO = (() => {
   };
   // NICOLOZAKES21 Table 1, neutral position, N·m [mean, SD]
   const SHOULDER_STRENGTH = { male: { abduction: [54, 20], adduction: [59, 23] }, female: { abduction: [26, 10], adduction: [30, 9] } };
+  // ARONIS26 Table 1: shoulder flexion torque by arm elevation from vertical, as a share of the 90° value (77.24 N·m)
+  const SHOULDER_ELEV = { angles: [90, 100, 110, 120, 130, 140, 150, 160], rel: [77.24, 71.81, 68.85, 64.92, 59.92, 52.37, 48.29, 43.19].map(v => v / 77.24) };
+  // the shoulder's elevation strength at an arm elevation (deg from hanging): NICOLOZAKES21 at 90°, scaled above 90° by the
+  // ARONIS26 shape (linear between its angles, held at its 160° value above that); no data below 90°, so the 90° value there
+  function shoulderStrength(sex, elev) {
+    const [m, sd] = SHOULDER_STRENGTH[sex].abduction, A = SHOULDER_ELEV.angles, R = SHOULDER_ELEV.rel, a = clamp(elev, A[0], A[A.length - 1]);
+    let i = 0; while (i < A.length - 2 && a > A[i + 1]) i++;
+    const k = R[i] + (a - A[i]) / (A[i + 1] - A[i]) * (R[i + 1] - R[i]);
+    return { mean: m * k, sd: sd * k, scale: k, scaled: elev > A[0] };
+  }
   const ENDURANCE = { elbow: { b0: 17.98, b1: -2.21, fit: [0.10, 1.00] }, shoulder: { b0: 14.86, b1: -1.83, fit: [0.15, 0.70] } };
   const STRENGTH_LIMITS = { sdl: { male: 99, female: 75 }, sul: { male: 25, female: 1 }, design: 95 };
 
@@ -1678,14 +1689,15 @@ const HFE_ERGO = (() => {
     step(steps, 'Elbow endurance, average person', enE.f, enE.seconds, `ET = 17.98·f^−2.21 s${enE.fitted ? '' : ' (outside the 10–100 % MVC it was fitted on)'}`, 'FREYLAW10');
     out.elbow = { angle, moment: tauE, dir: dirE, mean: st.mean, sd: st.sd, capable: capE, endurance: enE };
     // shoulder: the whole arm's gravity moment; it always calls for elevation in the plane the arm hangs from
-    const Ms = moment(S, masses), tauS = V.len(Ms), sh = SHOULDER_STRENGTH[sex].abduction;
-    const elev = Math.acos(clamp(-u[1], -1, 1)) * 180 / Math.PI;
+    const Ms = moment(S, masses), tauS = V.len(Ms);
+    const elev = Math.acos(clamp(-u[1], -1, 1)) * 180 / Math.PI, shS = shoulderStrength(sex, elev), sh = [shS.mean, shS.sd];
     step(steps, 'Shoulder moment', { elevation: elev }, tauS, '|Σ r × m·g| about the shoulder joint centre', 'TOOL');
-    step(steps, 'Shoulder strength', null, { mean: sh[0], sd: sh[1] }, `${sex} abduction at 90° abduction, used for elevation in any plane and at any angle (angle dependence not modelled)`, 'NICOLOZAKES21');
+    step(steps, 'Shoulder strength', null, { mean: SHOULDER_STRENGTH[sex].abduction[0], sd: SHOULDER_STRENGTH[sex].abduction[1] }, `${sex} abduction at 90° abduction, used for elevation in any plane`, 'NICOLOZAKES21');
+    step(steps, 'Shoulder strength at this elevation', elev, { mean: sh[0], sd: sh[1] }, shS.scaled ? `× ${shS.scale.toFixed(3)}: flexion strength at ${elev.toFixed(0)}° elevation as a share of that at 90° (mean and SD scaled alike; held at the 160° share above 160°)` : 'at or below 90° elevation: the 90° value (no open data below 90°)', 'ARONIS26');
     const capS = percentCapable(tauS, sh[0], sh[1]), enS = endurance('shoulder', tauS / sh[0]);
     step(steps, 'Shoulder percent capable', tauS, capS, '100·(1 − Φ((moment − mean)/SD))', 'SSPP');
     step(steps, 'Shoulder endurance, average person', enS.f, enS.seconds, `ET = 14.86·f^−1.83 s${enS.fitted ? '' : ' (outside the 15–70 % MVC it was fitted on)'}`, 'FREYLAW10');
-    out.shoulder = { angle: elev, moment: tauS, dir: 'elevation', mean: sh[0], sd: sh[1], capable: capS, endurance: enS };
+    out.shoulder = { angle: elev, moment: tauS, dir: 'elevation', mean: sh[0], sd: sh[1], scale: shS.scale, capable: capS, endurance: enS };
     return out;
   }
 
@@ -1740,7 +1752,7 @@ const HFE_ERGO = (() => {
     return { type, group: t[0], name: t[1], force, crit, limit, ok: force <= limit, margin: limit - force, withstand: t[5], src: CREW_LOADS_SRC };
   }
   return { SOURCES, rula, reba, niosh, nioshLift, nioshCLI, fm, l5s1, l5s1Posture, hcbcf, L5S1_LIMITS, CREW_LOADS, CREW_LOADS_SRC, crewLoad,
-    armStrength, elbowStrength, endurance, normCdf, percentCapable, ARM_MASS, ELBOW_STRENGTH, SHOULDER_STRENGTH, ENDURANCE, STRENGTH_LIMITS,
+    armStrength, elbowStrength, shoulderStrength, SHOULDER_ELEV, endurance, normCdf, percentCapable, ARM_MASS, ELBOW_STRENGTH, SHOULDER_STRENGTH, ENDURANCE, STRENGTH_LIMITS,
     TABLES: { RULA_A, RULA_B, RULA_C, REBA_A, REBA_B, REBA_C, FM_F, FM_T, CM_T } };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ERGO;
@@ -1785,6 +1797,9 @@ const HFE_CAPTURE = (() => {
     SHARE: 'One camera does not separate pelvis tilt from lumbar and thoracic flexion: the trunk\'s flexion is shared between the three by equal regularisation, after the lumbopelvic rhythm (Esola M.A. et al. (1996) Analysis of lumbar spine and hip motion during forward bending. Spine 21(1):71–78, where the lumbar spine and the hips share the motion). Forearm twist and wrist deviation come from the hand landmarks, which are the least reliable. A tool convention, to be validated.',
     HEAD: 'The head\'s forward direction is taken from the ear landmarks to the eye landmarks, a line that rises about 10° above the Frankfurt plane in a level head (the tragion sits near eye height, the pupil some 10–15 mm above the orbitale, 80–90 mm forward of the tragion). Checked against MediaPipe on rendered pictures of the manikin in known postures, where the neck otherwise read about 10° into extension. A tool convention, to be validated on people.',
     VIEW: 'One camera judges depth worst: what moves towards or away from it (forward lean and neck flexion in a picture taken from the front) is the least reliable part of the fit. On rendered test pictures, side and three-quarter views gave the trunk within about 5° in upright postures; views within 45° of the front read the trunk up to 15–20° too far forward. The dialog flags such pictures.',
+    IMAGE: 'MediaPipe gives each landmark twice: in the picture (pixels) and in the world (metres, with depth). On rendered test pictures the picture positions were the more accurate across the picture (median direction error of the forearm 7° against 15°), so the tool takes the across and up positions from the picture, scaled to metres by least squares over the body landmarks, and keeps the world depth. A tool convention, checked on renders (docs/VALIDATION.md).',
+    FUSE: 'Photos of one posture from two or more sides are fused segment by segment, each weighted by how square the segment lies to that camera, since depth along the line of sight is what one camera judges worst. On rendered test pictures, a side photo and a 45° photo together cut the mean upper arm and elbow errors by about 40 % against either alone (docs/VALIDATION.md). A tool convention.',
+    CALIB: 'An optional photo of the person with the head level calibrates where their ear-to-eye line sits, in place of the assumed 10° (HEAD), as markerless systems calibrate on a neutral pose. A tool convention.',
     THRESH: 'Twist or side bend of the trunk or neck counts in RULA and REBA when it is more than 10°, and the arm counts as abducted when it is more than 20° from the trunk\'s sagittal plane, the same conventions the tool uses for its own posture (TOOL in core/ergonomics.js). RULA scores a wrist as neutral and a trunk as upright only at exactly 0°, which a measured angle never is: within 5° of zero they are taken as neutral and upright. A tool convention.'
   };
 
@@ -1816,8 +1831,21 @@ const HFE_CAPTURE = (() => {
      opts: { tilt: camera pitched down by this many degrees (default 0, the camera level), minVis (default 0.5) }
      Returns { dirs: { seg: [x, y, z] }, vis: { seg: 0..1 }, swapped, view (degrees: where the camera stands, 0 in front
      of the person, ±90 to their side), frontal (within 45° of the front or back: depth matters most, VIEW), frame }. */
+  /* MediaPipe's world landmarks with their across and up positions taken from its picture landmarks instead (IMAGE):
+     the picture positions are the more accurate, the world landmarks keep their depth. img: { img2d (33 points, 0..1
+     of the picture's width and height), w, h } */
+  function withImage(world, img) {
+    const I = img.img2d.map(p => [p.x * img.w, p.y * img.h]), ix = [...Array(22)].map((_, i) => i + 11);
+    const mi = [0, 1].map(c => ix.reduce((a, i) => a + I[i][c], 0) / ix.length), mw = ['x', 'y'].map(c => ix.reduce((a, i) => a + world[i][c], 0) / ix.length);
+    let num = 0, den = 0;
+    for (const i of ix) for (const c of [0, 1]) { num += (I[i][c] - mi[c]) * (world[i][c ? 'y' : 'x'] - mw[c]); den += (I[i][c] - mi[c]) ** 2; }
+    const k = den > 0 ? num / den : 0;
+    if (!(k > 0)) return world;
+    return world.map((p, i) => ({ ...p, x: mw[0] + k * (I[i][0] - mi[0]), y: mw[1] + k * (I[i][1] - mi[1]) }));
+  }
   function fromWorld(world, opts = {}) {
     if (!world || world.length < 33) throw new Error('need the 33 MediaPipe pose landmarks');
+    if (opts.image && opts.image.img2d && opts.image.img2d.length >= 33) world = withImage(world, opts.image);
     // to a right-handed frame with y up and z towards the camera (a half turn about x), then undo the camera's pitch
     const t = (opts.tilt || 0) * D2R, c = Math.cos(t), s = Math.sin(t);
     const P = world.map(p => { const y = -p.y, z = -p.z; return [p.x, c * y - s * z, s * y + c * z]; });
@@ -1850,6 +1878,27 @@ const HFE_CAPTURE = (() => {
     }
     // the trunk's length share is kept to place the shoulders (a direction from the hip midpoint)
     return { dirs, vis, swapped, view, frontal: Math.abs(view) < 45 || Math.abs(view) > 135, frame: { fwd: F.fwd, up: F.up, right: F.right, tilt: opts.tilt || 0 } };
+  }
+
+  /* Several photos of one posture from different sides (FUSE): each segment's direction is the average of what each
+     photo saw, weighted by how square the segment lies to that camera (1 − cos² of its angle to the line of sight) and
+     by its visibility, so a segment pointing at one camera is taken from the other. caps: from fromWorld, each with
+     its own frame (the person's hips), so their directions are already in the same person frame. */
+  function fuse(caps) {
+    caps = caps.filter(Boolean);
+    if (caps.length < 2) return caps[0];
+    const out = { dirs: {}, vis: {}, swapped: caps.some(c => c.swapped), view: caps[0].view, views: caps.map(c => c.view), fused: caps.length,
+      frontal: caps.every(c => c.frontal), frame: caps[0].frame };
+    for (const seg of new Set(caps.flatMap(c => Object.keys(c.dirs)))) {
+      let acc = [0, 0, 0], wt = 0, vis = 0;
+      for (const c of caps) {
+        const d = c.dirs[seg]; if (!d) continue;
+        const v = c.view * D2R, cam = [Math.cos(v), 0, Math.sin(v)], along = dot(d, cam), w = Math.max(0.05, 1 - along * along) * (c.vis[seg] == null ? 1 : c.vis[seg]);
+        acc = add(acc, scl(d, w)); wt += w; vis = Math.max(vis, c.vis[seg] == null ? 1 : c.vis[seg]);
+      }
+      if (wt > 0 && len(acc) > 1e-9) { out.dirs[seg] = unit(acc); out.vis[seg] = vis; }
+    }
+    return out;
   }
 
   // a guess at the stance from the captured legs (seated when both thighs are well forward of vertical, kneeling when the
@@ -1895,7 +1944,8 @@ const HFE_CAPTURE = (() => {
     aim('shoulders', 'trunk', [0, 0, 1], AIM_W.shoulders);
     // the head: from the ears to the eyes is forward, rising HEAD_UP above the head's level forward axis (HEAD); the ear
     // line is its lateral axis
-    aim('head', 'head', [Math.cos(HEAD_UP), Math.sin(HEAD_UP), 0], AIM_W.head);
+    const hu = opts.headUp == null ? HEAD_UP : opts.headUp * D2R;
+    aim('head', 'head', [Math.cos(hu), Math.sin(hu), 0], AIM_W.head);
     aim('headSide', 'head', [0, 0, 1], AIM_W.headSide);
     for (const [k, s] of [['L', -1], ['R', 1]]) {
       aim('upperarm' + k, 'upperarm' + k, [0, -1, 0], AIM_W.upperarm);
@@ -1945,6 +1995,18 @@ const HFE_CAPTURE = (() => {
     });
     // joints the picture took to (or past) a limit: the solver stops them there
     return { q: res.q, F, L: res.L, cost: res.cost, iters: res.iters, err, used, unseen, active: res.active, stance: st };
+  }
+
+  /* A photo of the same person with the head level (looking straight ahead, the Frankfurt plane horizontal) calibrates
+     how far their ear-to-eye line, as the pose model finds it, rises above the head's forward axis (HEAD): returns the
+     headUp (degrees) that makes that photo read as a neutral neck. Pass it as fit's headUp for the person's other photos. */
+  function calibrateHead(sk, cap, opts = {}) {
+    let hu = HEAD_UP * R2D;
+    for (let i = 0; i < 3; i++) {
+      const f = fit(sk, cap, { ...opts, headUp: hu }), n = neckAngles(sk, f.F);
+      hu -= n;            // the neck read as extension (−) means the ear-to-eye line rises more than assumed
+    }
+    return Math.max(-30, Math.min(60, hu));
   }
 
   // the posture's lowest point at floorY: feet (on their soles), knees and toes. Returns the new q (the root moved).
@@ -2034,7 +2096,8 @@ const HFE_CAPTURE = (() => {
     return { v: 1, src: meta.src || 'photo', name: meta.name || '', t: meta.t == null ? null : r(meta.t), stance: meta.stance || guessStance(cap),
       tilt: cap.frame ? cap.frame.tilt : 0, swapped: !!cap.swapped, view: cap.view == null ? null : Math.round(cap.view),
       dirs: Object.fromEntries(Object.entries(cap.dirs).map(([k, d]) => [k, d.map(r)])),
-      vis: Object.fromEntries(Object.entries(cap.vis).map(([k, v]) => [k, r(v)])) };
+      vis: Object.fromEntries(Object.entries(cap.vis).map(([k, v]) => [k, r(v)])),
+      ...(meta.headUp != null ? { headUp: +meta.headUp } : {}), ...(cap.fused ? { fused: cap.fused } : {}) };
   }
 
   // landmarks as MediaPipe gives them, from a fitted manikin: for tests (a round trip) and for the demonstration
@@ -2075,7 +2138,7 @@ const HFE_CAPTURE = (() => {
     });
   }
 
-  return { SOURCES, LM, BONES, SEGS, SEG_LABEL, DEFAULTS, fromWorld, guessStance, targetsFor, fit, ground, support, ergoInput, score, jointTable, keep, toWorld };
+  return { SOURCES, LM, BONES, SEGS, SEG_LABEL, DEFAULTS, HEAD_UP: HEAD_UP * R2D, withImage, fromWorld, fuse, calibrateHead, guessStance, targetsFor, fit, ground, support, ergoInput, score, jointTable, keep, toWorld };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_CAPTURE;
 
@@ -2228,7 +2291,9 @@ const HFE_POSEVAL = (() => {
 
   /* Bland-Altman agreement of paired measurements (est − ref), with MAE, RMSE, Pearson's r and ICC(A,1). */
   function agreement(ref, est) {
-    const P = ref.map((r, i) => [r, est[i]]).filter(([r, e]) => r != null && e != null && isFinite(r) && isFinite(e));
+    // an angle and the same angle a turn away are the same direction (an arm raised behind reads −90° or 270°)
+    const P = ref.map((r, i) => [r, est[i]]).filter(([r, e]) => r != null && e != null && isFinite(r) && isFinite(e))
+      .map(([r, e]) => [r, r + ((((e - r + 180) % 360) + 360) % 360 - 180)]);
     const n = P.length;
     if (n < 2) return { n, bias: n ? P[0][1] - P[0][0] : null };
     const d = P.map(([r, e]) => e - r), bias = mean(d), s = sd(d), t = tq(n - 1);
@@ -2277,7 +2342,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_POSEVA
 </script>
 <script>
 (() => {
-const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', BUILD = '263db3997781';
+const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', BUILD = '3f65e3d21b37';
 const MANIKIN = {"stature": 1754.0, "sittingheight": 917.0, "eyeheightsitting": 808.0, "shoulderheightsitting": 600.0, "cervicaleheightsitting": 692.0, "elbowrestheight": 235.0, "shoulderelbowlength": 368.0, "radialestylionlength": 271.0, "handlength": 190.0, "poplitealheight": 402.0, "kneeheightsitting": 560.0, "buttockkneelength": 615.0, "buttockpopliteallength": 474.0, "thighclearance": 190.0, "lateralmalleolusheight": 74.0, "footlength": 274.0, "footbreadthhorizontal": 114.0, "biacromialbreadth": 443.0, "bideltoidbreadth": 553.0, "hipbreadthsitting": 435.0, "buttockdepth": 253.0, "chestdepth": 282.0, "abdominalextensiondepthsitting": 280.0, "headlength": 205.0, "headbreadth": 156.0, "tragiontopofhead": 130.0, "weightkg": 101.4};
 const $ = s => document.querySelector(s);
 const C = HFE_CAPTURE, V = HFE_POSEVAL, E = HFE_ERGO;
@@ -2307,10 +2372,32 @@ async function landmarker() {
   return PC.lmk;
 }
 const lmList = a => a.map(p => ({ x: p.x, y: p.y, z: p.z, visibility: p.visibility }));
+// as the workspace (capture_ui.js capDetect): the picture as it is, then in greyscale (camouflage hides a person from the
+// detector less without its colours), then greyscale with a lower detection threshold
+async function detectRobust(img) {
+  const L = await landmarker(), got = r => r && r.worldLandmarks && r.worldLandmarks.length;
+  let r = L.detect(img); if (got(r)) return { r, pass: 'colour' };
+  const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+  const g = c.getContext('2d'); g.filter = 'grayscale(1)'; g.drawImage(img, 0, 0);
+  r = L.detect(c); if (got(r)) return { r, pass: 'greyscale' };
+  try { await L.setOptions({ minPoseDetectionConfidence: 0.2, minPosePresenceConfidence: 0.2 }); r = L.detect(c); }
+  finally { await L.setOptions({ minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5 }); }
+  return got(r) ? { r, pass: 'greyscale, low threshold' } : null;
+}
 
 // ---------- postures and frames
 const pidOf = name => (String(name).split(/[_\s.-]/)[0] || 'P1').toUpperCase();
-const roleOf = name => /side|lat|sag/i.test(name) ? 'both' : 'test';
+const roleOf = name => /neutral/i.test(name) ? 'neutral' : /side|lat|sag/i.test(name) ? 'both' : 'test';
+/* Neutral head (capture calibrateHead): photos of the person upright, looking straight ahead (role "neutral", or a name
+   with "neutral" in it) set the ear-to-eye angle that counts as a neutral neck, for every other photo. None: the default. */
+function calibrate() {
+  const n = PC.frames.filter(f => f.role === 'neutral' && f.cap);
+  const hu = n.map(f => C.calibrateHead(sk, f.cap, { stance: stanceFor(f) }));
+  const next = hu.length ? hu.reduce((a, b) => a + b) / hu.length : undefined;
+  if (next === PC.headUp) return false;
+  PC.headUp = next; return true;
+}
+function refitAll() { PC.frames.forEach(fitFrame); calibrate() && PC.frames.forEach(fitFrame); }
 function posture(pid) {
   if (!PC.postures[pid]) PC.postures[pid] = { stance: 'auto', loadKg: 0, muscle: true, paperRula: null, paperReba: null, flags: {} };
   return PC.postures[pid];
@@ -2318,7 +2405,9 @@ function posture(pid) {
 function addFrame(f) {
   const fr = { id: nextId++, name: f.name || 'photo', img: f.img || null, w: f.w || 1000, h: f.h || 1000, world: f.world || null, img2d: f.img2d || null,
     pid: f.pid || pidOf(f.name || ''), role: f.role || roleOf(f.name || ''), facing: f.facing || 'right', near: f.near || 'R', marks: f.marks || {}, plumb: f.plumb || [] };
-  posture(fr.pid); PC.frames.push(fr); fitFrame(fr); return fr;
+  posture(fr.pid); PC.frames.push(fr); fitFrame(fr);
+  if (fr.role === 'neutral' && calibrate()) PC.frames.forEach(fitFrame);
+  return fr;
 }
 function stanceFor(fr) {
   const p = posture(fr.pid);
@@ -2328,11 +2417,21 @@ function fitFrame(fr) {
   fr.fit = fr.score = fr.cap = null;
   if (!fr.world) return;
   const p = posture(fr.pid);
-  fr.cap = C.fromWorld(fr.world, { tilt: +PC.opt.tilt || 0 });
+  fr.cap = C.fromWorld(fr.world, { tilt: +PC.opt.tilt || 0, image: fr.img2d ? { img2d: fr.img2d, w: fr.w, h: fr.h } : null });
   fr.stance = stanceFor(fr);
-  fr.fit = C.fit(sk, fr.cap, { stance: fr.stance });
+  fr.fit = C.fit(sk, fr.cap, { stance: fr.stance, headUp: PC.headUp });
   fr.score = C.score(sk, fr.fit.q, fr.fit.F, E, { stance: fr.stance, wrist: PC.opt.wrist, loadKg: +p.loadKg || 0, muscle: !!p.muscle });
   fr.view = fr.cap.view; fr.viewClass = V.viewClass(fr.cap.view);
+}
+/* Every test photo of a posture fused into one fit (capture fuse: each segment weighted by how square it is to each
+   camera). The tool's Add another view does the same. */
+function fusedFit(pid) {
+  const fs = PC.frames.filter(f => f.pid === pid && f.role !== 'ref' && f.role !== 'neutral' && f.cap);
+  if (fs.length < 2) return null;
+  const cap = C.fuse(fs.map(f => f.cap)), p = posture(pid), stance = p.stance === 'auto' ? C.guessStance(cap) : p.stance;
+  const fit = C.fit(sk, cap, { stance, headUp: PC.headUp });
+  const score = C.score(sk, fit.q, fit.F, E, { stance, wrist: PC.opt.wrist, loadKg: +p.loadKg || 0, muscle: !!p.muscle });
+  return { pid, name: 'fused: ' + fs.map(f => f.name).join(' + '), cap, fit, score, stance, view: null, viewClass: 'fused', views: fs.map(f => f.view) };
 }
 async function openFiles(files) {
   for (const file of files) {
@@ -2341,9 +2440,9 @@ async function openFiles(files) {
     const old = PC.frames.find(f => f.name === file.name && !f.img);   // a picture for a frame from a saved session
     let world = null, img2d = null;
     try {
-      const L = await landmarker(); status('Finding the person in ' + file.name + '…');
-      const r = L.detect(img);
-      if (r.worldLandmarks && r.worldLandmarks.length) { world = lmList(r.worldLandmarks[0]); img2d = lmList(r.landmarks[0]); }
+      status('Finding the person in ' + file.name + '…');
+      const d = await detectRobust(img);
+      if (d) { world = lmList(d.r.worldLandmarks[0]); img2d = lmList(d.r.landmarks[0]); }
     } catch (e) { status('Pose model: ' + (e && e.message || e)); }
     if (old) { old.img = img; old.w = img.naturalWidth; old.h = img.naturalHeight; if (!old.world) { old.world = world; old.img2d = img2d; fitFrame(old); } }
     else addFrame({ name: file.name, img, w: img.naturalWidth, h: img.naturalHeight, world, img2d });
@@ -2359,6 +2458,7 @@ function nextMark(fr) { const i = V.MARKS.findIndex(m => !(m.k in fr.marks)); re
 function prompt() {
   const fr = PC.frames[PC.sel]; if (!fr) return;
   const el = $('#pc-prompt');
+  if (fr.role === 'neutral') { el.textContent = 'Neutral head: no marks needed. This photo sets what a level neck looks like for this person.'; return; }
   if (fr.role === 'test') { el.textContent = 'Test only: no marks needed. Set "Use" to mark this photo as a reference.'; return; }
   if (PC.plumbMode) { el.textContent = `Click ${fr.plumb.length ? 'a second' : 'a first'} point on something truly vertical (a door frame, a hung weight).`; return; }
   const i = nextMark(fr);
@@ -2370,7 +2470,7 @@ function canvasPoint(ev) {
   return [(ev.clientX - r.left) * c.width / r.width, (ev.clientY - r.top) * c.height / r.height];
 }
 function onClick(ev) {
-  const fr = PC.frames[PC.sel]; if (!fr || fr.role === 'test') return;
+  const fr = PC.frames[PC.sel]; if (!fr || fr.role === 'test' || fr.role === 'neutral') return;
   const p = canvasPoint(ev).map(v => Math.round(v * 10) / 10);
   if (PC.plumbMode) { fr.plumb.push(p); if (fr.plumb.length >= 2) { fr.plumb = fr.plumb.slice(-2); PC.plumbMode = false; } }
   else { const i = nextMark(fr); if (i < 0) return; fr.marks[V.MARKS[i].k] = p; }
@@ -2399,7 +2499,7 @@ function draw() {
 
 // ---------- comparison
 function refFor(pid) {
-  const fr = PC.frames.find(f => f.pid === pid && f.role !== 'test' && Object.keys(f.marks).length >= 2);
+  const fr = PC.frames.find(f => f.pid === pid && f.role !== 'test' && f.role !== 'neutral' && Object.keys(f.marks).length >= 2);
   if (!fr) return null;
   return { frame: fr, side: fr.near, ang: V.refAngles(fr.marks, { facing: fr.facing, plumb: fr.plumb.length === 2 ? fr.plumb : null, neckRef: NECK0 }) };
 }
@@ -2409,9 +2509,9 @@ function flagsFor(pid, stance) {
     legs: stance === 'seated' ? 'sitting' : 'bilateral', muscle: !!p.muscle, loadKg: +p.loadKg || 0 };
 }
 function rows() {
-  const out = [];
-  for (const fr of PC.frames) {
-    if (fr.role === 'ref' || !fr.score) continue;
+  const out = [], fused = [...new Set(PC.frames.map(f => f.pid))].map(fusedFit).filter(Boolean);
+  for (const fr of [...PC.frames, ...fused]) {
+    if (fr.role === 'ref' || fr.role === 'neutral' || !fr.score) continue;
     const R = refFor(fr.pid); if (!R) continue;
     const side = R.side, tool = V.toolAngles(sk, fr.fit, fr.score, side), st = fr.stance, fl = flagsFor(fr.pid, st);
     const refS = V.scoreAngles(R.ang, fl, E), mix = V.scoreAngles(tool, fl, E), p = posture(fr.pid);
@@ -2423,7 +2523,8 @@ function rows() {
   return out;
 }
 function summary(R = rows()) {
-  const groups = [['all', R], ['side', R.filter(r => r.viewClass === 'side')], ['oblique', R.filter(r => r.viewClass === 'oblique')], ['front', R.filter(r => r.viewClass === 'front')]];
+  const single = R.filter(r => r.viewClass !== 'fused');
+  const groups = [['all', single], ['fused', R.filter(r => r.viewClass === 'fused')], ['side', R.filter(r => r.viewClass === 'side')], ['oblique', R.filter(r => r.viewClass === 'oblique')], ['front', R.filter(r => r.viewClass === 'front')]];
   const angles = {}, scores = {};
   for (const [g, rs] of groups) {
     angles[g] = Object.fromEntries(ANG.map(([k]) => [k, V.agreement(rs.map(r => r.ref[k]), rs.map(r => r.tool[k]))]));
@@ -2438,7 +2539,7 @@ function summary(R = rows()) {
       rebaMix: V.scoreAgreement(rs.map(r => r.reba.ref), rs.map(r => r.reba.mix), 1, 15)
     };
   }
-  return { n: R.length, postures: new Set(R.map(r => r.pid)).size, angles, scores, build: BUILD };
+  return { n: single.length, fused: R.length - single.length, postures: new Set(R.map(r => r.pid)).size, headUp: PC.headUp == null ? null : PC.headUp, angles, scores, build: BUILD };
 }
 
 // ---------- rendering
@@ -2446,8 +2547,8 @@ function renderList() {
   const el = $('#pc-list');
   if (!PC.frames.length) { el.innerHTML = '<div class="pitem muted">No photos yet. Add photos to start.</div>'; return; }
   el.innerHTML = PC.frames.map((f, i) => {
-    const nm = Object.keys(f.marks).length, need = f.role !== 'test';
-    const mk = need ? `<span class="tag ${nm >= V.MARKS.length ? 'ok' : nm ? 'warn' : 'bad'}">${nm}/${V.MARKS.length} marks</span>` : '<span class="tag">test</span>';
+    const nm = Object.keys(f.marks).length, need = f.role !== 'test' && f.role !== 'neutral';
+    const mk = need ? `<span class="tag ${nm >= V.MARKS.length ? 'ok' : nm ? 'warn' : 'bad'}">${nm}/${V.MARKS.length} marks</span>` : `<span class="tag">${f.role === 'neutral' ? 'neutral head' : 'test'}</span>`;
     const v = f.cap ? `${f.viewClass}, ${fmt(f.view)}°` : f.world ? '' : 'no person found';
     const sc = f.score ? `RULA ${f.score.rula.L.score}/${f.score.rula.R.score}` : '';
     return `<div class="pitem" data-i="${i}" aria-current="${i === PC.sel}"><span><b>${esc(f.pid)}</b> ${esc(f.name)}</span>${mk}<small>${v}</small><small>${sc}</small></div>`;
@@ -2463,7 +2564,7 @@ function renderDetail() {
     o.push(`Tool: camera at ${fmt(fr.view)}° (${fr.viewClass}), stance ${fr.stance}; RULA left ${s.rula.L.score}, right ${s.rula.R.score}; REBA left ${s.reba.L.score}, right ${s.reba.R.score}.`);
     if (fr.cap.frontal) o.push('Taken within 45° of the front: the tool flags these, as depth (forward lean, neck flexion) is least reliable.');
   }
-  const R = fr.role !== 'test' && Object.keys(fr.marks).length >= 2 ? V.refAngles(fr.marks, { facing: fr.facing, plumb: fr.plumb.length === 2 ? fr.plumb : null, neckRef: NECK0 }) : null;
+  const R = fr.role !== 'test' && fr.role !== 'neutral' && Object.keys(fr.marks).length >= 2 ? V.refAngles(fr.marks, { facing: fr.facing, plumb: fr.plumb.length === 2 ? fr.plumb : null, neckRef: NECK0 }) : null;
   if (R) o.push('Reference from your marks: ' + ANG.map(([k, n]) => `${n.toLowerCase()} ${fmt(R[k])}°`).join(', ') + (fr.plumb.length === 2 ? ' (vertical from your plumb line)' : ' (vertical = the picture\'s)') + '.');
   $('#pc-frame-out').innerHTML = o.map(esc).join('<br>');
 }
@@ -2484,22 +2585,23 @@ function renderResults(R) {
   const cell = (a, b) => { const d = a == null || b == null ? null : b - a, cls = d == null ? '' : Math.abs(d) > 20 ? 'bad' : Math.abs(d) > 10 ? 'warn' : 'ok';
     return `<td class="num">${fmt(a)} / ${fmt(b)} <span class="tag ${cls}">${d == null ? '–' : (d > 0 ? '+' : '') + fmt(d)}</span></td>`; };
   const sc = s => `<td class="num">${s.ref} / ${s.tool} / ${s.mix} / ${s.paper ?? '–'}</td>`;
-  $('#pc-results').innerHTML = head + (R.length ? R.map(r => `<tr><td>${esc(r.pid)}</td><td class="l">${esc(r.name)}</td><td>${r.viewClass} ${fmt(r.view)}°</td>` +
+  $('#pc-results').innerHTML = head + (R.length ? R.map(r => `<tr><td>${esc(r.pid)}</td><td class="l">${esc(r.name)}</td><td>${r.viewClass === 'fused' ? 'fused' : r.viewClass + ' ' + fmt(r.view) + '°'}</td>` +
     ANG.map(([k]) => cell(r.ref[k], r.tool[k])).join('') + sc(r.rula) + sc(r.reba) + `<td class="num">${fmt(r.fitErr)}°</td></tr>`).join('')
     : `<tr><td class="l" colspan="${ANG.length + 6}">Mark at least the hip and shoulder on a side-on photo of a posture to see its rows.</td></tr>`);
 }
 function renderSummary(S) {
   const el = $('#pc-summary');
   if (!S.n) { el.innerHTML = '<p class="muted">Nothing to compare yet.</p>'; return; }
-  const ang = g => `<h3>Joint angles, ${g === 'all' ? 'all views' : g + ' views'} (tool − reference, degrees)</h3><table><tr><th>Angle</th><th>n</th><th>Bias</th><th>95 % CI of bias</th><th>95 % limits of agreement</th><th>MAE</th><th>RMSE</th><th>ICC(A,1)</th></tr>` +
+  const gName = g => g === 'all' ? 'all single photos' : g === 'fused' ? 'views of a posture fused' : g + ' views';
+  const ang = g => `<h3>Joint angles, ${gName(g)} (tool − reference, degrees)</h3><table><tr><th>Angle</th><th>n</th><th>Bias</th><th>95 % CI of bias</th><th>95 % limits of agreement</th><th>MAE</th><th>RMSE</th><th>ICC(A,1)</th></tr>` +
     ANG.map(([k, n]) => { const a = S.angles[g][k]; return a.n < 2 ? `<tr><td>${n}</td><td>${a.n}</td><td colspan="6" class="l muted">too few pairs</td></tr>` :
       `<tr><td>${n}</td><td>${a.n}</td><td class="num">${fmt(a.bias, 1)}</td><td class="num">${fmt(a.biasCI[0], 1)} to ${fmt(a.biasCI[1], 1)}</td><td class="num">${fmt(a.loa[0], 1)} to ${fmt(a.loa[1], 1)}</td><td class="num">${fmt(a.mae, 1)}</td><td class="num">${fmt(a.rmse, 1)}</td><td class="num">${fmt(a.icc, 2)} ${V.iccWord(a.icc)}</td></tr>`; }).join('') + '</table>';
   const scr = g => { const s = S.scores[g], row = (n, a) => a.n ? `<tr><td>${n}</td><td>${a.n}</td><td class="num">${fmt(100 * a.exact)} %</td><td class="num">${fmt(100 * a.within1)} %</td><td class="num">${fmt(a.bias, 2)}</td><td class="num">${fmt(a.kappa, 2)} ${V.kappaWord(a.kappa)}</td></tr>` : '';
-    return `<h3>Scores, ${g === 'all' ? 'all views' : g + ' views'}</h3><table><tr><th>Comparison</th><th>n</th><th>Exact</th><th>Within one</th><th>Mean difference</th><th>Weighted kappa</th></tr>` +
+    return `<h3>Scores, ${gName(g)}</h3><table><tr><th>Comparison</th><th>n</th><th>Exact</th><th>Within one</th><th>Mean difference</th><th>Weighted kappa</th></tr>` +
       row('RULA: tool against reference', s.rula) + row('RULA action level: tool against reference', s.rulaAction) + row('RULA: tool angles with your ticks, against reference', s.rulaMix) +
       row('RULA: tool against your paper score', s.rulaPaper) + row('RULA: reference against your paper score', s.rulaPaperRef) +
       row('REBA: tool against reference', s.reba) + row('REBA risk level: tool against reference', s.rebaRisk) + row('REBA: tool angles with your ticks, against reference', s.rebaMix) + '</table>'; };
-  el.innerHTML = `<p>${S.n} comparisons from ${S.postures} postures. Build ${esc(S.build)}.</p>` + ['all', 'side', 'oblique', 'front'].filter(g => S.angles[g].trunk.n).map(g => ang(g) + scr(g)).join('');
+  el.innerHTML = `<p>${S.n} comparisons from single photos${S.fused ? ` and ${S.fused} from fused views` : ''}, ${S.postures} postures. Neck ${S.headUp == null ? 'read with the default head (add a neutral-head photo to calibrate it)' : `calibrated from the neutral-head photo (ear-to-eye line ${fmt(S.headUp, 1)}° up)`}. Build ${esc(S.build)}.</p>` + ['all', 'fused', 'side', 'oblique', 'front'].filter(g => S.angles[g].trunk.n).map(g => ang(g) + scr(g)).join('');
 }
 function render() {
   renderList(); renderDetail(); renderPostures();
@@ -2546,7 +2648,7 @@ $('#pc-reset').onclick = () => { const fr = PC.frames[PC.sel]; if (!fr) return; 
 $('#pc-plumb').onclick = () => { const fr = PC.frames[PC.sel]; if (!fr) return; fr.plumb = []; PC.plumbMode = true; render(); };
 $('#pc-show-lm').onchange = draw; $('#pc-zoom').onchange = draw;
 for (const [id, k] of [['#pc-pid', 'pid'], ['#pc-role', 'role'], ['#pc-facing', 'facing'], ['#pc-near', 'near']])
-  $(id).addEventListener('change', e => { const fr = PC.frames[PC.sel]; if (!fr) return; fr[k] = k === 'pid' ? e.target.value.trim().toUpperCase() || fr.pid : e.target.value; if (k === 'pid') { posture(fr.pid); fitFrame(fr); } save(); render(); });
+  $(id).addEventListener('change', e => { const fr = PC.frames[PC.sel]; if (!fr) return; fr[k] = k === 'pid' ? e.target.value.trim().toUpperCase() || fr.pid : e.target.value; if (k === 'pid') { posture(fr.pid); fitFrame(fr); } if (k === 'role') refitAll(); save(); render(); });
 $('#pc-postures').addEventListener('change', e => {
   const tr = e.target.closest('tr[data-pid]'); if (!tr) return; const p = posture(tr.dataset.pid), t = e.target;
   if (t.dataset.f) p.flags[t.dataset.f] = t.checked;
@@ -2554,9 +2656,10 @@ $('#pc-postures').addEventListener('change', e => {
   else if (t.dataset.k === 'stance') p.stance = t.value;
   else p[t.dataset.k] = t.value === '' ? null : +t.value;
   for (const f of PC.frames) if (f.pid === tr.dataset.pid) fitFrame(f);
+  calibrate() && PC.frames.forEach(fitFrame);
   save(); render();
 });
-$('#pc-tilt').onchange = e => { PC.opt.tilt = +e.target.value || 0; PC.frames.forEach(fitFrame); save(); render(); };
+$('#pc-tilt').onchange = e => { PC.opt.tilt = +e.target.value || 0; refitAll(); save(); render(); };
 $('#pc-wrist').onchange = e => { PC.opt.wrist = e.target.value; PC.frames.forEach(fitFrame); save(); render(); };
 window.addEventListener('resize', draw);
 $('#pc-sources').innerHTML = Object.values(V.SOURCES).map(s => `<p>${esc(s)}</p>`).join('') +
@@ -2566,12 +2669,13 @@ $('#pc-sources').innerHTML = Object.values(V.SOURCES).map(s => `<p>${esc(s)}</p>
 try { const s = JSON.parse(localStorage.getItem('hfe-posecheck') || 'null'); if (s) load(s); } catch { /* storage blocked or an old session */ }
 render();
 // for the rendered-manikin sweep (tools/validate_pose_render.py): the pose model on a picture, without the list
-async function detectUrl(url) {
+async function detectUrl(url, plain) {
   const img = new Image(); img.src = url; await img.decode();
-  const r = (await landmarker()).detect(img);
-  return r.worldLandmarks && r.worldLandmarks.length ? { world: lmList(r.worldLandmarks[0]), img2d: lmList(r.landmarks[0]), w: img.naturalWidth, h: img.naturalHeight } : null;
+  if (plain) { const r = (await landmarker()).detect(img); return r.worldLandmarks && r.worldLandmarks.length ? { world: lmList(r.worldLandmarks[0]), img2d: lmList(r.landmarks[0]), w: img.naturalWidth, h: img.naturalHeight, pass: 'colour' } : null; }
+  const d = await detectRobust(img);
+  return d ? { world: lmList(d.r.worldLandmarks[0]), img2d: lmList(d.r.landmarks[0]), w: img.naturalWidth, h: img.naturalHeight, pass: d.pass } : null;
 }
-window.__pc = { PC, addFrame, rows, summary, csv, session, load, render, select, sk, detectUrl, openFiles };
+window.__pc = { PC, addFrame, calibrate, fusedFit, refitAll, rows, summary, csv, session, load, render, select, sk, detectUrl, openFiles };
 })();
 </script>
 </body></html>
