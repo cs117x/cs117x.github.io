@@ -174,16 +174,7 @@ ul.b li,ol.s li{margin-bottom:3px}
 .eq .l{color:var(--muted)}
 .eq math{font-size:16px;overflow-x:auto;max-width:100%}
 /* chooser */
-.crumbs{display:flex;flex-direction:column;gap:3px;margin-bottom:12px}
-.crumbs button{display:flex;gap:8px;align-items:baseline;text-align:left;border:0;background:none;cursor:pointer;padding:2px 4px;border-radius:3px;color:var(--muted)}
-.crumbs button:hover{background:var(--field-hover);color:var(--ink)}
-.crumbs b{color:var(--ink);font-weight:600}
 .q{font-size:18px;font-weight:600;margin:0 0 4px}
-.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:12px}
-.opt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1px solid var(--rule-strong);background:var(--panel);border-radius:6px;padding:10px 12px;cursor:pointer;min-height:58px}
-.opt:hover{border-color:var(--accent);background:var(--field-hover)}
-.opt b{font-weight:600}
-.opt small{color:var(--muted)}
 .rec{border:2px solid var(--accent);border-radius:6px;padding:12px 14px;background:var(--panel);margin-bottom:8px}
 .rec h3{margin:0 0 4px;font-size:15px}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -221,6 +212,28 @@ a.lk{color:var(--c1)}
 .refs{font-size:12px;color:var(--muted);line-height:1.5;margin:0;padding-left:18px}
 .tpl{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .tpl p{margin:0;flex:1;min-width:260px;color:var(--muted)}
+.page.wide{max-width:none}
+.treewrap{overflow:auto;padding:12px;max-height:calc(100vh - 290px);min-height:320px}
+svg.tree{display:block}
+svg.tree .te{fill:none;stroke:var(--rule-strong);stroke-width:1.5}
+svg.tree .te.on{stroke:var(--accent);stroke-width:2.5}
+svg.tree .tn{cursor:pointer;outline:none}
+svg.tree .tn rect{fill:var(--panel);stroke:var(--rule-strong);stroke-width:1}
+svg.tree .tn.folded rect{fill:var(--panel-2)}
+svg.tree .tn:hover rect,svg.tree .tn:focus-visible rect{stroke:var(--sel);stroke-width:2}
+svg.tree .tn.on rect{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+svg.tree .tn.root rect{fill:var(--accent);stroke:var(--accent)}
+svg.tree .tn.root .tl{fill:var(--accent-ink);font-weight:700}
+svg.tree .tn.method rect{fill:var(--panel);stroke:var(--c1);stroke-width:1.5}
+svg.tree .tn.method.on rect{fill:var(--c1);stroke:var(--c1)}
+svg.tree .tn.method.on .tl,svg.tree .tn.method.on .th{fill:#fff}
+svg.tree .tl{fill:var(--ink);font:600 12.5px var(--f-sans)}
+svg.tree .tn.opt .tl{font-weight:500}
+svg.tree .th{fill:var(--muted);font:11px var(--f-sans)}
+svg.tree .tq{fill:var(--accent);font:italic 11px var(--f-sans)}
+:root[data-theme="dark"] svg.tree .tq{fill:var(--muted)}
+svg.tree .tplus{fill:var(--muted);font:700 15px var(--f-sans)}
+.btn:disabled{opacity:.45;cursor:default}
 .status{display:flex;align-items:center;gap:14px;padding:0 10px;background:var(--chrome);border-top:1px solid var(--rule-strong);color:var(--muted);white-space:nowrap;overflow:hidden;font-size:11.5px}
 .status .sp{flex:1}
 .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:4px;z-index:90;max-width:80vw}
@@ -280,7 +293,7 @@ a.lk{color:var(--c1)}
     </aside>
     <section class="centre" id="centre"><div class="page" id="page"></div></section>
   </div>
-  <footer class="status"><span id="sb-where"></span><span id="sb-data"></span><span class="sp"></span><span>Numbers checked against scipy, statsmodels, pingouin and G*Power</span><span id="sb-build">Build d0d84ab4a0aa</span></footer>
+  <footer class="status"><span id="sb-where"></span><span id="sb-data"></span><span class="sp"></span><span>Numbers checked against scipy, statsmodels, pingouin and G*Power</span><span id="sb-build">Build 3f49f75ed1e8</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -2986,33 +2999,107 @@ function drawList() {
 }
 $('#find').oninput = drawList;
 
-/* ---------------- the chooser: one question at a time ---------------- */
+/* ---------------- the chooser: a drawn decision tree ----------------
+   Laid out left to right like a mind map: the first question at the root, each answer a branch. The answers chosen so far
+   are opened and drawn in the accent colour; the other branches stay folded (click one to take it, or show the whole tree).
+   An answer that settles the test ends in a method leaf (a rounded box); click it to open the method. */
 let path = [];   // [{ node, choice }] answered so far
+let showAll = false;
 const nodeOf = n => (typeof n === 'string' ? S.TREE[n] : n);
+const TW = 214, GAPX = 46, GAPY = 10, LH = 15, PADX = 10, PADY = 8;
+function wrap(t, n) { const out = []; let line = ''; String(t).split(/\s+/).forEach(w => { if (line && (line + ' ' + w).length > n) { out.push(line); line = w; } else line = line ? line + ' ' + w : w; }); if (line) out.push(line); return out; }
+function treeModel() {
+  // a node: { kind: root | opt | method, label, hint, q (the question it opens), trail (the path that chooses it), on, folded, kids }
+  const build = (to, trail, depth, on) => {
+    if (typeof to === 'object' && to.m) return [to.m, ...(to.then || [])].map((id, i) => ({ kind: 'method', id, label: byId[id].name, hint: i ? 'or this' : (to.note ? 'after checking' : ''), trail, on: on && i === 0, kids: [], depth }));
+    const n = nodeOf(to);
+    return n.options.map(o => {
+      const t = [...trail, { node: to, choice: o }], onP = !!(on && path[trail.length] && path[trail.length].choice === o);
+      const node = { kind: 'opt', label: o.label, hint: o.hint, trail: t, on: onP, depth };
+      const opened = onP || showAll;
+      node.q = typeof o.to === 'object' && o.to.m ? null : nodeOf(o.to).q;
+      node.kids = opened ? build(o.to, t, depth + 1, onP) : [];
+      node.folded = !opened;
+      return node;
+    });
+  };
+  return { kind: 'root', label: S.TREE.start.q, trail: [], on: true, depth: 0, kids: build('start', [], 1, true) };
+}
+function layoutTree(root) {
+  let y = 0;
+  const size = n => {
+    n.lines = wrap(n.label, 30); n.hlines = n.hint ? wrap(n.hint, 36) : []; n.qlines = n.q && n.kids.length ? wrap('→ ' + n.q, 36) : [];
+    n.h = PADY * 2 + n.lines.length * LH + (n.hlines.length + n.qlines.length) * 13 + (n.qlines.length ? 4 : 0);
+    n.kids.forEach(size);
+  };
+  const place = n => {
+    n.x = n.depth * (TW + GAPX);
+    if (!n.kids.length) { n.y = y; y += n.h + GAPY; return; }
+    const y0 = y; n.kids.forEach(place);
+    // the chosen path runs straight across: a node lines up with its chosen answer, otherwise with the middle of its answers
+    const top = n.kids[0].y, bot = n.kids[n.kids.length - 1].y + n.kids[n.kids.length - 1].h, onK = n.kids.find(k => k.on);
+    n.y = Math.max(y0, onK ? onK.y + onK.h / 2 - n.h / 2 : (top + bot) / 2 - n.h / 2);
+    if (n.y + n.h + GAPY > y) y = n.y + n.h + GAPY;
+  };
+  size(root); place(root);
+  let W = 0, H = 0; const all = [];
+  const walk = n => { all.push(n); W = Math.max(W, n.x + TW); H = Math.max(H, n.y + n.h); n.kids.forEach(walk); }; walk(root);
+  return { all, W: W + 4, H: H + 4 };
+}
+function treeSvg() {
+  const root = treeModel(), L = layoutTree(root);
+  let edges = '', nodes = '';
+  L.all.forEach((n, i) => {
+    n.kids.forEach(k => {
+      const x1 = n.x + TW, y1 = n.y + n.h / 2, x2 = k.x, y2 = k.y + k.h / 2, mx = (x1 + x2) / 2;
+      edges += `<path d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}" class="te${k.on ? ' on' : ''}"/>`;
+    });
+    const cls = `tn ${n.kind}${n.on ? ' on' : ''}${n.folded ? ' folded' : ''}`, rx = n.kind === 'method' ? 14 : 6;
+    let ty = n.y + PADY + 11;
+    let txt = n.lines.map(l => { const s = `<text x="${n.x + PADX}" y="${ty}" class="tl">${esc(l)}</text>`; ty += LH; return s; }).join('');
+    txt += n.hlines.map(l => { const s = `<text x="${n.x + PADX}" y="${ty - 1}" class="th">${esc(l)}</text>`; ty += 13; return s; }).join('');
+    if (n.qlines.length) { ty += 4; txt += n.qlines.map(l => { const s = `<text x="${n.x + PADX}" y="${ty - 1}" class="tq">${esc(l)}</text>`; ty += 13; return s; }).join(''); }
+    const more = n.folded ? `<text x="${n.x + TW - 9}" y="${n.y + n.h / 2 + 5}" text-anchor="end" class="tplus">${n.q ? '+' : '›'}</text>` : '';
+    const tip = n.kind === 'method' ? 'Open this method' : n.kind === 'root' ? 'Start again' : n.on ? 'Change the answers after this one' : 'Choose this answer';
+    nodes += `<g class="${cls}" data-i="${i}" data-label="${esc(n.label)}" tabindex="0" role="button" aria-label="${esc(tip + ': ' + n.label)}"><title>${esc(tip)}</title><rect x="${n.x}" y="${n.y}" width="${TW}" height="${n.h}" rx="${rx}"/>${txt}${more}</g>`;
+  });
+  return { html: `<svg class="tree" viewBox="-2 -2 ${L.W} ${L.H}" width="${L.W}" height="${L.H}" role="group" aria-label="Decision tree for choosing a test">${edges}${nodes}</svg>`, all: L.all };
+}
 function showChooser() {
   clearTimeout(deb); current = null; lastResult = null; drawList(); $('#side').classList.remove('open');
   $('#b-choose').setAttribute('aria-pressed', 'true');
-  const at = path.length ? path[path.length - 1].choice.to : 'start';
-  const crumbs = path.map((s, i) => `<button data-back="${i}" title="Change this answer"><span>${esc(nodeOf(s.node).q)}</span><b>${esc(s.choice.label)}</b></button>`).join('');
-  let body;
+  const at = path.length ? path[path.length - 1].choice.to : 'start', T = treeSvg();
+  let rec = '';
   if (typeof at === 'object' && at.m) {
     const ids = [at.m, ...(at.then || [])];
-    body = `<p class="q">${ids.length > 1 ? 'Start here' : 'Use this test'}</p>` + (at.note ? `<p class="muted">${esc(at.note.replace(/\b[a-z][a-z0-9-]*[a-z0-9]\b/g, id => (byId[id] ? byId[id].name : id)))}</p>` : '')
-      + ids.map((id, i) => { const m = byId[id]; return `<div class="rec"${i ? ' style="border-width:1px"' : ''}><h3>${esc(m.name)}</h3><p style="margin:0 0 6px">${esc(m.summary)}</p><p class="muted" style="margin:0 0 8px">${esc(m.when[0])}</p><div class="row"><a class="btn${i ? '' : ' primary'}" href="#/m/${m.id}" style="text-decoration:none">Open ${esc(m.name)}</a></div></div>`; }).join('')
-      + '<div class="row" style="margin-top:10px"><button class="btn" id="c-back">Back</button><button class="btn" id="c-restart">Start again</button></div>';
-  } else {
-    const n = nodeOf(at);
-    body = `<p class="q">${esc(n.q)}</p>${n.help ? `<p class="muted" style="margin:0">${esc(n.help)}</p>` : ''}<div class="opts">${n.options.map((o, i) => `<button class="opt" data-opt="${i}"><b>${esc(o.label)}</b>${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</button>`).join('')}</div>`
-      + (path.length ? '<div class="row" style="margin-top:12px"><button class="btn" id="c-back">Back</button><button class="btn" id="c-restart">Start again</button></div>' : '');
+    rec = `<div class="card"><p class="q">${ids.length > 1 ? 'Start here' : 'Use this test'}</p>` + (at.note ? `<p class="muted">${esc(at.note.replace(/\b[a-z][a-z0-9-]*[a-z0-9]\b/g, id => (byId[id] ? byId[id].name : id)))}</p>` : '')
+      + ids.map((id, i) => { const m = byId[id]; return `<div class="rec"${i ? ' style="border-width:1px"' : ''}><h3>${esc(m.name)}</h3><p style="margin:0 0 6px">${esc(m.summary)}</p><p class="muted" style="margin:0 0 8px">${esc(m.when[0])}</p><div class="row"><a class="btn${i ? '' : ' primary'}" href="#/m/${m.id}" style="text-decoration:none">Open ${esc(m.name)}</a></div></div>`; }).join('') + '</div>';
   }
-  $('#page').innerHTML = `<div class="card"><h1>Choose a test</h1><p class="lead">Answer a few questions about your study. Each answer narrows the choice; click an earlier answer to change it.</p></div>
-    <div class="card">${crumbs ? `<div class="crumbs">${crumbs}</div>` : ''}${body}</div>
+  const next = typeof at === 'object' && at.m ? '' : nodeOf(at).q;
+  $('#page').classList.add('wide');
+  $('#page').innerHTML = `<div class="card"><h1>Choose a test</h1><p class="lead">Follow the branches from the left. Each answer opens the next question, and the path you have taken is highlighted. Click any answer to take it or change it; the rounded box at the end of a branch is the test to use.</p>
+      <div class="row noprint" style="margin-top:10px"><button class="btn" id="c-back"${path.length ? '' : ' disabled'}>Back</button><button class="btn" id="c-restart"${path.length ? '' : ' disabled'}>Start again</button>
+      <label class="muted" style="display:inline-flex;gap:5px;align-items:center;margin-left:6px"><input type="checkbox" id="c-all"${showAll ? ' checked' : ''}> Show the whole tree</label>
+      ${next ? `<span class="muted" id="c-next" style="margin-left:auto">Next: <b style="color:var(--ink)">${esc(next)}</b></span>` : ''}</div></div>
+    <div class="card treewrap" id="treewrap">${T.html}</div>${rec}
     <div class="card noprint"><h2>Or go straight to a method</h2><div class="home-grid">${S.METHODS.map(m => `<a href="#/m/${m.id}"><b>${esc(m.name)}</b><small>${esc(m.group)}</small></a>`).join('')}</div></div>`;
-  $$('[data-opt]').forEach(b => { b.onclick = () => { const n = nodeOf(at), o = n.options[+b.dataset.opt]; path.push({ node: at, choice: o }); showChooser(); $('#centre').scrollTop = 0; }; });
-  $$('[data-back]').forEach(b => { b.onclick = () => { path = path.slice(0, +b.dataset.back); showChooser(); }; });
-  if ($('#c-back')) $('#c-back').onclick = () => { path.pop(); showChooser(); };
-  if ($('#c-restart')) $('#c-restart').onclick = () => { path = []; showChooser(); };
+  const act = n => {
+    if (n.kind === 'method') { location.hash = '#/m/' + n.id; return; }
+    path = n.trail.slice(); showChooser(); focusEnd();
+  };
+  $$('#treewrap .tn').forEach(g => {
+    const n = T.all[+g.dataset.i]; g.onclick = () => act(n);
+    g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(n); } };
+  });
+  $('#c-back').onclick = () => { path.pop(); showChooser(); focusEnd(); };
+  $('#c-restart').onclick = () => { path = []; showChooser(); };
+  $('#c-all').onchange = e => { showAll = e.target.checked; showChooser(); focusEnd(); };
   $('#sb-where').textContent = 'Choosing a test'; $('#sb-data').textContent = '';
+}
+// keep the end of the chosen path in view: its right edge near the right of the tree's window, centred vertically
+function focusEnd() {
+  const w = $('#treewrap'); if (!w) return; const on = [...w.querySelectorAll('.tn.on')], last = on[on.length - 1]; if (!last) return;
+  const b = last.getBBox(); w.scrollLeft = Math.max(0, b.x + b.width - w.clientWidth + 60); w.scrollTop = Math.max(0, b.y + b.height / 2 - w.clientHeight / 2);
 }
 
 /* ---------------- plots (SVG, drawn from the result) ---------------- */
@@ -3097,7 +3184,7 @@ function describeGrid(m, text) {
 }
 function showMethod(id) {
   const m = byId[id]; if (!m) { showChooser(); return; }
-  clearTimeout(deb); current = id; drawList(); $('#side').classList.remove('open'); $('#b-choose').setAttribute('aria-pressed', 'false');
+  clearTimeout(deb); $('#page').classList.remove('wide'); current = id; drawList(); $('#side').classList.remove('open'); $('#b-choose').setAttribute('aria-pressed', 'false');
   const params = paramsOf(m), text = dataOf(m), ex = run(m, m.input.example, defaults(m));
   const isEx = text === m.input.example && JSON.stringify(params) === JSON.stringify(defaults(m));
   $('#page').innerHTML = `
@@ -3224,7 +3311,7 @@ const GUIDE = HFE_GUIDE.mount({ tool: 'stats', button: '#help', guide: {
   actions: [{ label: 'Choose a test', run: () => { location.hash = '#/choose'; } }] });
 drawList();
 route();
-window.__statsApp = { S, showMethod, showChooser, run, state, get current() { return current; }, get result() { return lastResult; }, choose(labels) { path = []; let at = 'start'; for (const l of labels) { const n = nodeOf(at), o = n.options.find(x => x.label === l); if (!o) break; path.push({ node: at, choice: o }); at = o.to; } showChooser(); return path.length; }, resultsText, GUIDE };
+window.__statsApp = { S, showMethod, showChooser, run, state, get current() { return current; }, get result() { return lastResult; }, choose(labels) { path = []; let at = 'start'; for (const l of labels) { const n = nodeOf(at), o = n.options.find(x => x.label === l); if (!o) break; path.push({ node: at, choice: o }); at = o.to; } showChooser(); focusEnd(); return path.length; }, resultsText, GUIDE };
 if (window.HFE_SPLASH) HFE_SPLASH.done();   // started: hide the splash screen (apps/common/splash.html)
 </script>
 </body></html>
