@@ -105,6 +105,7 @@
 <meta name="hfe-workspace" content="workspace-visualisation-offline.html">
 <meta name="hfe-sherpa" content="sherpa-offline.html">
 <meta name="hfe-hta" content="hta-offline.html">
+<meta name="hfe-bowtie" content="bowtie-offline.html">
 <style>
 /* Layout: the errors to quantify on the left, grouped by task; the HEART worksheet for one error (task type, conditions,
    result, SPAR-H and expert cross-checks), the table of all errors or the summary in the middle; the inspector (the
@@ -453,7 +454,7 @@ details.card>summary .sub{font-weight:400;color:var(--muted);font-size:12px}
     <span class="tb-sep"></span>
     <button class="tb" id="x-report" title="Preview the report, then print it or save it as PDF"><svg class="i"><use href="#i-doc"/></svg>Report</button>
     <button class="tb" id="x-menu" title="Export: Word, Excel, CSV, chart" aria-haspopup="true">Export ▾</button>
-    <button class="tb" id="send-menu" title="Go back to the tools this quantification came from" aria-haspopup="true">Send to ▾</button>
+    <button class="tb" id="send-menu" title="Go back to the tools this quantification came from, or on to a bowtie" aria-haspopup="true">Send to ▾</button>
     <span class="tb-sep"></span>
     <button class="tb" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
     <button class="tb" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo"><svg class="i"><use href="#i-redo"/></svg></button>
@@ -497,11 +498,12 @@ details.card>summary .sub{font-weight:400;color:var(--muted);font-size:12px}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 0a213ec06cb5</span></footer>
+  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build dc91e57e1698</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
   <button id="to-sherpa" role="menuitem"><span>Errors in SHERPA</span><small>Opens SHERPA, where the errors and remedies are</small></button>
+  <button id="to-bowtie" role="menuitem"><span>Basic events in a bowtie</span><small>Opens the Bowtie tool and offers these errors, with their HEPs, as events</small></button>
 </div>
 <div class="menu" id="xmenu" hidden role="menu">
   <button data-x="docx" role="menuitem"><span>Word report (.docx)</span><small>Stamp, method, results, conditions with reasons, cross-checks, tables, references</small></button>
@@ -3282,7 +3284,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '0a213ec06cb5';
+const BUILD = 'dc91e57e1698';
 const Q = HFE_HEART, SH = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -3662,6 +3664,17 @@ function showIn3D(l) {
   if (!w) toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + url);
 }
 $('#to-sherpa').onclick = () => { const w = window.open(SHERPA_URL, 'hfe-sherpa'); if (w) w.focus(); else toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + SHERPA_URL); };
+/* Bowtie: the quantification goes over in localStorage ('hfe-lab.handoff'), addressed to the Bowtie tool, which offers its
+   errors as basic events (?from=heart) */
+const BOWTIE_URL = (document.querySelector('meta[name="hfe-bowtie"]') || {}).content || 'https://hfe-lab.dev/bowtie/';
+$('#to-bowtie').onclick = () => {
+  if (!A.doc.items.length) return toast('Add some errors first.');
+  if (!store.set('hfe-lab.handoff', JSON.stringify({ from: 'heart', to: 'bowtie', at: Date.now(), doc: { ...A.doc, inputsHash: Q.inputsHash(A.doc) } }))) return toast('This browser will not pass the quantification on (storage is blocked here). Save it and open the file in the Bowtie tool.');
+  const url = BOWTIE_URL + (BOWTIE_URL.includes('?') ? '&' : '?') + 'from=heart';
+  const w = window.open(url, 'hfe-bowtie');
+  if (w) { w.focus(); toast('Opened in the Bowtie tool: choose the errors that become basic events.'); }
+  else toast('The browser blocked the new tab. Allow pop-ups for this page, or open ' + url);
+};
 
 /* ---------------- files and exports ---------------- */
 function download(name, data, type) {
