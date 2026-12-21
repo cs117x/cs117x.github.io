@@ -134,7 +134,7 @@
   --ok:#2b7a43; --warn:#9f6000; --bad:#bb382c; --info:#6b7682;
   --ok-bg:#e7f3ea; --warn-bg:#fbf0de; --bad-bg:#fae6e4; --info-bg:#eef1f4;
   --scene-bg:#f7f8fa; --grid-a:#d8dde3; --grid-b:#e9ecf0;
-  --mk:#b7c1ca; --mk-joint:#a3aeb9; --bone:#e6dcc8; --shoe:#3b434c; --chair:#4a545e; --desk:#ddd8cf; --metal:#939da7; --screen:#1e242a; --frame:#2f363d; --kb:#3a424a; --device:#454d56; --ball:#8a2f2f; --paper:#fbfbf8; --panel-glass:#aebccb;
+  --mk:#b7c1ca; --mk-joint:#a3aeb9; --bone:#e6dcc8; --shoe:#3b434c; --sole:#e4e1da; --lace:#d9d6cf; --chair:#4a545e; --desk:#ddd8cf; --metal:#939da7; --screen:#1e242a; --frame:#2f363d; --kb:#3a424a; --device:#454d56; --ball:#8a2f2f; --paper:#fbfbf8; --panel-glass:#aebccb;
   --zone-n:#2b7a43; --zone-m:#9f6000; --wire:#53708c; --env-wall:#d6dbe0; --env-floor:#d3d8dd; --env-edge:#9aa5b0; --env-door:#c3cad1; --env-console:#d8cfb9; --env-rack:#8f8a7e; --env-glow:#2d5a7a;
   --ck-1:#59636d; --ck-2:#6f7a85; --ck-black:#23272b; --ck-yellow:#e2b32a; --ck-lcd:#25463a; --ck-seat:#4d5a4a;
   --cube-face:#f1f4f7; --cube-hover:#d5e3f0; --cube-edge:#98a3af; --cube-text:#36424f;
@@ -149,7 +149,7 @@
   --ok:#3fd07e; --warn:#ffb22e; --bad:#ff5c50; --info:#8e8e8e;
   --ok-bg:rgba(63,208,126,.13); --warn-bg:rgba(255,178,46,.13); --bad-bg:rgba(255,92,80,.15); --info-bg:#333333;
   --scene-bg:#393939; --grid-a:#505050; --grid-b:#444444;
-  --mk:#a2acb6; --mk-joint:#8a95a0; --bone:#d9ceb8; --shoe:#33373b; --chair:#4c5258; --desk:#5b564e; --metal:#80878e; --screen:#11161c; --frame:#41464c; --kb:#31353a; --device:#3b4045; --ball:#c0504a; --paper:#d2d2d2; --panel-glass:#3a4652;
+  --mk:#a2acb6; --mk-joint:#8a95a0; --bone:#d9ceb8; --shoe:#33373b; --sole:#bdbab3; --lace:#a9a6a0; --chair:#4c5258; --desk:#5b564e; --metal:#80878e; --screen:#11161c; --frame:#41464c; --kb:#31353a; --device:#3b4045; --ball:#c0504a; --paper:#d2d2d2; --panel-glass:#3a4652;
   --zone-n:#3fd07e; --zone-m:#ffb22e; --wire:#6fa8ff; --env-wall:#16191c; --env-floor:#202428; --env-edge:#4a525a; --env-door:#2a3036; --env-console:#4a463e; --env-rack:#2c2b28; --env-glow:#1d3d57;
   --ck-1:#3e464e; --ck-2:#535d67; --ck-black:#191c1f; --ck-yellow:#d6a623; --ck-lcd:#1f4a3a; --ck-seat:#3f4a3d;
   --cube-face:#2e2e2e; --cube-hover:#1b3352; --cube-edge:#5c5c5c; --cube-text:#dcdcdc;
@@ -453,6 +453,61 @@ textarea{width:100%;min-height:90px;font-size:11px;border:1px solid var(--rule);
 .cfg-plan{padding:10px 14px;display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;overflow:auto;background:var(--panel-2)}
 .cfg-plan>*{flex-shrink:0}
 .cfg-list{border-top:1px solid var(--rule);margin-top:4px}
+/* layout dialog (SCN-09): setups gallery, arrangement picker, screen chips, one item open at a time, front view, docked */
+.field.wide{grid-column:1/-1}
+.field.wide .seg{align-self:flex-start}
+.seg.arr button{display:inline-flex;align-items:center;gap:5px}
+#cfg .modal-foot .help{max-width:none}
+#cfg.docked .modal-foot .help{display:none}
+.seg.arr svg{width:20px;height:16px;fill:currentColor;opacity:.85}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 2px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule-strong);background:var(--field);border-radius:14px;padding:2px 10px 2px 3px;cursor:pointer;font-size:12px;color:var(--ink)}
+.chip b{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--pnl-head);font-size:11px}
+.chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.chip[aria-pressed="true"] b{background:var(--accent);color:var(--accent-ink)}
+.chip.add{padding:2px 10px;color:var(--muted);border-style:dashed}
+.item.sel{border-color:var(--accent)}
+.item-btns{display:flex;gap:4px;flex:none}
+.item-pick{display:flex;align-items:baseline;gap:6px;border:0;background:transparent;padding:0;cursor:pointer;font:inherit;font-weight:600;color:var(--ink);text-align:left;min-width:0}
+.item-pick .tw{color:var(--faint);width:10px;flex:none}
+.item-pick .u{font-weight:400}
+.cfg-list .item:not(.sel),.cfg-form .item:not(.sel){padding:5px 10px;margin:5px 0}
+#front{width:100%;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r)}
+#front svg{display:block;width:100%;height:auto;max-height:30vh}
+#cfg[data-step="screens"] #plan{max-height:38vh}
+#cfg[data-step="setups"] .modal-body{grid-template-columns:minmax(0,1fr)}
+#cfg[data-step="setups"] .cfg-plan{display:none}
+.su-intro{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin:2px 0 4px}
+.su-intro .help{margin:0;max-width:72ch}
+.su-intro .btn{flex:none}
+.su-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px;margin:4px 0 10px}
+.su-card{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:6px;background:var(--field);min-width:0}
+.su-card.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.su-pick{display:flex;flex-direction:column;gap:2px;border:0;background:transparent;padding:6px 8px 8px;cursor:pointer;text-align:left;color:var(--ink);font:inherit;min-width:0;flex:1}
+.su-pick:hover{background:var(--field-hover)}
+.su-th{display:block;height:92px;margin:0 0 4px;border-radius:4px;background:var(--panel-2);overflow:hidden}
+.su-th svg{width:100%;height:100%;display:block}
+.su-pick b{font-size:12.5px}
+.su-pick small{font-size:11px;color:var(--muted)}
+.su-note{font-size:11px;color:var(--faint);line-height:1.3}
+.su-btns{display:flex;gap:4px;padding:0 8px 8px}
+.su-save{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.su-save input{flex:1 1 180px;min-width:0}
+.tour-bar{position:fixed;top:36px;left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--rule-strong);border-radius:6px;box-shadow:var(--shadow);padding:5px 6px 5px 12px;font-size:12.5px;max-width:calc(100vw - 16px)}
+.tour-bar[hidden]{display:none}
+.tour-bar #tour-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:6px}
+.tour-bar .u{color:var(--muted);margin-left:6px}
+/* docked: the dialog sits at the right, over the side panel, and the 3D view stays live and usable beside it */
+#cfg.docked{background:transparent;pointer-events:none;padding:0}
+#cfg.docked .modal-card{pointer-events:auto;position:fixed;right:6px;top:34px;bottom:28px;width:min(580px,calc(100vw - 12px));max-height:none}
+#cfg.docked .modal-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+#cfg.docked .cfg-plan{order:-1;max-height:48vh;border-bottom:1px solid var(--rule)}
+#cfg.docked .cfg-form{border-right:0}
+#cfg.docked #plan{max-height:26vh}
+#cfg.docked #front svg{max-height:18vh}
+#cfg.docked .modal-head{gap:8px}
+#cfg.docked .steps button{padding:3px 7px}
+#cfg.docked[data-step="setups"] .modal-card{width:min(760px,calc(100vw - 12px))}
 #cfg:has(#cfg-list:not([hidden])) #plan{max-height:44vh}
 .plan-head{font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .plan-head span{font-weight:400;color:var(--muted);font-size:12px}
@@ -612,6 +667,7 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
   <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.8 4h4.4l1.4 1.5h6.6V13H1.8z"/></symbol>
   <symbol id="i-part" viewBox="0 0 16 16"><path d="M3 5l5-2.8L13 5v6l-5 2.8L3 11z M3 5l5 2.8L13 5M8 7.8v6"/></symbol>
   <symbol id="i-screen" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1"/><path d="M8 11v2.5M5 13.5h6"/></symbol>
+  <symbol id="i-setups" viewBox="0 0 16 16"><rect x="1" y="2" width="6" height="5" rx=".8"/><rect x="9" y="2" width="6" height="5" rx=".8"/><rect x="1" y="9" width="6" height="5" rx=".8"/><path d="M9.5 12.5h5M12 10v5"/></symbol>
   <symbol id="i-item" viewBox="0 0 16 16"><rect x="4.5" y="1.8" width="7" height="12.4" rx="3.5"/><path d="M8 1.8v4"/></symbol>
   <symbol id="i-desk2" viewBox="0 0 16 16"><path d="M1.5 5.5h13M3 5.5v8M13 5.5v8M3 9h10"/></symbol>
   <symbol id="i-zone" viewBox="0 0 16 16"><path d="M1.8 13.5a6.2 6.2 0 0 1 12.4 0M4.6 13.5a3.4 3.4 0 0 1 6.8 0"/></symbol>
@@ -724,6 +780,7 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
       <button class="rb" data-click="#env-open" title="Environment: choose from the environment library"><svg class="i"><use href="#i-env"/></svg><span>Environment</span></button>
       <button class="rb" data-tab="#t-ws" data-sec="Seat" title="Seat: chair or seat model and its adjustment"><svg class="i"><use href="#i-chair"/></svg><span>Seat</span></button>
       <button class="rb" id="rb-surface" data-tab="#t-ws" data-sec="Work surface" title="Work surface: the desk, console or panel, its height, size and legroom"><svg class="i"><use href="#i-desk2"/></svg><span>Work surface</span></button>
+      <button class="rb" data-click="#open-setups" title="Setups: start from a whole desk setup (screens, input devices and desk objects), or one of your own"><svg class="i"><use href="#i-setups"/></svg><span>Setups</span></button>
       <button class="rb" data-click="#open-scr" title="Screens: number, size and placement"><svg class="i"><use href="#i-screen"/></svg><span>Screens</span></button>
       <button class="rb" id="tool-obj" aria-pressed="false" title="Objects: desk objects, the model library and imported CAD"><svg class="i"><use href="#i-layout"/></svg><span>Objects</span></button>
       <button class="rb" data-click="#xc-imp" title="Import CAD: STEP, IGES or GLB"><svg class="i"><use href="#i-import"/></svg><span>Import CAD</span></button>
@@ -815,7 +872,7 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
                 </div></div>
               <span class="nb-sep" aria-hidden="true"></span>
               <button class="nb" id="exp-png" title="Save the view as PNG" aria-label="Save view as PNG"><svg class="i"><use href="#i-camera"/></svg></button>
-              <button id="open-cfg" hidden>Edit layout</button>
+              <button id="open-cfg" hidden>Edit layout</button><button id="open-setups" hidden>Setups</button>
             </div>
             <div class="browser" id="browser">
               <div class="br-head"><span>Browser</span><button class="btn small" id="br-min" aria-expanded="true" title="Collapse the browser">–</button></div>
@@ -1025,9 +1082,11 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
     <div class="modal-head">
       <h2 id="cfg-title">Workstation layout</h2>
       <div class="steps" role="tablist">
-        <button role="tab" data-step="screens" aria-selected="true">1. Screens</button>
-        <button role="tab" data-step="objects" aria-selected="false">2. Desk objects</button>
+        <button role="tab" data-step="setups" aria-selected="false">1. Setups</button>
+        <button role="tab" data-step="screens" aria-selected="true">2. Screens</button>
+        <button role="tab" data-step="objects" aria-selected="false">3. Desk objects</button>
       </div>
+      <button class="btn small" id="cfg-dock" aria-pressed="false" title="Dock the dialog beside the 3D view, so each change shows as you make it">Dock beside 3D view</button>
       <button class="icon-btn" id="cfg-close" aria-label="Close">×</button>
     </div>
     <div class="modal-body">
@@ -1036,12 +1095,16 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
         <div class="plan-head">Plan view <span id="plan-hint">Drag objects to move them</span></div>
         <svg id="plan" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plan view of the desk, screens and objects"></svg>
         <div class="plan-key"><span><i style="background:var(--zone-n);opacity:.35"></i>Normal reach</span><span><i style="background:var(--zone-m);opacity:.25"></i>Maximum reach</span><span><i style="background:var(--accent)"></i>Line of sight</span></div>
+        <div id="front-wrap" hidden><div class="plan-head">Front view <span>as the user faces it; dashed line at eye height</span></div><div id="front"></div></div>
         <div class="cfg-list" id="cfg-list" hidden></div>
       </div>
     </div>
-    <div class="modal-foot"><span class="help" id="cfg-hint">Changes apply to the 3D view as you make them.</span><button class="btn" id="cfg-back">Back</button><button class="btn primary" id="cfg-next">Next: desk objects</button></div>
+    <div class="modal-foot"><span class="help" id="cfg-hint">Changes apply to the 3D view as you make them.</span><button class="btn" id="cfg-undo" hidden title="Put back the layout from before the last setup">Undo setup</button><button class="btn" id="cfg-back">Back</button><button class="btn primary" id="cfg-next">Next: desk objects</button></div>
   </div>
 </div>
+
+<div class="tour-bar" id="tour" role="status" hidden><span id="tour-txt"></span><button class="btn small" id="tour-prev" aria-label="Previous setup">‹</button><button class="btn small" id="tour-pause">Pause</button><button class="btn small" id="tour-next" aria-label="Next setup">›</button><button class="btn small" id="tour-keep">Keep this setup</button><button class="btn small primary" id="tour-stop">Stop</button></div>
+<input class="file" type="file" id="my-file" accept=".json,application/json" hidden>
 
 <div class="modal" id="popa" hidden>
   <div class="modal-card drw-card" role="dialog" aria-modal="true" aria-labelledby="popa-h">
@@ -1229,11 +1292,12 @@ POPS['ansur-m'] = { label: 'ANSUR II · Male', ...RAW.pop.male, src: 'ANSUR II',
    `grip` is the height of the hand on a controller; `hand` (optional) moves the wrist and fingertip for a pointing device
    held differently from a mouse: [wrist x as a fraction of hand length, wrist y, tip x fraction, tip y].
    A keyboard's footprint comes from its layout (full, TKL, compact); its model sets the style. `base: 'floor'` stands an
-   item on the floor (a pedestal). The first model of each type is the type's default and keeps its earlier dimensions,
+   item on the floor (a pedestal); `beside: true` first places a tall floor item beside the desk; `reach: false` adds it
+   as not used from the seat, so its reach is shown but not rated. The first model of each type is the type's default and keeps its earlier dimensions,
    so a setup without models gives the same numbers as before.
    build(g, H, o, dims): adds meshes to g, in the object's frame (origin at the centre of its footprint on the desk). */
 const HFE_PROPS = (() => {
-  const CATS = [['keyboards', 'Keyboards'], ['pointing', 'Pointing devices'], ['flight', 'Flight controls'], ['vehicle', 'Vehicle and boat controls'], ['comms', 'Phones, headsets and microphones'], ['docs', 'Documents and stationery'], ['furniture', 'Desk furniture and lighting']];
+  const CATS = [['keyboards', 'Keyboards'], ['pointing', 'Pointing devices'], ['flight', 'Flight controls'], ['vehicle', 'Vehicle and boat controls'], ['comms', 'Phones, headsets and microphones'], ['docs', 'Documents and stationery'], ['furniture', 'Desk furniture and lighting'], ['office', 'Office, control room and safety equipment']];
 
   // ---- shared pieces ----
   // keycaps on a sloping deck: rows of caps 18 mm square at 19.05 mm pitch, lifted `cap` mm above the deck
@@ -1478,8 +1542,110 @@ const HFE_PROPS = (() => {
       build: (g, H, o, d) => {
         const pot = new H.THREE.Mesh(new H.THREE.CylinderGeometry(60, 48, 110, 24), H.mat('#b5694a')); pot.position.y = 55; g.add(pot);
         const leaf = H.mat('#3f6b3a'); for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 18 + 4 * (k % 3); g.add(H.limb(new H.V3(0, 100, 0), new H.V3(r * 2.2 * Math.cos(a), 170 + 14 * (k % 4) + k * 8, r * 2.2 * Math.sin(a)), 3, 14, leaf)); }
+      } },
+    // ---------------- office, control room and safety equipment ----------------
+    // Floor-standing items taller than a desk (`beside: true`) are first placed beside the desk rather than under it.
+    'cabinet-4d': { type: 'storage', cat: 'office', label: 'Filing cabinet (four drawer)', d: 620, w: 470, h: 1320, base: 'floor', beside: true, reach: false,
+      note: 'Steel, A4 and foolscap suspension files', src: 'Typical steel four-drawer filing cabinet, about 470 × 620 × 1320 mm',
+      build: (g, H, o, d) => drawers(g, H, d, 4) },
+    'cabinet-lateral': { type: 'storage', cat: 'office', label: 'Lateral filing cabinet (two drawer)', d: 470, w: 800, h: 730, base: 'floor', beside: true, reach: false,
+      note: 'Side-to-side filing, desk height', src: 'Typical steel two-drawer lateral filing cabinet, about 800 × 470 × 730 mm',
+      build: (g, H, o, d) => drawers(g, H, d, 2) },
+    'lockers': { type: 'storage', cat: 'office', label: 'Locker bank (three doors)', d: 450, w: 900, h: 1800, base: 'floor', beside: true, reach: false,
+      note: 'Three full-height steel lockers', src: 'Typical steel personal lockers, 300 mm wide, 450 mm deep, 1800 mm high',
+      build: (g, H, o, d) => {
+        const steel = H.mat('#9aa6b2'), door = H.mat('#5d7a96'), vent = H.M.kb, n = 3, dw = (d.w - 12) / n;
+        g.add(H.rbox(d.d, d.h - 30, d.w, 3, steel, 0, 30 + (d.h - 30) / 2, 0));
+        g.add(H.box(d.d - 20, 30, d.w - 20, H.M.kb, 0, 15, 0));
+        for (let k = 0; k < n; k++) {
+          const z = -d.w / 2 + 6 + dw * (k + 0.5);
+          g.add(H.box(4, d.h - 60, dw - 6, door, -d.d / 2 - 2, 30 + (d.h - 30) / 2, z));
+          for (const y0 of [d.h - 140, 220]) for (let v = 0; v < 6; v++) g.add(H.box(2, 5, dw * 0.5, vent, -d.d / 2 - 4, y0 + v * 14, z));
+          const lock = new H.THREE.Mesh(new H.THREE.CylinderGeometry(10, 10, 10, 16), H.M.metal); lock.rotation.z = Math.PI / 2; lock.position.set(-d.d / 2 - 6, 1050, z + dw / 2 - 40); g.add(lock);
+        }
+      } },
+    'copier': { type: 'office', cat: 'office', label: 'Multifunction printer-copier (floor)', d: 650, w: 590, h: 1150, base: 'floor', beside: true, reach: false,
+      note: 'A3 copier with paper drawers, scanner lid and a touch panel at the front', src: 'Typical floor-standing A3 multifunction copier with paper-drawer base, about 590 × 650 × 1150 mm',
+      build: (g, H, o, d) => {
+        const body = H.mat('#e4e4e0'), dark = H.mat('#5b6168');
+        g.add(H.rbox(d.d, 520, d.w, 6, body, 0, 30 + 260, 0));
+        for (let k = 0; k < 3; k++) { g.add(H.box(4, 150, d.w - 40, body, -d.d / 2 - 2, 70 + k * 165 + 75, 0)); g.add(H.box(8, 14, 160, dark, -d.d / 2 - 5, 70 + k * 165 + 130, 0)); }
+        g.add(H.rbox(d.d, 360, d.w, 8, body, 0, 550 + 180, 0));
+        g.add(H.box(d.d * 0.75, 70, d.w - 30, dark, 30, 550 + 200, 0));           // the output bay between engine and scanner
+        g.add(H.rbox(d.d * 0.95, 70, d.w, 6, body, 10, 910 + 35, 0));             // scanner
+        g.add(H.rbox(d.d * 0.85, 90, d.w * 0.9, 10, body, 30, 980 + 45, 0));      // document feeder
+        g.add(H.box(d.d * 0.6, 8, d.w * 0.6, H.M.paper, 60, 1074, 0));
+        const panel = H.rbox(130, 20, 260, 6, dark, -d.d / 2 - 40, 935, d.w / 2 - 160, H.rad(-25)); g.add(panel);
+        g.add(H.box(90, 2, 180, H.M.screen, -d.d / 2 - 44, 946, d.w / 2 - 170, H.rad(-25)));
+        for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = new H.THREE.Mesh(new H.THREE.SphereGeometry(15, 12, 8), H.M.kb); w.position.set(x * (d.d / 2 - 40), 15, z * (d.w / 2 - 40)); g.add(w); }
+      } },
+    'projector': { type: 'office', cat: 'office', label: 'Portable projector', d: 230, w: 300, h: 95,
+      note: 'Lens facing away from the user', src: 'Typical portable business projector, about 300 × 230 × 95 mm',
+      build: (g, H, o, d) => {
+        g.add(H.rbox(d.d, d.h - 10, d.w, 14, H.mat('#d9dcdf'), 0, 10 + (d.h - 10) / 2, 0));
+        for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.add(H.box(16, 10, 16, H.M.kb, x * (d.d / 2 - 25), 5, z * (d.w / 2 - 25)));
+        const lens = new H.THREE.Mesh(new H.THREE.CylinderGeometry(30, 34, 20, 28), H.M.kb); lens.rotation.z = Math.PI / 2; lens.position.set(d.d / 2 + 6, 52, d.w / 2 - 70); g.add(lens);
+        const glass = new H.THREE.Mesh(new H.THREE.CircleGeometry(24, 24), H.M.screen); glass.rotation.y = Math.PI / 2; glass.position.set(d.d / 2 + 16.5, 52, d.w / 2 - 70); g.add(glass);
+        for (let v = 0; v < 7; v++) g.add(H.box(d.d * 0.5, 2, 4, H.M.kb, -10, d.h + 0.5, -d.w / 2 + 30 + v * 10));
+      } },
+    'cctv-kb': { type: 'stick', cat: 'office', label: 'CCTV keyboard with joystick', d: 190, w: 420, h: 130, grip: 90,
+      grasp: { a: [0, 50, 0], b: [0, 120, 0], r: 15 },
+      note: 'Camera keypad and three-axis pan, tilt and zoom joystick', src: 'Typical control room CCTV keyboard, about 420 × 190 mm, joystick about 130 mm tall',
+      build: (g, H, o, d) => {
+        const shp = new H.THREE.Shape(); shp.moveTo(0, 0); shp.lineTo(d.d, 0); shp.lineTo(d.d, 48); shp.lineTo(0, 26); shp.closePath();
+        const b = new H.THREE.Mesh(new H.THREE.ExtrudeGeometry(shp, { depth: d.w, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelSegments: 2 }), H.M.device);
+        b.position.set(-d.d / 2, 0, -d.w / 2); g.add(b);
+        const face = new H.THREE.Group(); face.position.set(-d.d / 2, 26, 0); face.rotation.z = Math.atan2(22, d.d); g.add(face);
+        face.add(H.box(50, 2, 120, H.M.screen, 150, 1.5, -d.w / 2 + 85));
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) face.add(H.rbox(16, 5, 18, 2, H.M.kb, 25 + r * 22, 2, -d.w / 2 + 50 + c * 24));
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) face.add(H.rbox(16, 5, 26, 2, H.M.kb, 35 + r * 28, 2, d.w / 2 - 95 + c * 36));
+        const boot = new H.THREE.Mesh(new H.THREE.CylinderGeometry(22, 38, 20, 24), H.M.kb); boot.position.y = 46; g.add(boot);
+        g.add(H.limb(new H.V3(0, 50, 0), new H.V3(0, 112, 0), 15, 17, H.M.kb));
+        const top = new H.THREE.Mesh(new H.THREE.SphereGeometry(19, 20, 12), H.M.kb); top.position.y = 118; g.add(top);
+      } },
+    'ext-co2': { type: 'safety', cat: 'office', label: 'Fire extinguisher, CO2 (2 kg)', d: 150, w: 220, h: 560, base: 'floor', beside: true, reach: false,
+      note: 'Red body with a black band (BS EN 3, BS 7863)', src: 'Typical 2 kg CO2 extinguisher, about 560 mm high with a 110 mm body',
+      build: (g, H, o, d) => extinguisher(g, H, 55, 470, '#1c1c1c', true) },
+    'ext-foam': { type: 'safety', cat: 'office', label: 'Fire extinguisher, foam (6 L)', d: 180, w: 260, h: 590, base: 'floor', beside: true, reach: false,
+      note: 'Red body with a cream band (BS EN 3, BS 7863)', src: 'Typical 6 litre AFFF foam extinguisher, about 590 mm high with a 160 mm body',
+      build: (g, H, o, d) => extinguisher(g, H, 80, 480, '#efe3b8', false) },
+    'hardhat': { type: 'safety', cat: 'office', label: 'Safety helmet', d: 300, w: 230, h: 160,
+      note: 'Industrial safety helmet with a peak', src: 'Typical EN 397 industrial safety helmet, about 300 × 230 × 160 mm',
+      build: (g, H, o, d) => {
+        const shell = H.mat('#f2f2ee'), dome = new H.THREE.Mesh(new H.THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), shell);
+        dome.scale.set(d.d / 2 - 25, d.h - 15, d.w / 2); dome.position.set(5, 15, 0); g.add(dome);
+        const rim = new H.THREE.Mesh(new H.THREE.CylinderGeometry(1, 1, 6, 32), shell); rim.scale.set(d.d / 2 - 15, 1, d.w / 2 + 6); rim.position.set(5, 15, 0); g.add(rim);
+        const peak = new H.THREE.Mesh(new H.THREE.CylinderGeometry(1, 1, 5, 24, 1, false, Math.PI, Math.PI), shell); peak.scale.set(70, 1, d.w / 2 - 15); peak.position.set(-d.d / 2 + 85, 20, 0); peak.rotation.z = H.rad(-8); g.add(peak);
+        g.add(H.limb(new H.V3(-d.d / 2 + 60, d.h - 20, 0), new H.V3(d.d / 2 - 40, d.h - 30, 0), 9, 9, shell));
       } }
   };
+  // steel drawers: n drawers, each with a handle and a label holder, on a plinth
+  function drawers(g, H, d, n) {
+    const steel = H.mat('#b9bcc0'), dh = (d.h - 40) / n;
+    g.add(H.rbox(d.d, d.h - 40, d.w, 3, steel, 0, 40 + (d.h - 40) / 2, 0));
+    g.add(H.box(d.d - 30, 40, d.w - 30, H.M.kb, 0, 20, 0));
+    for (let k = 0; k < n; k++) {
+      const y = 40 + dh * (k + 0.5);
+      g.add(H.box(4, dh - 10, d.w - 16, steel, -d.d / 2 - 2, y, 0));
+      g.add(H.box(10, 16, Math.min(160, d.w * 0.35), H.M.metal, -d.d / 2 - 8, y + dh * 0.2, 0));
+      g.add(H.box(2, 22, 70, H.M.paper, -d.d / 2 - 5, y + dh * 0.32, 0));
+    }
+  }
+  // an extinguisher standing on the floor: red body of radius r and height bodyH with a coloured band, valve, handle and hose
+  // (a CO2 extinguisher has a horn)
+  function extinguisher(g, H, r, bodyH, band, horn) {
+    const red = H.mat('#c62828'), black = H.M.kb;
+    const body = new H.THREE.Mesh(new H.THREE.CylinderGeometry(r, r, bodyH - r * 0.4, 28), red); body.position.y = (bodyH - r * 0.4) / 2; g.add(body);
+    const top = new H.THREE.Mesh(new H.THREE.SphereGeometry(r, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), red); top.scale.y = 0.4; top.position.y = bodyH - r * 0.4; g.add(top);
+    const b = new H.THREE.Mesh(new H.THREE.CylinderGeometry(r + 0.8, r + 0.8, 70, 28), H.mat(band)); b.position.y = bodyH * 0.62; g.add(b);
+    g.add(H.limb(new H.V3(0, bodyH - 5, 0), new H.V3(0, bodyH + 40, 0), 14, 14, H.M.metal));
+    g.add(H.limb(new H.V3(0, bodyH + 45, 0), new H.V3(-r - 40, bodyH + 55, 0), 6, 6, black));
+    g.add(H.limb(new H.V3(5, bodyH + 30, 0), new H.V3(-r - 30, bodyH + 25, 0), 6, 6, black));
+    const a = new H.V3(0, bodyH + 20, 0), m = new H.V3(0, bodyH - 60, r + 40), e = new H.V3(0, bodyH * 0.45, r + 22);
+    g.add(H.limb(a, m, 7, 7, black)); g.add(H.limb(m, e, 7, 7, black));
+    if (horn) { const h = new H.THREE.Mesh(new H.THREE.ConeGeometry(28, 110, 20, 1, true), black); h.position.set(0, bodyH * 0.45 - 55, r + 22); h.rotation.x = Math.PI; g.add(h); }
+    else { const n = new H.THREE.Mesh(new H.THREE.CylinderGeometry(9, 12, 60, 14), black); n.position.set(0, bodyH * 0.45 - 30, r + 22); g.add(n); }
+  }
   function mouse(g, H, d, prof) {
     const secs = prof.map(([f, h, b]) => ({ x: f * d.d, y: h / 2, a: h / 2, b: b * d.w / 64 }));
     const mm = H.sweep(secs, H.M.device, 2.6); mm.position.x = -d.d / 2; g.add(mm);
@@ -1558,6 +1724,7 @@ const OBJ = {
   trackpad: { label: 'Trackpad' }, confphone: { label: 'Conference phone' }, headset: { label: 'Headset' }, mic: { label: 'Desk microphone' },
   files: { label: 'Files' }, tray: { label: 'Letter tray' }, penpot: { label: 'Pen pot' }, stationery: { label: 'Desk item' },
   lamp: { label: 'Desk lamp' }, pedestal: { label: 'Pedestal' },
+  storage: { label: 'Filing cabinet' }, office: { label: 'Printer-copier' }, safety: { label: 'Fire extinguisher' },
   // a steering wheel or boat helm wheel: base = height of the hub centre, tilt = the wheel's plane back from vertical (top
   // away from the user); both hands grip the rim at 9 and 3 o'clock
   wheel: { label: 'Steering wheel' }
@@ -1643,16 +1810,17 @@ const CHAIR_BACKS = { h0: 10, step: 10, bands: [0, 120, 160, 200, 240],
 const chairOpts = () => Object.entries(CHAIRS).map(([k, v]) => [k, v.label, v.group || v.brand || 'Generic']);
 const DESK_SIZES = [['1200x600', '1200 × 600'], ['1200x800', '1200 × 800'], ['1400x700', '1400 × 700'], ['1400x800', '1400 × 800'], ['1600x800', '1600 × 800'], ['1800x800', '1800 × 800'], ['1800x900', '1800 × 900'], ['2000x1000', '2000 × 1000'], ['custom', 'Custom']];
 const ASPECTS = { '16:9': [16, 9], '16:10': [16, 10], '21:9': [21, 9], '32:9': [32, 9], '3:2': [3, 2], '4:3': [4, 3], '5:4': [5, 4] };
-const SIZES = [6, 8.4, 10.4, 12.1, 15, 19, 20.1, 21.3, 21.5, 23.8, 24, 27, 31.5, 32, 34, 38, 43, 49, 55];
+const SIZES = [6, 8.4, 10.4, 12.1, 14, 15, 19, 20.1, 21.3, 21.5, 23.8, 24, 27, 31.5, 32, 34, 38, 43, 49, 55];
 const CURVES = [[0, 'Flat'], [3800, '3800R'], [3000, '3000R'], [2300, '2300R'], [1800, '1800R'], [1500, '1500R'], [1000, '1000R']];
 function screenDims(sc) { const [a, b] = ASPECTS[sc.aspect] || [16, 9]; const k = sc.size * 25.4 / Math.hypot(a, b); let w = a * k, h = b * k; if (sc.orient === 'portrait') [w, h] = [h, w]; return { w, h }; }
 // Screen mounts (screen.mount): none = a desk stand (the default); 'laptop' = the lid of a rugged laptop, hinged at its
 // bottom edge to a base that sits on the desk or, with no desk, on a mounting tray on a post; 'arm' = a rugged display on a
 // short arm to a bracket (on a bulkhead, roof or console behind it); 'flush' = a rugged display set into a panel or
-// console face (no stand). Rugged displays have a deeper, wider bezel.
-const MOUNTS = [['', 'Desk stand'], ['laptop', 'Rugged laptop'], ['arm', 'Arm to a bracket (vehicle mount)'], ['flush', 'Flush in a panel']];
+// console face (no stand); 'deskArm' = an office display on a gas-spring monitor arm clamped to the back edge of the desk,
+// which holds it wherever it is placed. Rugged displays have a deeper, wider bezel.
+const MOUNTS = [['', 'Desk stand'], ['laptop', 'Rugged laptop'], ['arm', 'Arm to a bracket (vehicle mount)'], ['flush', 'Flush in a panel'], ['deskArm', 'Monitor arm (desk clamp)']];
 // a typical 14 inch rugged laptop, about 345 × 235 × 33 mm closed (indicative; published sizes of current semi-rugged models)
-const MOUNT_NOTE = { laptop: ' (rugged laptop)', arm: ' (vehicle mount)', flush: ' (panel)' };
+const MOUNT_NOTE = { laptop: ' (rugged laptop)', arm: ' (vehicle mount)', flush: ' (panel)', deskArm: ' (monitor arm)' };
 const LAPTOP = { d: 235, t: 26, side: 18, hinge: 14 };
 // a desk object's footprint: the keyboard's layout, else its model's (core/props.js; a type's default model has the type's
 // original dimensions), else the type's
@@ -4884,6 +5052,154 @@ const HFE_PANEL_EX = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = HFE_PANEL_EX;
 
+/* ---------------- desk setups: a gallery of whole workstation configurations (SCN-09) ----------------
+   Each setup is a starting point for Workspace Visualiser's screens and objects configurator: a screen array (count,
+   arrangement, sizes, aspect ratios, curvature, orientation, mounts), the desk objects on the work surface (models from
+   core/props.js) and which object each hand uses, with the desk size it needs. They are generic arrangements built
+   from typical public product sizes, not any organisation's workstation, and they show the range the tool can model:
+   single and multiple screens, ultrawide and curved, portrait wings, stacked and tiered arrays up to eight screens,
+   a laptop beside a screen, consoles with trackballs, and flight controls on a desk.
+
+   A setup sets only the screens, the objects, the hands and (on a desk) the desk's size; the person, seat, posture,
+   environment and limits stay as they are. Positions are in the workstation frame (mm): x from the desk's front edge
+   away from the user, z lateral (+ right).
+
+   Fields of a setup:
+     id, name, cat (a key of CATS), note (one line, what it shows)
+     desk      { deskSize: 'WxD' from the tool's DESK_SIZES, deskStyle? } applied when the work surface is a desk
+     screens   the tool's ws.screens: { count, layout: row | stack | tiers | custom, centreOn, wrap, gap, align, dist,
+               bottom, tilt, stackGap, stackTilt, cols (tiers: screens per row), list: [{ size, aspect, orient, curve,
+               tilt, dy, x, z, yaw, mount }] }
+     objects   [{ id, type, model?, x, z, yaw?, kb?, homeRowH?, tilt?, use? }]
+     hands     { L, R } object ids, or '' for a resting hand
+
+     HFE_SETUPS.CATS, HFE_SETUPS.LIST, HFE_SETUPS.get(id) -> a fresh copy, HFE_SETUPS.check(setup, ctx) -> problems,
+     HFE_SETUPS.describe(setup) -> a one-line summary, HFE_SETUPS.FORMAT (a saved setup file) */
+const HFE_SETUPS = (() => {
+  const FORMAT = 'hfe-lab/setup';
+  const CATS = [['office', 'Office'], ['specialist', 'Specialist'], ['operations', 'Operations and control'], ['deployed', 'Deployed and compact']];
+  // a screen: diagonal (inches), aspect ratio, and any other screen fields
+  const s = (size, aspect = '16:9', o = {}) => ({ size, aspect, orient: 'landscape', curve: 0, tilt: null, dy: 0, x: 450, z: 0, yaw: 0, ...o });
+  const P = (size, aspect = '16:9', o = {}) => s(size, aspect, { orient: 'portrait', ...o });
+  // keyboards: lateral offset that centres the letter keys on the user (the tool's KB table), home row height by model
+  const KB_OFF = { full: 84, tkl: 38, compact: 6, laptop: 0 };
+  const kb = (id, model, layout = 'full', o = {}) => ({ id, type: 'keyboard', model, kb: layout, x: 170, z: KB_OFF[layout], yaw: 0, tilt: 4, use: 'frequent', ...o });
+  const obj = (id, type, model, x, z, o = {}) => ({ id, type, model, x, z, yaw: 0, ...o });
+  // A 14 inch laptop on the desk, hinged at (x, z) and turned by yaw (+ faces right), its lid tilt degrees back. The tool
+  // draws the base from the lid (mount 'laptop'), so the screen's height offset puts the hinge on the desk top; bottom is
+  // the array's bottom setting (as core/environments.js laptop(), with the desk as the deck).
+  const laptop = ({ id = 'lt', x, z = 0, yaw = 0, tilt = 15, bottom }) => {
+    const h = 14 * 25.4 * 9 / Math.hypot(16, 9), t = tilt * Math.PI / 180, p = yaw * Math.PI / 180, L = 14 + h / 2, kd = 60.5;
+    return {
+      scr: s(14, '16:9', { tilt, mount: 'laptop', yaw, x: Math.round(x + L * Math.sin(t) * Math.cos(p)), z: Math.round(z - L * Math.sin(t) * Math.sin(p)), dy: Math.round(14 * Math.cos(t) - bottom) }),
+      kb: { id, type: 'keyboard', kb: 'laptop', model: 'kb-laptop', x: Math.round(x - kd * Math.cos(p)), z: Math.round(z + kd * Math.sin(p)), yaw, homeRowH: 4, tilt: 0, use: 'frequent' }
+    };
+  };
+  const row = (o = {}) => ({ layout: 'row', centreOn: 'array', wrap: 20, gap: 10, align: 'bottom', dist: 500, bottom: 100, tilt: 8, stackGap: 15, stackTilt: -12, ...o });
+
+  const lapDock = laptop({ x: 330, z: -520, yaw: 30, bottom: 100 });
+  const lapField = laptop({ x: 330, z: 0, tilt: 18, bottom: 100 });
+  const lapPort = laptop({ x: 330, z: -40, tilt: 15, bottom: 100 });
+  const LIST = [
+    /* ---- office ---- */
+    { id: 'single-24', name: 'Single 24 inch screen', cat: 'office', note: 'The everyday office desk: one screen straight ahead, keyboard and mouse.',
+      desk: { deskSize: '1400x800' }, screens: { ...row({ dist: 520 }), count: 1, list: [s(24)] },
+      objects: [kb('kb', 'kb-standard'), obj('ms', 'mouse', 'mouse-standard', 175, 390)], hands: { L: 'kb', R: 'kb' } },
+    { id: 'dual-24', name: 'Two 24 inch screens', cat: 'office', note: 'A pair side by side, angled in, with the join straight ahead.',
+      desk: { deskSize: '1600x800' }, screens: { ...row({ dist: 520, wrap: 25 }), count: 2, list: [s(24), s(24)] },
+      objects: [kb('kb', 'kb-standard'), obj('ms', 'mouse', 'mouse-standard', 175, 390)], hands: { L: 'kb', R: 'kb' } },
+    { id: 'main-side', name: 'Main screen with a side screen', cat: 'office', note: 'A 27 inch main screen ahead and a 24 inch reference screen to the right.',
+      desk: { deskSize: '1600x800' }, screens: { ...row({ dist: 500, wrap: 30, centreOn: '0' }), count: 2, list: [s(27), s(24)] },
+      objects: [kb('kb', 'kb-lowprofile'), obj('ms', 'mouse', 'mouse-standard', 175, 390)], hands: { L: 'kb', R: 'kb' } },
+    { id: 'ultrawide-34', name: '34 inch ultrawide, curved', cat: 'office', note: 'One 21:9 screen with an 1800R curve, a tenkeyless keyboard and a vertical mouse.',
+      desk: { deskSize: '1600x800' }, screens: { ...row({ dist: 560 }), count: 1, list: [s(34, '21:9', { curve: 1800 })] },
+      objects: [kb('kb', 'kb-mech', 'tkl'), obj('ms', 'mouse', 'mouse-vertical', 175, 310)], hands: { L: 'kb', R: 'ms' } },
+    { id: 'superwide-49', name: '49 inch super ultrawide', cat: 'office', note: 'A 32:9 screen with a tight 1000R curve, as wide as two 27 inch screens.',
+      desk: { deskSize: '1800x900' }, screens: { ...row({ dist: 620, bottom: 90 }), count: 1, list: [s(49, '32:9', { curve: 1000 })] },
+      objects: [kb('kb', 'kb-lowprofile'), obj('ms', 'mouse', 'mouse-ergo', 175, 400)], hands: { L: 'kb', R: 'kb' } },
+    { id: 'laptop-screen', name: 'Laptop beside a screen', cat: 'office', note: 'A laptop open to the left as a second screen, with a full keyboard and mouse for the main screen.',
+      desk: { deskSize: '1600x800' }, screens: { ...row({ dist: 520 }), layout: 'custom', count: 2, list: [s(27, '16:9', { x: 520, z: 60, yaw: 0 }), lapDock.scr] },
+      objects: [kb('kb', 'kb-standard'), obj('ms', 'mouse', 'mouse-standard', 175, 390), lapDock.kb], hands: { L: 'kb', R: 'kb' } },
+    { id: 'ergonomic', name: 'Split keyboard and vertical mouse', cat: 'office', note: 'Ergonomic input devices, an in-line document holder, a lamp and a plant.',
+      desk: { deskSize: '1600x800' }, screens: { ...row({ dist: 560, bottom: 120 }), count: 1, list: [s(27)] },
+      objects: [kb('kb', 'kb-split', 'tkl'), obj('ms', 'mouse', 'mouse-vertical', 180, 330), obj('dh', 'doc', 'docholder', 330, 0, { use: 'occasional' }),
+        obj('lp', 'lamp', 'lamp', 520, -640, { use: 'occasional' }), obj('pl', 'stationery', 'plant', 560, 640, { use: 'occasional' })], hands: { L: 'kb', R: 'kb' } },
+    { id: 'portrait-wings', name: 'Developer: portrait wings', cat: 'office', note: 'A 32 inch screen flanked by two 24 inch screens turned to portrait, centres aligned.',
+      desk: { deskSize: '1800x800' }, screens: { ...row({ dist: 560, wrap: 32, align: 'centre', bottom: 90 }), count: 3, list: [P(24), s(32), P(24)] },
+      objects: [kb('kb', 'kb-mech', 'tkl'), obj('ms', 'mouse', 'mouse-standard', 175, 310), obj('mg', 'stationery', 'mug', 330, -560, { use: 'occasional' })], hands: { L: 'kb', R: 'kb' } },
+
+    /* ---- specialist ---- */
+    { id: 'trading-3x2', name: 'Trading desk, three over three', cat: 'specialist', note: 'Six 24 inch screens in two tiers, the upper row tipped down towards the user.',
+      desk: { deskSize: '1800x900' }, screens: { ...row({ dist: 600, wrap: 22, bottom: 80, stackGap: 20, stackTilt: -10 }), layout: 'tiers', cols: 3, count: 6, list: [s(24), s(24), s(24), s(24), s(24), s(24)] },
+      objects: [kb('kb', 'kb-standard'), obj('ms', 'mouse', 'mouse-standard', 175, 390), obj('ph', 'phone', 'phone-ip', 300, -560, { use: 'occasional' }), obj('hs', 'headset', 'headset-stand', 380, 620, { use: 'occasional' })], hands: { L: 'kb', R: 'kb' } },
+    { id: 'cad-review', name: 'CAD and drawing review', cat: 'specialist', note: 'A 32 inch main screen and a 24 inch portrait screen for drawings, with an A3 sheet and a lamp.',
+      desk: { deskSize: '1800x900' }, screens: { ...row({ dist: 580, wrap: 30, centreOn: '0', bottom: 90 }), count: 2, list: [s(32), P(24)] },
+      objects: [kb('kb', 'kb-lowprofile'), obj('ms', 'mouse', 'mouse-ergo', 175, 400), obj('a3', 'doc', 'doc-a3', 400, -600, { yaw: 10, use: 'occasional' }), obj('lp', 'lamp', 'lamp', 640, -780, { use: 'occasional' })], hands: { L: 'kb', R: 'ms' } },
+    { id: 'edit-stacked', name: 'Editing suite, stacked', cat: 'specialist', note: 'A curved 34 inch ultrawide with a 27 inch screen above it, a trackpad and a headset.',
+      desk: { deskSize: '1600x800' }, screens: { ...row({ dist: 560, bottom: 80, stackGap: 20, stackTilt: -14 }), layout: 'stack', count: 2, list: [s(34, '21:9', { curve: 1800 }), s(27)] },
+      objects: [kb('kb', 'kb-lowprofile', 'tkl'), obj('tp', 'trackpad', 'trackpad', 175, 330), obj('hs', 'headset', 'headset-flat', 380, -560, { use: 'occasional' })], hands: { L: 'kb', R: 'tp' } },
+    { id: 'monitor-2x2', name: 'Monitoring wall, two over two', cat: 'specialist', note: 'Four 32 inch screens in a square for camera feeds, with a desk microphone and a conference phone.',
+      desk: { deskSize: '1800x900' }, screens: { ...row({ dist: 680, wrap: 20, bottom: 60, stackGap: 15, stackTilt: -8 }), layout: 'tiers', cols: 2, count: 4, list: [s(32), s(32), s(32), s(32)] },
+      objects: [kb('kb', 'kb-standard', 'tkl'), obj('ms', 'mouse', 'mouse-standard', 175, 310), obj('mc', 'mic', 'mic-desk', 320, -380, { use: 'occasional' }), obj('cp', 'confphone', 'phone-conf', 420, 560, { use: 'occasional' })], hands: { L: 'kb', R: 'kb' } },
+
+    /* ---- operations and control ---- */
+    { id: 'control-console', name: 'Control room console', cat: 'operations', note: 'Three 27 inch screens on a closed console, a sealed keyboard, a console trackball, phone and microphone.',
+      desk: { deskSize: '1800x900', deskStyle: 'console' }, screens: { ...row({ dist: 560, wrap: 25 }), count: 3, list: [s(27), s(27), s(27)] },
+      objects: [kb('kb', 'kb-rugged'), obj('tb', 'tbFinger', 'tb-panel', 190, 380), obj('ph', 'phone', 'phone-desk', 330, -600, { use: 'occasional' }), obj('mc', 'mic', 'mic-desk', 360, 600, { use: 'occasional' })], hands: { L: 'kb', R: 'tb' } },
+    { id: 'rpas-desk', name: 'RPAS pilot station on a desk', cat: 'operations', note: 'Four 24 inch screens in two rows, a HOTAS stick and throttle either side of a compact keyboard.',
+      desk: { deskSize: '1800x900' }, screens: { ...row({ dist: 600, wrap: 18, bottom: 70, stackGap: 15, stackTilt: -10 }), layout: 'tiers', cols: 2, count: 4, list: [s(24), s(24), s(24), s(24)] },
+      objects: [kb('kb', 'kb-rugged', 'compact'), obj('tb', 'tbFinger', 'tb-panel', 330, 0, { use: 'occasional' }), obj('st', 'stick', 'stick-hotas', 220, 470), obj('th', 'throttle', 'throttle-hotas', 220, -450)], hands: { L: 'th', R: 'st' } },
+    { id: 'ops-4x3', name: 'Operator console, 4:3 screens', cat: 'operations', note: 'Three 4:3 screens as on many naval and air defence consoles, a finger trackball and a boom headset.',
+      desk: { deskSize: '1600x800', deskStyle: 'console' }, screens: { ...row({ dist: 520, wrap: 28, bottom: 110 }), count: 3, list: [s(21.3, '4:3'), s(21.3, '4:3'), s(21.3, '4:3')] },
+      objects: [kb('kb', 'kb-rugged'), obj('tb', 'tbFinger', 'tb-finger', 180, 380), obj('hs', 'headset', 'headset-flat', 360, -560, { use: 'occasional' })], hands: { L: 'kb', R: 'tb' } },
+    { id: 'eight-screens', name: 'Eight-screen operations position', cat: 'operations', note: 'The most the tool rates at one position: two rows of four 24 inch screens on a 2 m desk.',
+      desk: { deskSize: '2000x1000' }, screens: { ...row({ dist: 700, wrap: 16, gap: 8, bottom: 60, stackGap: 15, stackTilt: -10 }), layout: 'tiers', cols: 4, count: 8, list: Array.from({ length: 8 }, () => s(24)) },
+      objects: [kb('kb', 'kb-standard'), obj('ms', 'mouse', 'mouse-standard', 175, 390), obj('ph', 'phone', 'phone-ip', 320, -640, { use: 'occasional' }), obj('hs', 'headset', 'headset-stand', 380, 680, { use: 'occasional' })], hands: { L: 'kb', R: 'kb' } },
+
+    /* ---- deployed and compact ---- */
+    { id: 'field-laptop', name: 'Deployed laptop', cat: 'deployed', note: 'A 14 inch laptop alone on a small table, with a mouse and a notebook.',
+      desk: { deskSize: '1200x600' }, screens: { ...row({ dist: lapField.scr.x }), count: 1, list: [{ ...lapField.scr, x: 450, z: 0 }] },
+      objects: [lapField.kb, obj('ms', 'mouse', 'mouse-compact', 200, 300), obj('nb', 'doc', 'notebook', 260, -330, { yaw: 8, use: 'occasional' })], hands: { L: 'lt', R: 'lt' } },
+    { id: 'laptop-portable', name: 'Laptop with a portable screen', cat: 'deployed', note: 'A 14 inch laptop with a 15 inch portable screen standing low beside it, as carried for deployed work.',
+      desk: { deskSize: '1200x800' }, screens: { ...row({ dist: 450 }), layout: 'custom', count: 2, list: [lapPort.scr, s(15, '16:9', { x: 380, z: 330, yaw: 20, tilt: 15, dy: -70 })] },
+      objects: [lapPort.kb, obj('ms', 'mouse', 'mouse-compact', 200, 230)], hands: { L: 'lt', R: 'lt' } }
+  ];
+  const BY = Object.fromEntries(LIST.map(x => [x.id, x]));
+  const get = id => BY[id] ? JSON.parse(JSON.stringify(BY[id])) : null;
+  const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  function describe(x) {
+    const SC = x.screens, c = SC.count, lay = c === 1 ? '' : { row: 'side by side', stack: 'stacked', tiers: `in rows of ${SC.cols || 3}`, custom: 'placed freely' }[SC.layout] || '';
+    const inputs = x.objects.filter(o => ['keyboard', 'mouse', 'tbThumb', 'tbFinger', 'trackpad', 'stick', 'throttle', 'wheel'].includes(o.type)).length;
+    return `${n(c, 'screen')}${lay ? ' ' + lay : ''} · ${n(inputs, 'input device')}${x.objects.length > inputs ? ` · ${x.objects.length - inputs} more` : ''}`;
+  }
+  // problems with a setup, given the tool's tables: { sizes: [inches], aspects: { '16:9': ... }, models: HFE_PROPS.MODELS,
+  // deskSizes: ['WxD', ...], maxScreens }
+  function check(x, ctx) {
+    const out = [], SC = x.screens || {}, ids = new Set();
+    if (!x.id || !x.name || !CATS.some(([k]) => k === x.cat)) out.push('id, name or category missing');
+    if (!(SC.count >= 1 && SC.count <= ctx.maxScreens)) out.push(`screen count ${SC.count}`);
+    if (!['row', 'stack', 'tiers', 'custom'].includes(SC.layout)) out.push(`arrangement ${SC.layout}`);
+    if (SC.layout === 'tiers' && !(SC.cols >= 1 && SC.cols <= SC.count)) out.push(`screens per row ${SC.cols}`);
+    if (!Array.isArray(SC.list) || SC.list.length < SC.count) out.push('fewer screens listed than the count');
+    for (const sc of (SC.list || []).slice(0, SC.count)) {
+      if (!ctx.sizes.includes(sc.size)) out.push(`screen size ${sc.size}`);
+      if (!ctx.aspects[sc.aspect]) out.push(`aspect ${sc.aspect}`);
+    }
+    if (x.desk && !ctx.deskSizes.includes(x.desk.deskSize)) out.push(`desk size ${x.desk.deskSize}`);
+    const [dw, dd] = ((x.desk && x.desk.deskSize) || '1600x800').split('x').map(Number);
+    for (const o of x.objects || []) {
+      if (ids.has(o.id)) out.push(`object id ${o.id} repeated`); ids.add(o.id);
+      const m = ctx.models[o.model];
+      if (!m || m.type !== o.type) out.push(`object ${o.id}: model ${o.model} is not a ${o.type}`);
+      if (!(o.x > 0 && o.x < dd && Math.abs(o.z) < dw / 2)) out.push(`object ${o.id} off the desk`);
+    }
+    for (const h of ['L', 'R']) if (!x.hands || (x.hands[h] && !ids.has(x.hands[h]))) out.push(`${h} hand uses a missing object`);
+    return out;
+  }
+  return { FORMAT, CATS, LIST, get, describe, check };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SETUPS;
+
 
 /* ---------------- state ---------------- */
 // up to eight screens a position (ENV-11): the four of a typical array plus the bolt-on and outboard displays that new
@@ -5004,40 +5320,54 @@ function layoutScreens(W, deskY) {
     return o;
   });
   const edge = (s, side) => ({ x: s.cx + side * s.c * pdir(s.psi).x + s.s * pnrm(s.psi).x, z: s.cz + side * s.c * pdir(s.psi).z + s.s * pnrm(s.psi).z });
+  // a row of screens side by side, wrapped round the user (the whole array, or one row of a tiered array); returns the
+  // index in the row of the screen the heights are referred to
+  const placeRow = (L, centreOn) => {
+    const m = L.length, wr = rad(SC.wrap), g = SC.gap; let b, ref;
+    if (centreOn === 'array' && m % 2 === 0) {
+      b = m / 2; const s = L[b]; s.psi = -wr / 2;
+      s.cx = SC.dist + s.c * pdir(s.psi).x - s.s * pnrm(s.psi).x; s.cz = g / 2 + s.c * pdir(s.psi).z - s.s * pnrm(s.psi).z;
+      ref = b - 1;
+    } else {
+      b = centreOn === 'array' ? (m - 1) / 2 : clamp(+centreOn || 0, 0, m - 1);
+      L[b].psi = 0; L[b].cx = SC.dist; L[b].cz = 0; ref = b;
+    }
+    for (let j = b + 1; j < m; j++) {
+      const p = L[j - 1], e = edge(p, 1), q = L[j]; q.psi = p.psi - wr;
+      const J = { x: e.x + g * pdir(p.psi).x, z: e.z + g * pdir(p.psi).z };
+      q.cx = J.x + q.c * pdir(q.psi).x - q.s * pnrm(q.psi).x; q.cz = J.z + q.c * pdir(q.psi).z - q.s * pnrm(q.psi).z;
+    }
+    for (let j = b - 1; j >= 0; j--) {
+      const p = L[j + 1], e = edge(p, -1), q = L[j]; q.psi = p.psi + wr;
+      const J = { x: e.x - g * pdir(p.psi).x, z: e.z - g * pdir(p.psi).z };
+      q.cx = J.x - q.c * pdir(q.psi).x - q.s * pnrm(q.psi).x; q.cz = J.z - q.c * pdir(q.psi).z - q.s * pnrm(q.psi).z;
+    }
+    return ref;
+  };
+  // tiers: rows of cols screens, the first row at the bottom, each row centred on the user (SCN-09)
+  const cols = clamp(SC.cols | 0 || 3, 1, n), rows = [];
+  if (layout === 'tiers') for (let k = 0; k < n; k += cols) rows.push(list.slice(k, k + cols));
   let primary = 0;
   if (layout === 'custom') {
     list.forEach(s => { s.psi = rad(s.src.yaw || 0); s.cx = +s.src.x; s.cz = +s.src.z; });
   } else if (layout === 'stack') {
     list.forEach(s => { s.psi = 0; s.cx = SC.dist; s.cz = 0; });
-  } else {
-    const wr = rad(SC.wrap), g = SC.gap; let b;
-    if (SC.centreOn === 'array' && n % 2 === 0) {
-      b = n / 2; const s = list[b]; s.psi = -wr / 2;
-      s.cx = SC.dist + s.c * pdir(s.psi).x - s.s * pnrm(s.psi).x; s.cz = g / 2 + s.c * pdir(s.psi).z - s.s * pnrm(s.psi).z;
-      primary = b - 1;
-    } else {
-      b = SC.centreOn === 'array' ? (n - 1) / 2 : clamp(+SC.centreOn || 0, 0, n - 1);
-      list[b].psi = 0; list[b].cx = SC.dist; list[b].cz = 0; primary = b;
-    }
-    for (let j = b + 1; j < n; j++) {
-      const p = list[j - 1], e = edge(p, 1), q = list[j]; q.psi = p.psi - wr;
-      const J = { x: e.x + g * pdir(p.psi).x, z: e.z + g * pdir(p.psi).z };
-      q.cx = J.x + q.c * pdir(q.psi).x - q.s * pnrm(q.psi).x; q.cz = J.z + q.c * pdir(q.psi).z - q.s * pnrm(q.psi).z;
-    }
-    for (let j = b - 1; j >= 0; j--) {
-      const p = list[j + 1], e = edge(p, -1), q = list[j]; q.psi = p.psi + wr;
-      const J = { x: e.x - g * pdir(p.psi).x, z: e.z - g * pdir(p.psi).z };
-      q.cx = J.x - q.c * pdir(q.psi).x - q.s * pnrm(q.psi).x; q.cz = J.z - q.c * pdir(q.psi).z - q.s * pnrm(q.psi).z;
-    }
-  }
+  } else if (layout === 'tiers') {
+    rows.forEach((L, r) => { const k = placeRow(L, 'array'); if (!r) primary = k; });
+  } else primary = placeRow(list, SC.centreOn);
   // heights
   const base = deskY + SC.bottom;
-  if (layout === 'stack') {
+  if (layout === 'stack' || layout === 'tiers') {
+    // each screen (stack) or row (tiers) stands on the one below; upper ones take the upper tilt unless they have their own
     let bottom = base;
-    list.forEach((s, k) => {
-      if (k > 0 && (s.src.tilt == null || s.src.tilt === '')) s.tiltR = rad(SC.stackTilt);
-      s.cy = bottom + (s.h / 2) * Math.cos(s.tiltR) + (+s.src.dy || 0);
-      bottom = s.cy + (s.h / 2) * Math.cos(s.tiltR) + SC.stackGap;
+    (layout === 'stack' ? list.map(s => [s]) : rows).forEach((L, k) => {
+      let top = -Infinity;
+      for (const s of L) {
+        if (k > 0 && (s.src.tilt == null || s.src.tilt === '')) s.tiltR = rad(SC.stackTilt);
+        s.cy = bottom + (s.h / 2) * Math.cos(s.tiltR) + (+s.src.dy || 0);
+        top = Math.max(top, s.cy + (s.h / 2) * Math.cos(s.tiltR));
+      }
+      bottom = top + SC.stackGap;
     });
   } else {
     const ref = list[primary];
@@ -7995,6 +8325,13 @@ function evaluate(R, W, G, M) {
   if (offSeat(W) !== 'prone') for (const ob of R.objects) {
     const o = W.objects.find(x => x.id === ob.id), name = objName(o, W.objects);
     let status, text;
+    if (o.use === 'none') {
+      // not reached for from the seat (a filing cabinet, lockers, an extinguisher): the distance is shown, not rated
+      rows.push({ key: 'obj#' + o.id, base: null, group: 'Desk objects', name: `${name}, reach (not used from the seat)`, status: 'info',
+        text: ob.dm <= 0 ? 'Within maximum reach' : `${fmt(ob.dm)} mm beyond maximum`, v: ob.dm, gtxt: 'Not rated', atxt: 'Not rated',
+        note: 'Set its use to Occasional or Frequent to rate its reach from the seat.' });
+      continue;
+    }
     if (o.use === 'occasional') { status = ob.dm <= 0 ? 'ok' : ob.dm <= 100 ? 'warn' : 'bad'; }
     else { status = ob.zone === 'normal' ? 'ok' : ob.zone === 'max' ? 'warn' : 'bad'; }
     text = ob.zone === 'normal' ? 'Normal zone' : ob.zone === 'max' ? 'Maximum zone' : `${fmt(ob.dm)} mm beyond maximum`;
@@ -8311,7 +8648,7 @@ function makeMats() {
     metal: std('--metal', { metalness: 0.5, roughness: 0.4 }), screen: std('--screen', { roughness: 0.3, side: THREE.DoubleSide }), frame: std('--frame', { side: THREE.DoubleSide }),
     kb: std('--kb'), device: std('--device', { roughness: 0.45 }), ball: std('--ball', { roughness: 0.25, metalness: 0.1 }), paper: std('--paper', { roughness: 0.9 }),
     glass: std('--panel-glass', { transparent: true, opacity: 0.28, depthWrite: false }),
-    eye: std('--accent'), shoe: std('--shoe', { roughness: 0.55 }),
+    eye: std('--accent'), shoe: std('--shoe', { roughness: 0.7 }), sole: std('--sole', { roughness: 0.85 }), lace: std('--lace', { roughness: 0.8 }),
     wire: new THREE.LineBasicMaterial({ color: col('--wire'), transparent: true, opacity: 0.85 }),
     ghost: std('--mk', { transparent: true, opacity: 0.2, depthWrite: false }), bone: std('--bone', { roughness: 0.7 }), link: new THREE.MeshBasicMaterial({ color: col('--accent') }),
     dim: new THREE.LineBasicMaterial({ color: col('--dim'), depthTest: false, transparent: true }),
@@ -9274,15 +9611,17 @@ const BODY = (() => {
         foot: L(jA, qFt, new V(M.footlength / (fx1 - fx0), M.lateralmalleolusheight / (jA.y - fy0), M.footbreadthhorizontal / (fz1 - fz0))),
       };
       // the foot's envelope in its (scaled) frame, station by station along its length, for the shoe last
-      { const ft = limbs[k].foot, NS = 14, st = Array.from({ length: NS }, () => ({ z0: 1e9, z1: -1e9, y1: -1e9 })), l = new V();
+      { const ft = limbs[k].foot, NS = 14, st = Array.from({ length: NS }, () => ({ z0: 1e9, z1: -1e9, y1: -1e9, s0: 1e9, s1: -1e9 })), l = new V();
         const x0 = (fx0 - jA.x) * ft.s.x, x1 = (fx1 - jA.x) * ft.s.x;
         for (let v = 0; v < nv; v++) {
           if (!footB.test(D.bones[dom[v]])) continue;
           l.set(P[3 * v], P[3 * v + 1], P[3 * v + 2]).sub(jA).multiply(ft.s);
           const i = clamp(Math.floor((l.x - x0) / (x1 - x0) * NS), 0, NS - 1), e = st[i];
           e.z0 = Math.min(e.z0, l.z); e.z1 = Math.max(e.z1, l.z); e.y1 = Math.max(e.y1, l.y);
+          if (l.y < 15 - M.lateralmalleolusheight) { e.s0 = Math.min(e.s0, l.z); e.s1 = Math.max(e.s1, l.z); }   // the footprint: the sole's band
         }
-        ft.env = { x0, x1, st: st.map((e, i) => { const n = [st[i - 1], e, st[i + 1]].filter(Boolean); return { z0: Math.min(...n.map(q => q.z0)), z1: Math.max(...n.map(q => q.z1)), y1: Math.max(...n.map(q => q.y1)) }; }) };
+        for (const e of st) if (e.s1 < e.s0) { e.s0 = e.z0; e.s1 = e.z1; }
+        ft.env = { x0, x1, st: st.map((e, i) => { const n = [st[i - 1], e, st[i + 1]].filter(Boolean); return { z0: Math.min(...n.map(q => q.z0)), z1: Math.max(...n.map(q => q.z1)), y1: Math.max(...n.map(q => q.y1)), r1: e.y1, s0: Math.min(...n.map(q => q.s0)), s1: Math.max(...n.map(q => q.s1)) }; }) };
       }
       // the ball of the foot (the toes' hinge) in the foot's (scaled) frame
       if (D.joints.includes('ball' + k)) limbs[k].foot.ball = J('ball' + k).clone().sub(jA).multiply(limbs[k].foot.s);
@@ -9592,7 +9931,8 @@ const BODY = (() => {
     }
     R.push({ ...secs[secs.length - 1] });
     const pos = [], idx = [], n = R.length;
-    for (const r of R) for (let j = 0; j < seg; j++) { const t = j / seg * Math.PI * 2; pos.push(r.x, r.y + sp(Math.cos(t), e) * r.a, r.z + sp(Math.sin(t), e) * r.b); }
+    const [eT, eB] = Array.isArray(e) ? e : [e, e];   // the section's squareness over and under its middle
+    for (const r of R) for (let j = 0; j < seg; j++) { const t = j / seg * Math.PI * 2, c = Math.cos(t), ee = c >= 0 ? eT : eB; pos.push(r.x, r.y + sp(c, ee) * r.a, r.z + sp(Math.sin(t), ee) * r.b); }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg, c = (i + 1) * seg + j, d = (i + 1) * seg + (j + 1) % seg; idx.push(a, b, c, b, d, c); }
     const cb = pos.length / 3; pos.push(R[0].x, R[0].y, R[0].z); const ct = pos.length / 3; pos.push(R[n - 1].x, R[n - 1].y, R[n - 1].z);
     for (let j = 0; j < seg; j++) { idx.push(cb, (j + 1) % seg, j); idx.push(ct, (n - 1) * seg + j, (n - 1) * seg + (j + 1) % seg); }
@@ -9602,17 +9942,38 @@ const BODY = (() => {
     return { pos, idx, lines };
   }
   function shoeParts(M, F, k, sh) {
-    // the last follows the foot's envelope with an allowance; the sole is a flat slab of three quarters of the shoe allowance
-    const Hm = M.lateralmalleolusheight, env = F.limbs[k].foot.env, NS = env.st.length, solT = 0.75 * sh, yb = -Hm - sh + solT;
-    const len = env.x1 - env.x0, up = [], so = [];
-    for (let i = -1; i <= NS; i++) {
-      const e = env.st[clamp(i, 0, NS - 1)], end = i < 0 || i === NS, x = i < 0 ? env.x0 - 10 : i === NS ? env.x1 + 14 : env.x0 + (i + 0.5) / NS * len;
-      const taper = end ? (i < 0 ? 0.55 : 0.4) : 1, top = Math.min(e.y1 + 7, 0.25 * Hm) , h = Math.max(top - yb, 10) * (end ? 0.75 : 1);
-      const zc = 0.5 * (e.z0 + e.z1), b = (0.5 * (e.z1 - e.z0) + 8) * taper;
-      up.push({ x, y: yb + h / 2 - (end ? 0 : 0), a: h / 2, b, z: zc });
-      so.push({ x: x + (i < 0 ? -2 : i === NS ? 3 : 0), y: yb - solT / 2 + (i >= NS - 2 ? (i - NS + 3) * 3 : 0), a: solT / 2, b: b + 3, z: zc });
-    }
-    return [['shoe', loftX(up, 3)], ['sole', loftX(so, 4)]];
+    // a slim trainer around the foot: an upper that follows the foot's envelope with a few mm of allowance, a collar below
+    // the ankle bones that rises to a tongue over the instep, a lace panel, and a midsole from the floor to just under the
+    // foot, with a rounded heel and toe spring. The sole meets the floor at the shoe allowance `sh` (the foot's sole is at
+    // -Hm in this frame).
+    const Hm = M.lateralmalleolusheight, env = F.limbs[k].foot.env, NS = env.st.length, len = env.x1 - env.x0;
+    const floor = -Hm - sh, mTop = -Hm - Math.min(3, 0.3 * sh), uBot = -Hm - Math.min(12, 0.7 * sh);
+    const ss = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const spring = t => t > 0.8 ? Math.pow((t - 0.8) / 0.29, 2) * Math.min(10, 0.04 * len) : 0;   // the toe lifts off the floor
+    const heelLift = t => t < 0.04 ? Math.pow((0.04 - t) / 0.1, 2) * 6 : 0;                         // a rounded heel edge
+    // the collar's height over the foot's sole: high at the heel, under the ankle bones, then up to the tongue
+    const collar = (t, foot) => t < 0.3 ? Hm * (0.76 - 0.18 * ss(t / 0.3)) - Hm : t < 0.5 ? (Hm * 0.58 - Hm) + ss((t - 0.3) / 0.2) * (foot - (Hm * 0.58 - Hm)) : foot;
+    // stations along the foot: two rounding the heel, NS along the foot, three rounding the toe
+    const S = [[-0.05, 0.62, 0.8], [-0.02, 0.9, 0.95], ...env.st.map((e, i) => [(i + 0.5) / NS, 1, 1]), [1.02, 0.93, 0.85], [1.045, 0.8, 0.7], [1.07, 0.58, 0.55], [1.09, 0.28, 0.4]];
+    const rows = S.map(([t, wT, hT]) => {
+      const e = env.st[clamp(Math.floor(t * NS), 0, NS - 1)], foot = (t > 0.55 ? e.r1 : e.y1) + 6.5;
+      return { t, wT, hT, e, x: env.x0 + t * len, top: Math.min(foot, collar(t, foot)) };
+    });
+    const tops = rows.map((r, i) => (rows[Math.max(i - 1, 0)].top + 2 * r.top + rows[Math.min(i + 1, rows.length - 1)].top) / 4);
+    const up = [], so = [], laces = [];
+    rows.forEach(({ t, wT, hT, e, x }, i) => {
+      const lift = spring(t), zc = 0.5 * (e.z0 + e.z1), half = Math.max(0.5 * (e.z1 - e.z0), 0.5 * (e.s1 - e.s0)) + 4;
+      const bot = uBot + lift, top = bot + Math.max((tops[i] - bot) * hT, 8);
+      up.push({ x, y: 0.5 * (bot + top), a: 0.5 * (top - bot), b: half * wT, z: zc });
+      const wrap = t > 0.96 ? Math.min(1, (t - 0.96) / 0.1) * Math.min(12, 0.5 * sh) : t < 0 ? Math.min(6, 0.25 * sh) : 0;   // rubber up round the toe and heel
+      const mt = mTop + lift + wrap, mb = floor + lift + heelLift(t), sb = (Math.max(0.5 * (e.s1 - e.s0) + 6, half) + 2) * (t < 0 || t > 1 ? Math.min(1, wT + 0.1) : 1);
+      so.push({ x: x + (t < 0 ? -2.5 : t > 1 ? 2 : 0), y: 0.5 * (mt + mb), a: Math.max(0.5 * (mt - mb), 0.4), b: sb, z: zc });
+      // laces: short bars across the instep, sitting on the upper
+      if (t > 0.4 && t < 0.72) laces.push(loftX([0, 1].map(d => ({ x: x - 2 + 4 * d, y: top + 0.4, a: 1.6, b: 0.3 * half, z: zc })), [2, 2], 1, 12, 6));
+    });
+    const lace = laces.length ? { pos: [], idx: [], lines: [] } : null;
+    for (const L of laces) { const o = lace.pos.length / 3; lace.pos.push(...L.pos); lace.idx.push(...L.idx.map(q => q + o)); lace.lines.push(...L.lines); }
+    return [['shoe', loftX(up, [2.5, 4]), 'upper'], ['sole', loftX(so, [6, 3]), 'sole'], ...(lace ? [['shoe', lace, 'lace']] : [])];
   }
 
   /* ---------- kit: clothing and equipment draped over the skin (catalogue in core/kit.js) ---------- */
@@ -10504,11 +10865,11 @@ const BODY = (() => {
     // shoes, in each foot's frame
     for (const k of sh > 0 && !(foot && KIT.items[foot].mesh && CL.items[KIT.items[foot].mesh]) ? ['L', 'R'] : []) {
       const f = sk.fr['foot' + k], m = new THREE.Matrix4().compose(f.o, f.q, new V(1, 1, 1));
-      for (const [part, P] of shoeParts(M, F, k, sh)) {
+      for (const [part, P, look] of shoeParts(M, F, k, sh)) {
         const geo = new THREE.BufferGeometry();
         if (mode === 'wire') { geo.setAttribute('position', new THREE.Float32BufferAttribute(P.lines, 3)); geo.applyMatrix4(m); const l = new THREE.LineSegments(geo, mats.wire); l.userData.node = 'man.foot' + k; g.add(l); continue; }
         geo.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3)); geo.setIndex(P.idx); geo.applyMatrix4(m); geo.computeVertexNormals(); geo.computeBoundingSphere();
-        const o = new THREE.Mesh(geo, see ? mats.ghost : part === 'sole' ? (mats.kb || mats.shoe) : shoeMat); o.userData.part = part; o.userData.node = foot ? 'man.kit.' + foot : 'man.foot' + k; g.add(o);
+        const o = new THREE.Mesh(geo, see ? mats.ghost : part === 'sole' ? (mats.sole || mats.kb || mats.shoe) : look === 'lace' ? (mats.lace || shoeMat) : shoeMat); o.userData.part = part; o.userData.node = foot ? 'man.kit.' + foot : 'man.foot' + k; g.add(o);
       }
     }
     if (mode === 'bones') {
@@ -10612,6 +10973,7 @@ function buildScreen(g, s, deskY, node) {
     grp.add(box(130, 130, 12, MATS.metal, 0, 0, -dep - 156));
   }
   g.add(grp);
+  if (mt === 'deskArm') buildDeskArm(g, s, deskY, dep);
   if (mt === 'laptop') {
     // the base: hinged at the lid's bottom edge, keyboard deck and touchpad; the keys are the keyboard item on it
     const B = laptopBase(s), bg = new THREE.Group(); bg.position.copy(B.hinge); bg.rotation.y = s.psi;
@@ -10635,6 +10997,21 @@ function buildStand(g, s, deskY, x0) {
   const px = x0 != null ? x0 : back.x + 15;
   g.add(box(36, Math.max(yb - deskY, 10), 70, MATS.metal, px, (yb + deskY) / 2, s.cz));
   g.add(box(210, 10, 240, MATS.metal, px + 25, deskY + 5, s.cz));
+}
+// a gas-spring monitor arm: a clamp and post at the back edge of the desk (or behind the display where that is nearer the
+// user), and two links from the post to the VESA plate on the back of the display, elbow out to the side
+function buildDeskArm(g, s, deskY, dep) {
+  const vesa = s.P.centre.clone().addScaledVector(s.P.normal, -dep - 12);
+  const px = Math.min(S.ws.deskStyle === 'none' ? Infinity : S.ws.deskDepth - 45, vesa.x + 160), pz = s.cz;
+  const y = Math.max(vesa.y, deskY + 120), postTop = y + 60;
+  g.add(box(70, 14, 70, MATS.metal, px, deskY + 7, pz));
+  g.add(box(70, 60, 14, MATS.metal, px, deskY - 25, pz - 28));
+  g.add(limb(new V3(px, deskY + 14, pz), new V3(px, postTop, pz), 17, 17, MATS.metal));
+  const a = new V3(px, y, pz), b = vesa.clone(), span = Math.hypot(b.x - a.x, b.z - a.z), l = Math.max(span * 0.6, 160);
+  const mid = a.clone().lerp(b, 0.5), side = span > 1 ? new V3(-(b.z - a.z) / span, 0, (b.x - a.x) / span) : new V3(0, 0, 1);
+  const elbow = mid.addScaledVector(side, (s.cz >= 0 ? 1 : -1) * Math.sqrt(Math.max(l * l - span * span / 4, 0)));
+  g.add(limb(a, elbow, 15, 15, MATS.metal)); g.add(limb(elbow, b, 13, 13, MATS.metal));
+  const plate = box(10, 100, 100, MATS.metal, 0, 0, 0); plate.position.copy(vesa); plate.rotation.y = s.psi; g.add(plate);
 }
 // geometry helpers and materials handed to the model library (core/props.js)
 const PROP_MAT = new Map();
@@ -10871,7 +11248,7 @@ function buildAnnotations(M, G, R, W, rows) {
   }
   annNode = 'ann.checks.feet';
   if (R.footGap > 1) tag(`${fmt(R.footGap)} mm gap`, 'bad', new V3(G.A.x + 120, G.floorY + 40, z), 'Feet');
-  let ti = 0; G.objs.forEach(ob => { const r = rows.find(x => x.key === 'obj#' + ob.o.id); annNode = 'ann.checks.obj-' + ob.o.id; if (r && r.status !== 'ok') tag(r.status === 'bad' ? 'out of reach' : 'max zone', r.status, ob.reachPt.clone().add(new V3(0, 70 + 34 * ti++, 0)), objName(ob.o, W.objects)); });
+  let ti = 0; G.objs.forEach(ob => { const r = rows.find(x => x.key === 'obj#' + ob.o.id); annNode = 'ann.checks.obj-' + ob.o.id; if (r && r.status !== 'ok' && r.status !== 'info') tag(r.status === 'bad' ? 'out of reach' : 'max zone', r.status, ob.reachPt.clone().add(new V3(0, 70 + 34 * ti++, 0)), objName(ob.o, W.objects)); });
 }
 
 /* ---------------- cameras ---------------- */
@@ -11217,7 +11594,7 @@ function syncWsControls() {
     $('#mdl-clear').hidden = !m || m.from === 'site'; $('#mdl-show').hidden = !m; $('#mdl-load').hidden = siteModelsAvailable() && SITE_MODELS.includes(W.chair) && st !== 'failed'; $('#mdl-show').setAttribute('aria-pressed', String(!!S.showModel)); $('#mdl-show').textContent = S.showModel ? 'Hide model' : 'Show model'; }
   const SC = W.screens, n = SC.count;
   const scr = SC.list.slice(0, n).map(s => `${s.size}″ ${s.aspect}${s.orient === 'portrait' ? ' portrait' : ''}${+s.curve ? ' ' + s.curve + 'R' : ''}`);
-  const lay = { row: 'side by side', stack: 'stacked', custom: 'custom positions' }[SC.layout];
+  const lay = { row: 'side by side', stack: 'stacked', tiers: `in rows of ${SC.cols || 3}`, custom: 'custom positions' }[SC.layout];
   const objs = W.objects.map(o => objName(o, W.objects) + (o.type === 'keyboard' ? ` (${KB[o.kb].label.toLowerCase()})` : ''));
   const hand = s => { const o = W.objects.find(x => x.id === W.hands[s]); return o ? objName(o, W.objects).toLowerCase() : 'resting'; };
   $('#layout-sum').innerHTML = `<b>${n} screen${n > 1 ? 's' : ''}</b>${n > 1 ? ', ' + lay : ''}: ${esc(scr.join(', '))}<br><b>Desk:</b> ${esc(objs.join(', ') || 'nothing')}<br><b>Hands:</b> left on ${esc(hand('L'))}, right on ${esc(hand('R'))}`;
@@ -11245,82 +11622,262 @@ function propTiles() {
   if (!any) h += `<p class="help">No model matches “${esc(propQ)}”.</p>`;
   return h;
 }
-function openCfg(step) { cfgStep = step || 'screens'; $('#cfg').hidden = false; renderCfg(); setTimeout(() => { const f = $('#cfg-form select, #cfg-form button, #cfg-form input'); f && f.focus(); }, 0); }
+// The layout dialog: 1. Setups (a gallery of whole setups, core/desk_setups.js, and the user's own), 2. Screens (the array,
+// then one screen at a time), 3. Desk objects (the work surface, the model library, then one object at a time). The plan
+// and front views beside the form pick a screen or object; docked, the dialog sits beside the 3D view (SCN-09).
+let cfgScr = 0, cfgObj = null, cfgUndo = null, cfgLastSetup = null;
+const CFG_STEPS = ['setups', 'screens', 'objects'], CFG_NEXT = { setups: 'Next: screens', screens: 'Next: desk objects', objects: 'Done' };
+function cfgDocked() { let v = null; try { v = localStorage.getItem('hfe-cfg-dock'); } catch { /* storage blocked */ } return v == null ? innerWidth >= 1400 : v === '1'; }
+function setCfgDock(on) { try { localStorage.setItem('hfe-cfg-dock', on ? '1' : '0'); } catch { /* storage blocked */ } $('#cfg').classList.toggle('docked', on); $('#cfg-dock').setAttribute('aria-pressed', String(on)); $('#cfg-dock').textContent = on ? 'Undock' : 'Dock beside 3D view'; renderCfg(); }
+function openCfg(step) {
+  cfgStep = step || 'screens'; const c = $('#cfg'); c.hidden = false; c.classList.toggle('docked', cfgDocked());
+  $('#cfg-dock').setAttribute('aria-pressed', String(cfgDocked())); $('#cfg-dock').textContent = cfgDocked() ? 'Undock' : 'Dock beside 3D view';
+  renderCfg(); setTimeout(() => { const f = $('#cfg-form select, #cfg-form button, #cfg-form input'); f && f.focus(); }, 0);
+}
 function closeCfg() { $('#cfg').hidden = true; $('#open-cfg').focus(); }
 const selOpts = (opts, v) => opts.map(([val, lab]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${lab}</option>`).join('');
 const fNum = (lab, attrs, v, u, id) => `<div class="field"><label for="${id}">${lab}</label><div class="numin"><input type="number" id="${id}" ${attrs} value="${v == null ? '' : v}"><span class="u">${u}</span></div></div>`;
 const fSel = (lab, attrs, opts, v, id) => `<div class="field"><label for="${id}">${lab}</label><select id="${id}" ${attrs}>${selOpts(opts, v)}</select></div>`;
+const scrLabel = s => `${s.size}″${s.aspect !== '16:9' ? ' ' + s.aspect : ''}${s.orient === 'portrait' ? ', portrait' : ''}${+s.curve ? ', ' + s.curve + 'R' : ''}${s.mount ? MOUNT_NOTE[s.mount] || '' : ''}`;
+// arrangement icons: side by side, stacked, rows, custom
+const ARR = [['row', 'Side by side', 'M2 7h6v5H2zM9 7h6v5H9zM16 7h6v5h-6z'], ['stack', 'Stacked', 'M8 2h8v5H8zM8 9h8v5H8z M11 14v5h2v-5z'],
+  ['tiers', 'Rows', 'M2 3h6v5H2zM9 3h6v5H9zM16 3h6v5h-6zM2 10h6v5H2zM9 10h6v5H9zM16 10h6v5h-6z'], ['custom', 'Custom', 'M2 9h7v5H2zM12 4h6v5h-6zM15 12h7v5h-7z']];
+// is the work surface a desk the setups may resize? (the desk environment; other environments keep their console)
+const setupDesk = () => S.env.id === HFE_ENV.DEFAULT;
 function renderCfg() {
+  if ($('#cfg').hidden) return;
+  const docked = $('#cfg').classList.contains('docked');
   $$('#cfg .steps button').forEach(b => b.setAttribute('aria-selected', b.dataset.step === cfgStep));
-  $('#cfg-back').hidden = cfgStep === 'screens';
-  $('#cfg-next').textContent = cfgStep === 'screens' ? 'Next: desk objects' : 'Done';
-  $('#plan-hint').textContent = cfgStep === 'screens' ? (S.ws.screens.layout === 'custom' ? 'Drag screens to move them' : 'Lines show gaze from the eyes to each screen centre') : 'Drag objects to move them';
+  $('#cfg').dataset.step = cfgStep;
+  $('#cfg-back').hidden = cfgStep === 'setups';
+  $('#cfg-next').textContent = CFG_NEXT[cfgStep];
+  $('#cfg-undo').hidden = !cfgUndo;
+  $('#plan-hint').textContent = cfgStep === 'screens' ? (S.ws.screens.layout === 'custom' ? 'Click a screen to edit it; drag to move it' : 'Click a screen to edit it. Lines show gaze from the eyes') : 'Click an object to edit it; drag to move it';
   const W = S.ws, SC = W.screens, f = $('#cfg-form'), pl = $('#cfg .cfg-plan'), keep = [f.scrollTop, pl.scrollTop, f.dataset.step === cfgStep];
-  if (cfgStep === 'screens') {
-    const n = SC.count;
+  let list = '';
+  if (cfgStep === 'setups') f.innerHTML = setupsTab();
+  else if (cfgStep === 'screens') {
+    const n = SC.count; cfgScr = clamp(cfgScr, 0, n - 1);
     let h = `<div class="sec">Array</div><div class="fgrid">`;
-    h += `<div class="field"><label>Number of screens</label><div class="seg" role="group" aria-label="Number of screens">${Array.from({ length: MAX_SCR }, (_, i) => i + 1).map(k => `<button data-sc-count="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</div></div>`;
-    if (n > 1) h += fSel('Arrangement', 'data-s="layout"', [['row', 'Side by side'], ['stack', 'Stacked vertically'], ['custom', 'Custom positions']], SC.layout, 's-layout');
-    if (n > 1 && SC.layout === 'row') {
-      h += fSel('Centre on the user', 'data-s="centreOn"', [['array', 'Whole array'], ...Array.from({ length: n }, (_, i) => [String(i), `Screen ${i + 1}`])], SC.centreOn, 's-centre');
+    h += `<div class="field wide"><label>Number of screens</label><div class="seg" role="group" aria-label="Number of screens">${Array.from({ length: MAX_SCR }, (_, i) => i + 1).map(k => `<button data-sc-count="${k}" aria-pressed="${k === n}">${k}</button>`).join('')}</div></div>`;
+    if (n > 1) h += `<div class="field wide"><label>Arrangement</label><div class="seg arr" role="group" aria-label="Arrangement">${ARR.map(([k, l, d]) => `<button data-layout="${k}" aria-pressed="${SC.layout === k}" title="${l}"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="${d}"/></svg>${l}</button>`).join('')}</div></div>`;
+    h += `</div><div class="fgrid">`;
+    if (n > 1 && SC.layout === 'row') h += fSel('Centre on the user', 'data-s="centreOn"', [['array', 'Whole array'], ...Array.from({ length: n }, (_, i) => [String(i), `Screen ${i + 1}`])], SC.centreOn, 's-centre');
+    if (n > 1 && SC.layout === 'tiers') h += fNum('Screens per row', `data-s="cols" min="1" max="${n}" step="1"`, clamp(SC.cols | 0 || 3, 1, n), '', 's-cols');
+    if (n > 1 && (SC.layout === 'row' || SC.layout === 'tiers')) {
       h += fNum('Angle between neighbours', 'data-s="wrap" min="0" max="60" step="1"', SC.wrap, '°', 's-wrap');
       h += fNum('Gap between screens', 'data-s="gap" min="0" max="300" step="5"', SC.gap, 'mm', 's-gap');
-      h += fSel('Align heights by', 'data-s="align"', [['bottom', 'Bottom edges'], ['centre', 'Centres'], ['top', 'Top edges']], SC.align, 's-align');
     }
-    if (n > 1 && SC.layout === 'stack') {
-      h += fNum('Vertical gap', 'data-s="stackGap" min="0" max="200" step="5"', SC.stackGap, 'mm', 's-sgap');
-      h += fNum('Upper screen tilt', 'data-s="stackTilt" min="-40" max="20" step="1"', SC.stackTilt, '°', 's-stilt');
+    if (n > 1 && SC.layout === 'row') h += fSel('Align heights by', 'data-s="align"', [['bottom', 'Bottom edges'], ['centre', 'Centres'], ['top', 'Top edges']], SC.align, 's-align');
+    if (n > 1 && (SC.layout === 'stack' || SC.layout === 'tiers')) {
+      h += fNum(SC.layout === 'tiers' ? 'Gap between rows' : 'Vertical gap', 'data-s="stackGap" min="0" max="200" step="5"', SC.stackGap, 'mm', 's-sgap');
+      h += fNum(SC.layout === 'tiers' ? 'Upper rows tilt' : 'Upper screen tilt', 'data-s="stackTilt" min="-40" max="20" step="1"', SC.stackTilt, '°', 's-stilt');
     }
-    if (SC.layout !== 'custom' || n === 1) h += fNum(n > 1 && SC.layout === 'row' ? 'Reference screen face from desk edge' : 'Screen face from desk edge', 'data-s="dist" min="100" max="1200" step="5"', SC.dist, 'mm', 's-dist');
+    if (SC.layout !== 'custom' || n === 1) h += fNum(n > 1 && SC.layout !== 'stack' ? 'Reference screen face from desk edge' : 'Screen face from desk edge', 'data-s="dist" min="100" max="1200" step="5"', SC.dist, 'mm', 's-dist');
     h += fNum(n > 1 ? 'Main screen bottom above desk' : 'Active area bottom above desk', 'data-s="bottom" min="0" max="600" step="5"', SC.bottom, 'mm', 's-bottom');
     h += fNum('Screen tilt (top back)', 'data-s="tilt" min="-20" max="40" step="1"', SC.tilt, '°', 's-tilt');
     h += `</div>`;
-    for (let i = 0; i < n; i++) {
-      const s = SC.list[i], d = screenDims(s);
-      h += `<div class="item"><div class="item-head"><span>Screen ${i + 1} <span class="u">${fmt(d.w)} × ${fmt(d.h)} mm active area</span></span></div><div class="fgrid">`;
-      h += fSel('Size (diagonal)', `data-si="${i}" data-sf="size"`, SIZES.map(z => [z, z + '″']), s.size, `sc${i}-size`);
-      h += fSel('Aspect ratio', `data-si="${i}" data-sf="aspect"`, Object.keys(ASPECTS).map(a => [a, a]), s.aspect, `sc${i}-aspect`);
-      h += fSel('Orientation', `data-si="${i}" data-sf="orient"`, [['landscape', 'Landscape'], ['portrait', 'Portrait']], s.orient, `sc${i}-orient`);
-      h += fSel('Curvature', `data-si="${i}" data-sf="curve"`, CURVES, s.curve, `sc${i}-curve`);
-      h += fNum('Tilt (blank = array)', `data-si="${i}" data-sf="tilt" min="-40" max="40" step="1"`, s.tilt, '°', `sc${i}-tilt`);
-      h += fNum('Height offset', `data-si="${i}" data-sf="dy" min="-300" max="600" step="5"`, s.dy, 'mm', `sc${i}-dy`);
-      h += fSel('Mount', `data-si="${i}" data-sf="mount"`, MOUNTS, s.mount || '', `sc${i}-mount`);
-      if (SC.layout === 'custom' && n > 1) {
-        h += fNum('Face from desk edge', `data-si="${i}" data-sf="x" min="100" max="1200" step="5"`, s.x, 'mm', `sc${i}-x`);
-        h += fNum('Lateral (+ right)', `data-si="${i}" data-sf="z" min="-1200" max="1200" step="5"`, s.z, 'mm', `sc${i}-z`);
-        h += fNum('Turn toward user (+ faces right)', `data-si="${i}" data-sf="yaw" min="-90" max="90" step="1"`, s.yaw, '°', `sc${i}-yaw`);
-      }
-      h += `</div></div>`;
+    // one screen at a time: chips pick it (as do the plan and front views)
+    h += `<div class="sec">Screen ${cfgScr + 1} of ${n}</div><div class="chips" role="group" aria-label="Pick a screen">${SC.list.slice(0, n).map((s, i) => `<button class="chip" data-pick-scr="${i}" aria-pressed="${i === cfgScr}" title="Screen ${i + 1}: ${esc(scrLabel(s))}"><b>${i + 1}</b>${esc(scrLabel(s))}</button>`).join('')}${n < MAX_SCR ? '<button class="chip add" data-sc-add title="Add a screen like the last one">+ Add screen</button>' : ''}</div>`;
+    const i = cfgScr, s = SC.list[i], d = screenDims(s);
+    h += `<div class="item sel"><div class="item-head"><span>Screen ${i + 1} <span class="u">${fmt(d.w)} × ${fmt(d.h)} mm active area</span></span><span class="item-btns">${n > 1 ? `<button class="btn small" data-sc-all="${i}" title="Give every screen this size, shape and mount">Use for all screens</button><button class="btn small" data-sc-rm="${i}" aria-label="Remove screen ${i + 1}">Remove</button>` : ''}</span></div><div class="fgrid">`;
+    h += fSel('Size (diagonal)', `data-si="${i}" data-sf="size"`, SIZES.map(z => [z, z + '″']), s.size, `sc${i}-size`);
+    h += fSel('Aspect ratio', `data-si="${i}" data-sf="aspect"`, Object.keys(ASPECTS).map(a => [a, a]), s.aspect, `sc${i}-aspect`);
+    h += fSel('Orientation', `data-si="${i}" data-sf="orient"`, [['landscape', 'Landscape'], ['portrait', 'Portrait']], s.orient, `sc${i}-orient`);
+    h += fSel('Curvature', `data-si="${i}" data-sf="curve"`, CURVES, s.curve, `sc${i}-curve`);
+    h += fNum('Tilt (blank = array)', `data-si="${i}" data-sf="tilt" min="-40" max="40" step="1"`, s.tilt, '°', `sc${i}-tilt`);
+    h += fNum('Height offset', `data-si="${i}" data-sf="dy" min="-300" max="600" step="5"`, s.dy, 'mm', `sc${i}-dy`);
+    h += fSel('Mount', `data-si="${i}" data-sf="mount"`, MOUNTS, s.mount || '', `sc${i}-mount`);
+    if (SC.layout === 'custom' && n > 1) {
+      h += fNum('Face from desk edge', `data-si="${i}" data-sf="x" min="100" max="1200" step="5"`, s.x, 'mm', `sc${i}-x`);
+      h += fNum('Lateral (+ right)', `data-si="${i}" data-sf="z" min="-1200" max="1200" step="5"`, s.z, 'mm', `sc${i}-z`);
+      h += fNum('Turn toward user (+ faces right)', `data-si="${i}" data-sf="yaw" min="-90" max="90" step="1"`, s.yaw, '°', `sc${i}-yaw`);
     }
+    h += `</div></div>`;
     f.innerHTML = h;
   } else {
-    f.innerHTML = `<div class="sec">Add an object</div>${propBrowser()}`;
-    // the hands and the objects already on the desk sit beside the plan, so the library keeps the left column
-    const opts = [['', 'Resting (no object)'], ...W.objects.map(o => [o.id, objName(o, W.objects)])];
-    let h = `<div class="sec">Hands</div><div class="fgrid">${fSel('Left hand uses', 'data-h="L"', opts, W.hands.L, 'h-L')}${fSel('Right hand uses', 'data-h="R"', opts, W.hands.R, 'h-R')}</div>`;
-    h += `<div class="sec">Objects on the desk</div>`;
-    if (!W.objects.length) h += `<p class="help">The desk is empty. Add a keyboard or pointing device from the library.</p>`;
-    for (const o of W.objects) {
-      h += `<div class="item"><div class="item-head"><span>${esc(objName(o, W.objects))}</span><button class="btn small" data-rm="${o.id}" aria-label="Remove ${esc(objName(o, W.objects))}">Remove</button></div><div class="fgrid">`;
-      const sib = Object.entries(HFE_PROPS.MODELS).filter(([, m]) => m.type === o.type);
-      if (sib.length > 1) h += fSel('Model', `data-o="${o.id}" data-of="model"`, sib.map(([k, m]) => [k, m.label]), o.model || HFE_PROPS.DEFAULT[o.type], `o-${o.id}-model`);
-      if (o.type === 'keyboard') {
-        h += fSel('Layout', `data-o="${o.id}" data-of="kb"`, Object.entries(KB).map(([k, v]) => [k, v.label]), o.kb, `o-${o.id}-kb`);
-        h += fNum('Home row height above desk', `data-o="${o.id}" data-of="homeRowH" min="12" max="50" step="1"`, o.homeRowH, 'mm', `o-${o.id}-hr`);
-        h += fNum('Tilt (rear up)', `data-o="${o.id}" data-of="tilt" min="-10" max="15" step="1"`, o.tilt, '°', `o-${o.id}-tilt`);
-      }
-      h += fNum('Centre from desk edge', `data-o="${o.id}" data-of="x" min="0" max="1200" step="5"`, Math.round(o.x), 'mm', `o-${o.id}-x`);
-      h += fNum('Lateral (+ right)', `data-o="${o.id}" data-of="z" min="-1200" max="1200" step="5"`, Math.round(o.z), 'mm', `o-${o.id}-z`);
-      h += fNum('Angle (+ turns left)', `data-o="${o.id}" data-of="yaw" min="-90" max="90" step="1"`, o.yaw || 0, '°', `o-${o.id}-yaw`);
-      h += fSel('Use', `data-o="${o.id}" data-of="use"`, [['frequent', 'Frequent'], ['occasional', 'Occasional']], o.use, `o-${o.id}-use`);
-      h += `</div></div>`;
+    let h = '';
+    if (W.deskStyle !== 'none') {
+      const word = W.deskStyle === 'console' ? 'Console' : W.deskStyle === 'panel' ? 'Panel' : 'Desk';
+      h += `<div class="sec">Work surface</div><div class="fgrid">${fSel(`${word} size (width × depth)`, 'data-wf="deskSize"', DESK_SIZES, W.deskSize, 'wf-size')}${fNum(`${word} height`, 'data-wf="deskH" min="600" max="1300" step="5"', W.deskH, 'mm', 'wf-h')}</div>`;
     }
-    $('#cfg-list').innerHTML = h;
+    h += `<div class="sec">Add an object</div>${propBrowser()}`;
+    // the hands and the objects already on the desk sit beside the plan (docked: above the library), one open at a time
+    const opts = [['', 'Resting (no object)'], ...W.objects.map(o => [o.id, objName(o, W.objects)])];
+    if (cfgObj && !W.objects.some(o => o.id === cfgObj)) cfgObj = null;
+    list = `<div class="sec">Hands</div><div class="fgrid">${fSel('Left hand uses', 'data-h="L"', opts, W.hands.L, 'h-L')}${fSel('Right hand uses', 'data-h="R"', opts, W.hands.R, 'h-R')}</div>`;
+    list += `<div class="sec">Objects on the desk <span class="u">${W.objects.length}</span></div>`;
+    if (!W.objects.length) list += `<p class="help">The desk is empty. Add a keyboard or pointing device from the library.</p>`;
+    for (const o of W.objects) {
+      const open = o.id === cfgObj, nm = esc(objName(o, W.objects)), hands = ['L', 'R'].filter(k => W.hands[k] === o.id).map(k => k === 'L' ? 'left hand' : 'right hand').join(', ');
+      list += `<div class="item${open ? ' sel' : ''}" data-obj-item="${o.id}"><div class="item-head"><button class="item-pick" data-pick-obj="${o.id}" aria-expanded="${open}"><span class="tw">${open ? '▾' : '▸'}</span>${nm}<span class="u">${hands ? hands + ' · ' : ''}${fmt(o.x)}, ${fmt(o.z)} mm</span></button><span class="item-btns"><button class="btn small" data-dup="${o.id}" aria-label="Copy ${nm}">Copy</button><button class="btn small" data-rm="${o.id}" aria-label="Remove ${nm}">Remove</button></span></div>`;
+      if (open) {
+        list += `<div class="fgrid">`;
+        const sib = Object.entries(HFE_PROPS.MODELS).filter(([, m]) => m.type === o.type);
+        if (sib.length > 1) list += fSel('Model', `data-o="${o.id}" data-of="model"`, sib.map(([k, m]) => [k, m.label]), o.model || HFE_PROPS.DEFAULT[o.type], `o-${o.id}-model`);
+        if (o.type === 'keyboard') {
+          list += fSel('Layout', `data-o="${o.id}" data-of="kb"`, Object.entries(KB).map(([k, v]) => [k, v.label]), o.kb, `o-${o.id}-kb`);
+          list += fNum('Home row height above desk', `data-o="${o.id}" data-of="homeRowH" min="12" max="50" step="1"`, o.homeRowH, 'mm', `o-${o.id}-hr`);
+          list += fNum('Tilt (rear up)', `data-o="${o.id}" data-of="tilt" min="-10" max="15" step="1"`, o.tilt, '°', `o-${o.id}-tilt`);
+        }
+        list += fNum('Centre from desk edge', `data-o="${o.id}" data-of="x" min="0" max="1200" step="5"`, Math.round(o.x), 'mm', `o-${o.id}-x`);
+        list += fNum('Lateral (+ right)', `data-o="${o.id}" data-of="z" min="-1200" max="1200" step="5"`, Math.round(o.z), 'mm', `o-${o.id}-z`);
+        list += fNum('Angle (+ turns left)', `data-o="${o.id}" data-of="yaw" min="-90" max="90" step="1"`, o.yaw || 0, '°', `o-${o.id}-yaw`);
+        list += fSel('Use', `data-o="${o.id}" data-of="use"`, [['frequent', 'Frequent'], ['occasional', 'Occasional'], ['none', 'Not used from the seat']], o.use, `o-${o.id}-use`);
+        list += `</div>`;
+      }
+      list += `</div>`;
+    }
+    f.innerHTML = docked ? h.replace('<div class="sec">Add an object</div>', list + '<div class="sec">Add an object</div>') : h;
   }
-  $('#cfg-list').hidden = cfgStep !== 'objects'; if (cfgStep !== 'objects') $('#cfg-list').innerHTML = '';
+  const cl = $('#cfg-list'), side = cfgStep === 'objects' && !docked;
+  cl.hidden = !side; cl.innerHTML = side ? list : '';
   if (keep[2]) { f.scrollTop = keep[0]; pl.scrollTop = keep[1]; }   // a re-render keeps both columns where they were
   f.dataset.step = cfgStep;
   renderPlan();
+}
+
+/* ---- setups (SCN-09) ---- */
+const LAYOUT_KEYS = ['deskSize', 'deskWidth', 'deskDepth', 'legroom', 'deskStyle'];
+// the part of the workstation a setup sets, to undo a setup or end the tour
+const layoutSnap = () => structuredClone({ screens: S.ws.screens, objects: S.ws.objects, hands: S.ws.hands, desk: Object.fromEntries(LAYOUT_KEYS.map(k => [k, S.ws[k]])) });
+function layoutRestore(L) { Object.assign(S.ws, structuredClone({ screens: L.screens, objects: L.objects, hands: L.hands }), L.desk); }
+// a setup's object in the tool's form: the type's default model is left implicit, as addObject does
+function setupObj(o) {
+  const md = HFE_PROPS.MODELS[o.model], x = { yaw: 0, use: INPUT_TYPES.has(o.type) ? 'frequent' : md && md.reach === false ? 'none' : 'occasional', ...structuredClone(o) };
+  if (x.model === HFE_PROPS.DEFAULT[x.type]) delete x.model;
+  if (x.type === 'keyboard') { x.kb = x.kb || 'full'; if (x.homeRowH == null) x.homeRowH = (md && md.homeRowH) || 30; if (x.tilt == null) x.tilt = 4; }
+  if (md && md.base === 'floor' && x.base == null) x.base = 0;
+  return x;
+}
+// a setup applied to a workstation (the live one, or a copy for a thumbnail); desk: also set the desk size and style
+function setupInto(W, x, desk) {
+  W.screens = mergeWs({ screens: x.screens }).screens;
+  W.objects = x.objects.map(setupObj); W.hands = { L: (x.hands || {}).L || '', R: (x.hands || {}).R || '' };
+  if (desk && x.desk && x.desk.deskSize) {
+    const [w, d] = x.desk.deskSize.split('x').map(Number);
+    Object.assign(W, { deskSize: x.desk.deskSize, deskWidth: w, deskDepth: d, legroom: Math.min(WS_DEFAULT.legroom, d - 100), deskStyle: x.desk.deskStyle || 'desk' });
+  }
+  return W;
+}
+function applySetup(x, opt = {}) {
+  if (!opt.tour) cfgUndo = layoutSnap();
+  const desk = setupDesk(); setupInto(S.ws, x, desk);
+  cfgLastSetup = x.id || x.name; cfgScr = 0; cfgObj = null;
+  update(); renderCfg();
+  if (!opt.tour) toast(`${x.name} set up${desk ? '' : `; the ${({ console: 'console', panel: 'panel', none: 'work surface' })[S.ws.deskStyle] || 'desk'} of this environment is kept`}. Undo puts the last layout back.`);
+}
+// the user's own setups, kept in this browser (try/catch: claude.ai previews and private windows throw)
+function mySetups() { try { const a = JSON.parse(localStorage.getItem('hfe-setups') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+function putMySetups(a) { try { localStorage.setItem('hfe-setups', JSON.stringify(a)); return true; } catch { toast('This browser will not keep setups here. Save it to a file instead.'); return false; } }
+const fileSlug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'setup';
+function setupFromWs(name) {
+  const W = S.ws;
+  return { format: HFE_SETUPS.FORMAT, version: 1, id: 'my-' + Date.now().toString(36), name, cat: 'mine', note: `Saved ${new Date().toISOString().slice(0, 10)}`,
+    desk: { deskSize: W.deskSize === 'custom' ? '1600x800' : W.deskSize, ...(W.deskStyle !== 'desk' ? { deskStyle: W.deskStyle } : {}) },
+    screens: structuredClone({ ...W.screens, list: W.screens.list.slice(0, W.screens.count) }), objects: structuredClone(W.objects), hands: { ...W.hands } };
+}
+function readSetupFile(j) {
+  if (!j || j.format !== HFE_SETUPS.FORMAT || !j.screens || !Array.isArray(j.objects)) throw new Error('not a setup file (hfe-lab/setup)');
+  const probs = HFE_SETUPS.check({ ...j, cat: 'office', objects: j.objects.map(o => ({ ...o, model: o.model || HFE_PROPS.DEFAULT[o.type] })) },
+    { sizes: SIZES, aspects: ASPECTS, models: HFE_PROPS.MODELS, deskSizes: DESK_SIZES.map(([v]) => v), maxScreens: MAX_SCR }).filter(p => !/off the desk/.test(p));
+  if (probs.length) throw new Error(probs.join('; '));
+  return { ...j, id: j.id && String(j.id).startsWith('my-') ? j.id : 'my-' + Date.now().toString(36), name: String(j.name || 'Setup from a file').slice(0, 80) };
+}
+// a setup's thumbnail: its front view, drawn at the current desk height with the current person's eye
+const THUMB = new Map();
+function setupThumb(x) {
+  const E = window.__last && window.__last.G.E, key = `${x.id}|${S.ws.deskH}|${E ? Math.round(E.y) : 0}|${x.note}`;
+  if (THUMB.has(key)) return THUMB.get(key);
+  const W = setupInto(structuredClone(S.ws), x, true), scr = layoutScreens(W, W.deskH).list;
+  const svg = frontSvg(W, scr, W.objects.map(o => ({ o, dims: objDims(o) })), { eye: E, thumb: true });
+  THUMB.set(key, svg); return svg;
+}
+function setupCard(x, mine) {
+  const on = cfgLastSetup === x.id;
+  return `<div class="su-card${on ? ' on' : ''}"><button class="su-pick" data-setup="${esc(x.id)}" aria-pressed="${on}" title="Set up: ${esc(x.name)}"><span class="su-th">${setupThumb(x)}</span><b>${esc(x.name)}</b><small>${esc(HFE_SETUPS.describe(x))}</small><span class="su-note">${esc(x.note || '')}</span></button>` +
+    (mine ? `<span class="su-btns"><button class="btn small" data-my-exp="${esc(x.id)}">Save to file</button><button class="btn small" data-my-rm="${esc(x.id)}" aria-label="Delete ${esc(x.name)}">Delete</button></span>` : '') + `</div>`;
+}
+function setupsTab() {
+  const desk = setupDesk(), mine = mySetups();
+  let h = `<div class="su-intro"><p class="help">Start from a whole setup: it sets the screens, the desk objects and which object each hand uses${desk ? ', and the desk size' : ''}. The person, seat, posture${desk ? '' : ', work surface'} and environment stay as they are, and every check is worked out again. Then change anything in Screens and Desk objects.</p>` +
+    `<button class="btn" id="tour-start" title="Show each setup in the 3D view in turn, then put yours back">Play through all ${HFE_SETUPS.LIST.length}</button></div>`;
+  for (const [cat, title] of HFE_SETUPS.CATS) {
+    const L = HFE_SETUPS.LIST.filter(x => x.cat === cat);
+    h += `<div class="ab-cat">${title}</div><div class="su-grid">${L.map(x => setupCard(x)).join('')}</div>`;
+  }
+  h += `<div class="ab-cat">My setups</div><div class="su-save"><input type="text" id="my-name" maxlength="80" placeholder="Name for the current setup" aria-label="Name for the current setup"><button class="btn" id="my-save">Save current setup</button><button class="btn" id="my-open">Open a setup file…</button></div>`;
+  h += mine.length ? `<div class="su-grid">${mine.map(x => setupCard(x, true)).join('')}</div>` : '<p class="help">Setups you save are kept in this browser, and can be saved to a file to share.</p>';
+  return h;
+}
+
+/* ---- the tour: every setup in the 3D view in turn, for showing what the tool can model ---- */
+let TOUR = null;
+function tourStart() {
+  TOUR = { i: 0, saved: layoutSnap(), view: S.view, paused: false, timer: null };
+  closeCfg(); setView('iso'); $('#tour').hidden = false; tourShow();
+}
+function tourShow() {
+  if (!TOUR) return; clearTimeout(TOUR.timer);
+  const L = HFE_SETUPS.LIST, x = L[TOUR.i];
+  applySetup(x, { tour: true }); fitView();
+  $('#tour-txt').innerHTML = `<b>${TOUR.i + 1} of ${L.length}</b> ${esc(x.name)} <span class="u">${esc(HFE_SETUPS.describe(x))}</span>`;
+  $('#tour-pause').textContent = TOUR.paused ? 'Play' : 'Pause';
+  if (!TOUR.paused) TOUR.timer = setTimeout(() => tourStep(1), 4500);
+}
+function tourStep(d) { if (!TOUR) return; const n = HFE_SETUPS.LIST.length; TOUR.i = (TOUR.i + d + n) % n; tourShow(); }
+function tourStop(keep) {
+  if (!TOUR) return; clearTimeout(TOUR.timer);
+  const T = TOUR; TOUR = null; $('#tour').hidden = true;
+  if (keep) { cfgUndo = T.saved; toast(`${HFE_SETUPS.LIST[T.i].name} kept. Undo in Screens puts your layout back.`); }
+  else { layoutRestore(T.saved); cfgLastSetup = null; }
+  update(); setView(T.view);
+}
+
+/* ---- front view: the screens, desk and objects as the user faces them, with the eye height (SCN-09) ---- */
+function frontSvg(W, scr, objs, opt = {}) {
+  const T = !!opt.thumb, E = opt.eye, dy = W.deskH, sel = opt.sel;
+  const quads = scr.map(s => {
+    const up = new V3().subVectors(s.P.top, s.P.centre);
+    return { s, top: s.outline.map(p => [p.z + up.z, p.y + up.y]), bot: s.outline.map(p => [p.z - up.z, p.y - up.y]), depth: s.cx };
+  });
+  const zs = [-W.deskWidth / 2, W.deskWidth / 2, ...quads.flatMap(q => [...q.top, ...q.bot].map(p => p[0]))];
+  const ys = [dy, ...quads.flatMap(q => q.top.map(p => p[1])), ...objs.map(ob => (ob.o.base != null ? ob.o.base : dy) + (ob.dims.h || 30))];
+  if (E) ys.push(E.y + (T ? 135 : 140));
+  const pad = T ? 60 : 90, z0 = Math.min(...zs) - pad, z1 = Math.max(...zs) + pad, yTop = Math.max(...ys) + pad, yBot = T ? dy - 260 : Math.max(0, dy - 420);
+  const sw = (z1 - z0) / (T ? 160 : 420), fs = (z1 - z0) / 44, N = v => Math.round(v * 10) / 10;
+  let h = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${N(z0)} ${N(-yTop)} ${N(z1 - z0)} ${N(yTop - yBot)}"${T ? ' aria-hidden="true"' : ' role="img" aria-label="Front view of the screens, desk and objects"'} preserveAspectRatio="xMidYMid meet">`;
+  // desk: legs, or a closed console front
+  if (W.deskStyle === 'console') h += `<rect x="${N(-W.deskWidth / 2)}" y="${N(-dy)}" width="${N(W.deskWidth)}" height="${N(dy - yBot)}" fill="var(--desk)" opacity=".45"/>`;
+  else if (W.deskStyle !== 'none') for (const z of [-1, 1]) h += `<rect x="${N(z * (W.deskWidth / 2 - 35) - 25)}" y="${N(-dy)}" width="50" height="${N(dy - yBot)}" fill="var(--metal)" opacity=".6"/>`;
+  if (W.deskStyle !== 'none') h += `<rect x="${N(-W.deskWidth / 2)}" y="${N(-dy)}" width="${N(W.deskWidth)}" height="${N(W.deskT || 25)}" fill="var(--desk)" stroke="var(--rule-strong)" stroke-width="${N(sw)}"/>`;
+  // screens, the far ones first; the picked one outlined in the accent colour
+  quads.sort((a, b) => b.depth - a.depth).forEach(q => {
+    const pts = [...q.top, ...q.bot.slice().reverse()].map(p => `${N(p[0])},${N(-p[1])}`).join(' '), on = sel === q.s.i;
+    h += `<polygon points="${pts}" fill="var(--screen)" stroke="var(--${on ? 'accent' : 'frame'})" stroke-width="${N(sw * (on ? 4 : 2.5))}" stroke-linejoin="round"${T ? '' : ` data-pick-scr="${q.s.i}" style="cursor:pointer"`}/>`;
+    if (!T) {
+      const c = q.s.P.centre, rs = window.__last ? window.__last.rows.filter(r => r.key.endsWith('#' + q.s.i) && r.base && r.base !== 'pnlReach') : [], st = rs.length ? worst(rs.map(r => r.status)) : 'info';
+      h += `<text x="${N(c.z)}" y="${N(-c.y + fs * 0.35)}" font-size="${N(fs)}" text-anchor="middle" fill="var(--${st === 'info' ? 'muted' : st})" font-family="${FONT}" pointer-events="none">${STATUS[st].glyph} S${q.s.i + 1}</text>`;
+    }
+  });
+  // objects on the desk, as their front silhouettes
+  for (const ob of objs) {
+    const o = ob.o, d = ob.dims, b = o.base != null ? o.base : dy, w = o.type === 'keyboard' ? KB[o.kb || 'full'].w : d.w, hh = d.h || (o.type === 'keyboard' ? 30 : 20);
+    const fill = o.type === 'doc' ? 'var(--paper)' : o.type === 'keyboard' ? 'var(--kb)' : 'var(--device)';
+    h += `<rect x="${N(o.z - w / 2)}" y="${N(-(b + hh))}" width="${N(w)}" height="${N(hh)}" rx="${N(Math.min(hh, w) * 0.2)}" fill="${fill}" stroke="var(--rule-strong)" stroke-width="${N(sw)}"${T ? '' : ` data-drag-obj="${o.id}" style="cursor:pointer"`}/>`;
+  }
+  // the person: eye height (dashed) and the head, as an outline so the screens show through
+  if (E) {
+    h += `<line x1="${N(z0)}" x2="${N(z1)}" y1="${N(-E.y)}" y2="${N(-E.y)}" stroke="var(--accent)" stroke-width="${N(sw * 1.5)}" stroke-dasharray="${N(sw * 6)} ${N(sw * 4)}"/>`;
+    h += `<g fill="none" stroke="var(--mk-joint)" stroke-width="${N(sw * 2.5)}" opacity="${T ? '.7' : '.9'}"><ellipse cx="0" cy="${N(-(E.y + 25))}" rx="78" ry="105"/><path d="M-210 ${N(-(E.y - 330))} Q-200 ${N(-(E.y - 190))} -70 ${N(-(E.y - 150))} M210 ${N(-(E.y - 330))} Q200 ${N(-(E.y - 190))} 70 ${N(-(E.y - 150))}"/></g>`;
+    if (!T) h += `<text x="${N(z0 + fs * 0.4)}" y="${N(-E.y - fs * 0.4)}" font-size="${N(fs * 0.8)}" fill="var(--accent)" font-family="${FONT}">Eye ${fmt(E.y)} mm</text>`;
+  }
+  return h + '</svg>';
+}
+function renderFront() {
+  const last = window.__last, box = $('#front-wrap'); if (!last || !box) return;
+  box.hidden = cfgStep !== 'screens'; if (box.hidden) return;
+  $('#front').innerHTML = frontSvg(S.ws, last.G.scr.list, last.G.objs, { eye: last.G.E, sel: cfgScr });
 }
 let planVB = null, planDrag = null;
 function renderPlan() {
@@ -11353,8 +11910,11 @@ function renderPlan() {
     const rs = (window.__last.rows.filter(r => r.key.endsWith('#' + i) && r.base && r.base !== 'pnlReach') || []);
     const stc = worst(rs.map(r => r.status));
     h += `<line x1="0" y1="${-G.E.x}" x2="${c.z}" y2="${-c.x}" stroke="var(--accent)" stroke-width="${sw}" stroke-dasharray="${sw * 5} ${sw * 4}"/>`;
-    h += `<polyline points="${s.outline.map(p => P(p.x, p.z)).join(' ')}" fill="none" stroke="var(--screen)" stroke-width="${sw * 9}" stroke-linecap="round" ${W.screens.layout === 'custom' && W.screens.count > 1 ? `data-drag-scr="${i}" style="cursor:move"` : ''}/>`;
-    const lx = c.x + 70 * Math.cos(s.psi), lz = c.z - 70 * Math.sin(s.psi);
+    const pick = cfgStep === 'screens' && i === cfgScr;
+    if (pick) h += `<polyline points="${s.outline.map(p => P(p.x, p.z)).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="${sw * 15}" stroke-linecap="round" opacity=".55"/>`;
+    h += `<polyline points="${s.outline.map(p => P(p.x, p.z)).join(' ')}" fill="none" stroke="var(--screen)" stroke-width="${sw * 9}" stroke-linecap="round" data-pick-scr="${i}" ${W.screens.layout === 'custom' && W.screens.count > 1 ? `data-drag-scr="${i}" style="cursor:move"` : 'style="cursor:pointer"'}/>`;
+    const tier = W.screens.layout === 'stack' && W.screens.count > 1 ? i : W.screens.layout === 'tiers' ? Math.floor(i / clamp(W.screens.cols | 0 || 3, 1, W.screens.count)) : 0;
+    const lx = c.x + 70 * Math.cos(s.psi) + tier * fs * 2.3, lz = c.z - 70 * Math.sin(s.psi);
     h += `<text x="${lz}" y="${-lx - 60}" font-size="${fs}" text-anchor="middle" fill="var(--ink)" font-family="${FONT}">S${i + 1}</text>`;
     h += `<text x="${lz}" y="${-lx - 60 + fs * 1.15}" font-size="${fs * 0.85}" text-anchor="middle" fill="var(--${stc === 'info' ? 'muted' : stc})" font-family="${FONT}">${STATUS[stc].glyph} ${fmt(Math.abs(ga))}° ${Math.abs(ga) < 0.5 ? '' : ga > 0 ? 'R' : 'L'} · ${fmt(R.screens[i].viewDist)} mm</text>`;
   });
@@ -11365,7 +11925,8 @@ function renderPlan() {
     const tr = `translate(${fmt(o.z, 1).replace('−', '-')},${fmt(-o.x, 1).replace('−', '-')}) rotate(${-(o.yaw || 0)})`;
     const fillc = o.type === 'doc' ? 'var(--paper)' : o.type === 'keyboard' ? 'var(--kb)' : 'var(--device)';
     h += `<g transform="${tr}" data-drag-obj="${o.id}" style="cursor:move">`;
-    h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="${o.type === 'mouse' || o.type.startsWith('tb') ? Math.min(d.w, d.d) * 0.4 : sw * 6}" fill="${fillc}" stroke="var(--${stc === 'info' ? 'rule-strong' : stc})" stroke-width="${sw * 2.5}"/>`;
+    const osel = cfgStep === 'objects' && o.id === cfgObj;
+    h += `<rect x="${-d.w / 2}" y="${-d.d / 2}" width="${d.w}" height="${d.d}" rx="${o.type === 'mouse' || o.type.startsWith('tb') ? Math.min(d.w, d.d) * 0.4 : sw * 6}" fill="${fillc}" stroke="var(--${osel ? 'accent' : stc === 'info' ? 'rule-strong' : stc})" stroke-width="${sw * (osel ? 6 : 2.5)}"/>`;
     if (o.type === 'keyboard') h += `<line x1="${-KB[o.kb].off - 95}" y1="${d.d / 2 - Math.min(63, d.d * 0.47)}" x2="${-KB[o.kb].off + 95}" y2="${d.d / 2 - Math.min(63, d.d * 0.47)}" stroke="var(--accent)" stroke-width="${sw * 2}"/>`;
     if (o.type.startsWith('tb')) h += `<circle cx="${o.type === 'tbThumb' ? -34 : 0}" cy="${o.type === 'tbThumb' ? -12 : -8}" r="${o.type === 'tbThumb' ? 17 : 28}" fill="var(--ball)"/>`;
     h += `</g>`;
@@ -11373,6 +11934,7 @@ function renderPlan() {
   }
   h += `<text x="${vb.x + fs * 0.6}" y="${vb.y + vb.h - fs * 0.6}" font-size="${fs * 0.8}" fill="var(--muted)" font-family="${FONT}">Desk ${W.deskWidth} × ${W.deskDepth} mm · user side at bottom</text>`;
   svg.innerHTML = h;
+  renderFront();
 }
 function svgPt(ev) { const svg = $('#plan'), pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return { z: p.x, x: -p.y }; }
 
@@ -11454,7 +12016,7 @@ function csvText() {
   const SC = S.ws.screens;
   lines.push(['Screens', `${SC.count}, ${SC.layout}`].map(q).join(','));
   SC.list.slice(0, SC.count).forEach((s, i) => lines.push([`Screen ${i + 1}`, `${s.size}in ${s.aspect} ${s.orient}${+s.curve ? ' ' + s.curve + 'R' : ''}`].map(q).join(',')));
-  S.ws.objects.forEach(o => lines.push([objName(o, S.ws.objects), `centre ${Math.round(o.x)} mm from desk edge, ${Math.round(o.z)} mm lateral, ${o.use} use`].map(q).join(',')));
+  S.ws.objects.forEach(o => lines.push([objName(o, S.ws.objects), `centre ${Math.round(o.x)} mm from desk edge, ${Math.round(o.z)} mm lateral, ${o.use === 'none' ? 'not used from the seat' : o.use + ' use'}`].map(q).join(',')));
   lines.push(''); lines.push(['Body dimension', 'mm'].map(q).join(','));
   for (const k of DIMS) lines.push([DIM_META[k] || k, M[k]].map(q).join(','));
   return lines.join('\n');
@@ -11492,9 +12054,10 @@ function addObject(type, model) {
     mouse: { x: 175, z: rightEdge + 30 + w / 2 }, tbThumb: { x: 180, z: rightEdge + 30 + w / 2 }, tbFinger: { x: 180, z: rightEdge + 30 + w / 2 },
     phone: { x: 300, z: leftEdge - 40 - w / 2 }, doc: { x: 330, z: leftEdge - 40 - w / 2 },
     stick: { x: 180, z: rightEdge + 30 + w / 2 }, throttle: { x: 180, z: leftEdge - 40 - w / 2 }, trackpad: { x: 175, z: rightEdge + 30 + w / 2 }
-  }[type] || (md && md.base === 'floor' ? { x: 340, z: W.deskWidth / 2 - w / 2 - 20 } : { x: 380, z: leftEdge - 40 - w / 2 });
-  pos.z = clamp(pos.z, -W.deskWidth / 2 + w / 2, W.deskWidth / 2 - w / 2);
-  const o = { id, type, x: pos.x, z: pos.z, yaw: 0, use: INPUT_TYPES.has(type) ? 'frequent' : 'occasional' };
+  }[type] || (md && md.beside ? { x: 200 + md.d / 2, z: W.deskWidth / 2 + w / 2 + 150 } : md && md.base === 'floor' ? { x: 340, z: W.deskWidth / 2 - w / 2 - 20 } : { x: 380, z: leftEdge - 40 - w / 2 });
+  // tall floor-standing items go beside the desk, clear of its end; everything else stays within the desk's width
+  if (!(md && md.beside)) pos.z = clamp(pos.z, -W.deskWidth / 2 + w / 2, W.deskWidth / 2 - w / 2);
+  const o = { id, type, x: pos.x, z: pos.z, yaw: 0, use: INPUT_TYPES.has(type) ? 'frequent' : md && md.reach === false ? 'none' : 'occasional' };
   if (model && model !== HFE_PROPS.DEFAULT[type]) o.model = model;
   if (md && md.base === 'floor') o.base = 0;
   if (type === 'keyboard') Object.assign(o, { kb: 'full', homeRowH: (md && md.homeRowH) || 30, tilt: 4 });
@@ -11601,13 +12164,23 @@ function bind() {
     const bottom = fitScreenHeight(window.__last.G, S.ws);
     toast(`Main screen bottom ${bottom} mm above the desk.`); update();
   };
-  $('#open-cfg').onclick = () => openCfg('screens'); $('#open-scr').onclick = () => openCfg('screens'); $('#open-obj').onclick = () => openCfg('objects');
+  $('#open-cfg').onclick = () => openCfg('screens'); $('#open-scr').onclick = () => openCfg('screens'); $('#open-obj').onclick = () => openCfg('objects'); $('#open-setups').onclick = () => openCfg('setups');
+  $('#cfg-dock').onclick = () => setCfgDock(!$('#cfg').classList.contains('docked'));
+  $('#cfg-undo').onclick = () => { if (!cfgUndo) return; layoutRestore(cfgUndo); cfgUndo = null; cfgLastSetup = null; update(); renderCfg(); toast('Layout put back.'); };
+  $('#tour-prev').onclick = () => tourStep(-1); $('#tour-next').onclick = () => tourStep(1);
+  $('#tour-pause').onclick = () => { if (!TOUR) return; TOUR.paused = !TOUR.paused; tourShow(); };
+  $('#tour-stop').onclick = () => tourStop(false); $('#tour-keep').onclick = () => tourStop(true);
+  $('#my-file').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const x = readSetupFile(JSON.parse(await f.text())); const a = mySetups(); a.push(x); putMySetups(a); applySetup(x); }
+    catch (err) { toast('Could not open that file: ' + err.message); }
+  });
   $('#cfg-close').onclick = closeCfg;
   $('#cfg').addEventListener('click', e => { if (e.target.id === 'cfg') closeCfg(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#cfg').hidden) closeCfg(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && TOUR) tourStop(false); else if (e.key === 'Escape' && !$('#cfg').hidden) closeCfg(); });
   $$('#cfg .steps button').forEach(b => b.onclick = () => { cfgStep = b.dataset.step; renderCfg(); });
-  $('#cfg-back').onclick = () => { cfgStep = 'screens'; renderCfg(); };
-  $('#cfg-next').onclick = () => { if (cfgStep === 'screens') { cfgStep = 'objects'; renderCfg(); } else closeCfg(); };
+  $('#cfg-back').onclick = () => { cfgStep = CFG_STEPS[Math.max(0, CFG_STEPS.indexOf(cfgStep) - 1)]; renderCfg(); };
+  $('#cfg-next').onclick = () => { const k = CFG_STEPS.indexOf(cfgStep); if (k < CFG_STEPS.length - 1) { cfgStep = CFG_STEPS[k + 1]; renderCfg(); } else closeCfg(); };
   const form = $('#cfg .modal-body');   // the form (left) and the object list beside the plan (right)
   const applyField = (t, structural) => {
     const W = S.ws, SC = W.screens; let v = t.value, rerender = structural;
@@ -11627,12 +12200,18 @@ function bind() {
         const md = HFE_PROPS.MODELS[v]; if (!md || md.type !== o.type) return;
         if (v === HFE_PROPS.DEFAULT[o.type]) delete o.model; else o.model = v;
         if (o.type === 'keyboard') o.homeRowH = md.homeRowH || 30;
-        if (md.base === 'floor') o.base = 0; rerender = true;
+        if (md.base === 'floor') o.base = 0;
+        if (md.reach === false) o.use = 'none'; else if (o.use === 'none') o.use = 'occasional';
+        rerender = true;
       }
       else if (k === 'use') { o.use = v; }
       else { const n = num(v); if (n == null) return; o[k] = n; }
     } else if (t.dataset.h) { W.hands[t.dataset.h] = v; rerender = true; }
-    else return;
+    else if (t.dataset.wf) {   // the work surface's size and height (as in the Scene tab)
+      const k = t.dataset.wf;
+      if (k === 'deskSize') { if (v === 'custom') return; W.deskSize = v; } else { const n = num(v); if (n == null) return; W[k] = n; }
+      wsChanged(k); rerender = true;
+    } else return;
     update(); if (rerender) renderCfg();
   };
   form.addEventListener('input', e => {
@@ -11648,7 +12227,44 @@ function bind() {
       if (n > prev && SC.layout === 'custom') for (let i = prev; i < n; i++) { const p = SC.list[i - 1], d = screenDims(p); SC.list[i].x = p.x; SC.list[i].z = p.z + d.w + 20; }
       if (+SC.centreOn >= n) SC.centreOn = 'array';
       update(); renderCfg();
-    } else if (b.dataset.add) { addObject(b.dataset.add, b.dataset.model); update(); renderCfg(); }
+    } else if (b.dataset.layout) {
+      SC.layout = b.dataset.layout;
+      if (SC.layout === 'custom') { const g = window.__last.G.scr.list; g.forEach((s, n) => Object.assign(SC.list[n], { x: Math.round(s.cx), z: Math.round(s.cz), yaw: Math.round(deg(s.psi)) })); }
+      if (SC.layout === 'tiers' && !SC.cols) SC.cols = Math.ceil(SC.count / 2);
+      update(); renderCfg();
+    } else if (b.dataset.scAdd != null) {
+      if (SC.count >= MAX_SCR) return;
+      const prev = SC.count; SC.count++; ensureScreens(SC);
+      if (SC.layout === 'custom') { const p = SC.list[prev - 1], d = screenDims(p); SC.list[prev] = { ...SC.list[prev], x: p.x, z: p.z + d.w + 20 }; }
+      cfgScr = prev; update(); renderCfg();
+    } else if (b.dataset.pickScr != null) { cfgScr = +b.dataset.pickScr; renderCfg(); }
+    else if (b.dataset.scAll != null) {
+      const src = SC.list[+b.dataset.scAll];
+      for (let i = 0; i < SC.count; i++) { const s = SC.list[i]; for (const k of ['size', 'aspect', 'orient', 'curve']) s[k] = src[k]; if (src.mount) s.mount = src.mount; else delete s.mount; }
+      update(); renderCfg(); toast(`All ${SC.count} screens are now ${scrLabel(src)}.`);
+    } else if (b.dataset.scRm != null) {
+      const i = +b.dataset.scRm; if (SC.count < 2) return;
+      SC.list.splice(i, 1); SC.count--; ensureScreens(SC);
+      if (SC.centreOn !== 'array' && +SC.centreOn >= SC.count) SC.centreOn = 'array';
+      cfgScr = Math.min(i, SC.count - 1); update(); renderCfg();
+    } else if (b.dataset.pickObj) { cfgObj = cfgObj === b.dataset.pickObj ? null : b.dataset.pickObj; renderCfg(); }
+    else if (b.dataset.dup) {
+      const o = W.objects.find(x => x.id === b.dataset.dup); if (!o) return;
+      const c = { ...structuredClone(o), id: 'o' + (++objSeq) + Date.now().toString(36).slice(-3), z: o.z + objDims(o).w + 30 };
+      W.objects.push(c); cfgObj = c.id; update(); renderCfg();
+    } else if (b.dataset.setup) {
+      const x = HFE_SETUPS.get(b.dataset.setup) || mySetups().find(m => m.id === b.dataset.setup); if (x) applySetup(x);
+    } else if (b.id === 'tour-start') tourStart();
+    else if (b.id === 'my-save') {
+      const name = ($('#my-name').value || '').trim() || `My setup ${mySetups().length + 1}`;
+      const a = mySetups(); a.push(setupFromWs(name)); if (putMySetups(a)) { cfgLastSetup = a[a.length - 1].id; toast(`Saved “${name}” in this browser.`); renderCfg(); }
+    } else if (b.id === 'my-open') $('#my-file').click();
+    else if (b.dataset.myRm) { const a = mySetups().filter(x => x.id !== b.dataset.myRm); putMySetups(a); renderCfg(); }
+    else if (b.dataset.myExp) {
+      const x = mySetups().find(m => m.id === b.dataset.myExp); if (!x) return;
+      saveFile(`${fileSlug(x.name)}.setup.json`, JSON.stringify({ ...x, format: HFE_SETUPS.FORMAT, version: 1 }, null, 2));
+    }
+    else if (b.dataset.add) { addObject(b.dataset.add, b.dataset.model); cfgObj = W.objects[W.objects.length - 1].id; update(); renderCfg(); }
     else if (b.dataset.rm) {
       W.objects = W.objects.filter(o => o.id !== b.dataset.rm);
       for (const s of ['L', 'R']) if (!W.objects.some(o => o.id === W.hands[s])) W.hands[s] = (W.objects.find(o => o.type === 'keyboard') || W.objects[0] || { id: '' }).id;
@@ -11672,6 +12288,15 @@ function bind() {
   });
   const endDrag = () => { if (planDrag) { planDrag = null; renderPlan(); } };
   svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+  // a click on a screen or object in the plan or front view opens it in the form
+  const pickIn = e => {
+    const el = e.target.closest('[data-pick-scr],[data-drag-obj]'); if (!el) return;
+    if (el.dataset.pickScr != null) { cfgScr = +el.dataset.pickScr; cfgStep = 'screens'; }
+    else { cfgObj = el.dataset.dragObj; cfgStep = 'objects'; }
+    renderCfg();
+    const it = cfgStep === 'objects' && $(`[data-obj-item="${cfgObj}"]`); if (it) it.scrollIntoView({ block: 'nearest' });
+  };
+  svg.addEventListener('click', pickIn); $('#front').addEventListener('click', pickIn);
   $('#copy-csv').onclick = async () => {
     const txt = csvText();
     try { await navigator.clipboard.writeText(txt); toast('Table copied.'); }
@@ -11692,7 +12317,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '64d252831eac' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'ffebc3ae2c27' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
@@ -12024,7 +12649,7 @@ async function makeDrawing(opts = {}) {
     line(`${CH.brand ? CH.brand + ' ' : ''}${CH.label}${CH.std ? ' (BS EN 1335-1)' : ''}${CH.brand ? (typeof MODELS !== 'undefined' && MODELS[W.chair] && S.showModel ? ' (manufacturer model)' : ' (stand-in shape)') : ''}: seat height ${W.seatH} (range ${W.seatMin}–${W.seatMax}), depth ${W.seatDepth}, width ${W.seatWidth}; seat front ${Math.abs(W.seatGap)} ${W.seatGap < 0 ? 'under' : 'behind'} desk edge; trunk recline ${W.recline}°; ${CH.ring ? 'foot ring' : 'footrest'} ${W.footrest ? W.footrest : 'none'}; shoe ${W.shoe}${W.armrests ? `; armrests ${W.armH} above seat` : ''}${CH.head ? `; headrest centre ${W.headH} above seat` : ''}.`);
     if (CH.src) line(`Chair ranges: seat ${W.seatMin}-${W.seatMax}${CH.depth ? `, depth ${CH.depth[0] === CH.depth[1] ? CH.depth[0] : CH.depth[1] >= 9999 ? CH.depth[0] + ' or more' : CH.depth.join('-')}` : ''}${CH.arm ? `, arms ${CH.arm.join('-')} above seat` : ''}${CH.lumbar ? `, lumbar support ${CH.lumbar.join('-')} above seat (set ${W.lumbarH})` : ''}. Source: ${CH.src}.`, { ind: 7 });
     line(`Desk (${W.deskType === 'sitstand' ? `sit-stand, ${W.deskMin}–${W.deskMax}` : 'fixed height'}): height ${W.deskH}, depth ${W.deskDepth}, width ${W.deskWidth}, top ${W.deskT}, legroom ${W.legroom}.`);
-    const SC = W.screens, lay = { row: 'side by side', stack: 'stacked', custom: 'custom positions' }[SC.layout];
+    const SC = W.screens, lay = { row: 'side by side', stack: 'stacked', tiers: `in rows of ${SC.cols || 3}`, custom: 'custom positions' }[SC.layout];
     line(`Screens: ${SC.count}${SC.count > 1 ? `, ${lay}${SC.layout === 'row' ? `, ${SC.wrap}° between neighbours, ${SC.gap} gap` : ''}` : ''}; main screen face ${fmt(Pc.x)} from desk edge, bottom ${SC.bottom} above desk, tilt ${SC.tilt}°.`);
     SC.list.slice(0, SC.count).forEach((sc, i) => { const dd = screenDims(sc); line(`S${i + 1}: ${sc.size}in ${sc.aspect} ${sc.orient}, ${+sc.curve ? sc.curve + 'R' : 'flat'}, ${fmt(dd.w)} x ${fmt(dd.h)} active.`, { ind: 7 }); });
     line(`Head: ${W.headMode === 'auto' ? `follows gaze to main screen, eyes ${W.eyeDep}° down in head` : `neck flexion set to ${W.neckFlex}°`}.`);
