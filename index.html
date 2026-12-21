@@ -54,7 +54,7 @@ body{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px
 .mark{font-weight:700;color:var(--ink);font-size:15px;margin-bottom:28px;display:flex;align-items:center;gap:8px}
 .mark::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--accent)}
 h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;text-wrap:balance;max-width:17ch}
-/* Tools: the HFI Guide first, then every tool as a two-up tile, A to Z, with a search box and stage-of-work filters (Dylan, 2026-12-17) */
+/* Tools: the HFI Guide first, then every tool as a two-up tile, most mature first and A to Z within a stage (Dylan, 2026-12-21), with a search box and stage-of-work filters (Dylan, 2026-12-17) */
 .lead{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;border:1px solid var(--edge);border-radius:8px;padding:16px 20px;background:var(--card);margin-top:24px;max-width:520px;transition:border-color .15s}
 .lead .lt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
@@ -74,7 +74,7 @@ h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;te
 .card[hidden],.none[hidden]{display:none}
 .card .t{font-size:14.5px;font-weight:600;flex:1;min-width:0}
 .none{grid-column:1/-1;margin:4px 0 0;font-size:14px;color:var(--muted)}
-/* Maturity dial: five discrete stages (Planned, In development, Early release, Beta, Mature) as a segmented arc, lit up to the tool's stage */
+/* Maturity dial: five discrete stages (Planned, In development, Alpha, Beta, Stable) as a segmented arc, lit up to the tool's stage */
 .mat{display:inline-flex;width:132px;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
 .dial{--n:1;--c:#9aa3ad;width:30px;height:15px;flex:none;border-radius:15px 15px 0 0;
   background:conic-gradient(from -90deg at 50% 100%,var(--c) 0 calc(var(--n)*36deg),var(--dial-off) 0 180deg,transparent 0);
@@ -133,29 +133,29 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
       </div>
     </div>
     <div class="cards" id="tools">
-      <a class="card" href="/bowtie/" data-stage="tasks" data-k="fault tree event tree barriers risk cut sets" title="Tasks and risk · Early release"><span class="t">Bowtie</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/floorplan/" data-stage="work" data-k="plans labs workshops factory clearances routes" title="Workplaces · Early release"><span class="t">Floor Plan Builder</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/fram/" data-stage="tasks" data-k="functional resonance variability resilience" title="Tasks and risk · Early release"><span class="t">FRAM</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/heart/" data-stage="tasks" data-k="human error probability quantification SPAR-H reliability" title="Tasks and risk · Early release"><span class="t">HEART</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/hmi/" data-stage="ifaces" data-k="screens displays widgets interface prototype" title="Interfaces · Early release"><span class="t">HMI Builder</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/hta/" data-stage="tasks" data-k="hierarchical task analysis plans" title="Tasks and risk · Early release"><span class="t">HTA Editor</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/link-analysis/" data-stage="work" data-k="links layout operators plan" title="Workplaces · Early release"><span class="t">Link Analysis</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/panels/" data-stage="ifaces" data-k="control panels MIL-STD-1472H controls" title="Interfaces · Early release"><span class="t">Panel Builder</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/qsort/" data-stage="study" data-k="Q methodology viewpoints stakeholders elicitation" title="People studies · Early release"><span class="t">Q-Sort</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/sherpa/" data-stage="tasks" data-k="human error prediction systematic" title="Tasks and risk · Early release"><span class="t">SHERPA</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/stats/" data-stage="study" data-k="statistics tests ANOVA regression study analysis" title="People studies · Early release"><span class="t">Statistics Guide</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/stpa/" data-stage="tasks" data-k="STAMP CAST control structure unsafe control actions hazards safety" title="Tasks and risk · Early release"><span class="t">STPA</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card" href="/sysml/" data-stage="ifaces" data-k="systems engineering requirements model diagrams" title="Interfaces · Early release"><span class="t">SysML v2 Editor</span><span class="dial sm s3" role="img" aria-label="Maturity: Early release"></span></a>
-      <a class="card dev" href="/ui-components/" data-stage="ifaces" data-k="components interface design system" title="Interfaces · In development"><span class="t">UI Components Library</span><span class="dial sm s2" role="img" aria-label="Maturity: In development"></span></a>
+      <a class="card" href="/bowtie/" data-stage="tasks" data-k="fault tree event tree barriers risk cut sets" title="Tasks and risk · Stable"><span class="t">Bowtie</span><span class="dial sm s5" role="img" aria-label="Maturity: Stable"></span></a>
+      <a class="card" href="/fram/" data-stage="tasks" data-k="functional resonance variability resilience" title="Tasks and risk · Stable"><span class="t">FRAM</span><span class="dial sm s5" role="img" aria-label="Maturity: Stable"></span></a>
+      <a class="card" href="/heart/" data-stage="tasks" data-k="human error probability quantification SPAR-H reliability" title="Tasks and risk · Stable"><span class="t">HEART</span><span class="dial sm s5" role="img" aria-label="Maturity: Stable"></span></a>
+      <a class="card" href="/hta/" data-stage="tasks" data-k="hierarchical task analysis plans" title="Tasks and risk · Stable"><span class="t">HTA Editor</span><span class="dial sm s5" role="img" aria-label="Maturity: Stable"></span></a>
+      <a class="card" href="/sherpa/" data-stage="tasks" data-k="human error prediction systematic" title="Tasks and risk · Stable"><span class="t">SHERPA</span><span class="dial sm s5" role="img" aria-label="Maturity: Stable"></span></a>
+      <a class="card" href="/stats/" data-stage="study" data-k="statistics tests ANOVA regression study analysis" title="People studies · Stable"><span class="t">Statistics Guide</span><span class="dial sm s5" role="img" aria-label="Maturity: Stable"></span></a>
+      <a class="card" href="/sysml/" data-stage="ifaces" data-k="systems engineering requirements model diagrams" title="Interfaces · Beta"><span class="t">SysML v2 Editor</span><span class="dial sm s4" role="img" aria-label="Maturity: Beta"></span></a>
       <a class="card" href="/workspace/" data-stage="work" data-k="3D fit reach vision clearance anthropometry manikin environments cockpit" title="Workplaces · Beta"><span class="t">Workspace Visualiser</span><span class="dial sm s4" role="img" aria-label="Maturity: Beta"></span></a>
+      <a class="card" href="/floorplan/" data-stage="work" data-k="plans labs workshops factory clearances routes" title="Workplaces · Alpha"><span class="t">Floor Plan Builder</span><span class="dial sm s3" role="img" aria-label="Maturity: Alpha"></span></a>
+      <a class="card" href="/link-analysis/" data-stage="work" data-k="links layout operators plan" title="Workplaces · Alpha"><span class="t">Link Analysis</span><span class="dial sm s3" role="img" aria-label="Maturity: Alpha"></span></a>
+      <a class="card" href="/qsort/" data-stage="study" data-k="Q methodology viewpoints stakeholders elicitation" title="People studies · Alpha"><span class="t">Q-Sort</span><span class="dial sm s3" role="img" aria-label="Maturity: Alpha"></span></a>
+      <a class="card" href="/stpa/" data-stage="tasks" data-k="STAMP CAST control structure unsafe control actions hazards safety" title="Tasks and risk · Alpha"><span class="t">STPA</span><span class="dial sm s3" role="img" aria-label="Maturity: Alpha"></span></a>
+      <a class="card" href="/hmi/" data-stage="ifaces" data-k="screens displays widgets interface prototype" title="Interfaces · In development"><span class="t">HMI Builder</span><span class="dial sm s2" role="img" aria-label="Maturity: In development"></span></a>
+      <a class="card" href="/panels/" data-stage="ifaces" data-k="control panels MIL-STD-1472H controls" title="Interfaces · In development"><span class="t">Panel Builder</span><span class="dial sm s2" role="img" aria-label="Maturity: In development"></span></a>
+      <a class="card dev" href="/ui-components/" data-stage="ifaces" data-k="components interface design system" title="Interfaces · Planned"><span class="t">UI Components Library</span><span class="dial sm s1" role="img" aria-label="Maturity: Planned"></span></a>
       <p class="none" id="none" hidden>No tool matches. Try another word, or show All.</p>
     </div>
     <ul class="key" aria-label="Maturity stages">
-      <li title="Scoped, not started"><span class="dial s1" aria-hidden="true"></span>Planned</li>
-      <li title="Being built; not ready to use"><span class="dial s2" aria-hidden="true"></span>In development</li>
-      <li title="Usable now; features and file formats may still change"><span class="dial s3" aria-hidden="true"></span>Early release</li>
+      <li title="Complete for its method, with its calculations tested; changes are now small"><span class="dial s5" aria-hidden="true"></span>Stable</li>
       <li title="Feature-complete for its purpose and in regular use; outputs still being checked against sources and real cases"><span class="dial s4" aria-hidden="true"></span>Beta</li>
-      <li title="Stable, with outputs validated"><span class="dial s5" aria-hidden="true"></span>Mature</li>
+      <li title="Usable now; features and file formats may still change"><span class="dial s3" aria-hidden="true"></span>Alpha</li>
+      <li title="Being built; open to try, with main features still to come"><span class="dial s2" aria-hidden="true"></span>In development</li>
+      <li title="Scoped, not started"><span class="dial s1" aria-hidden="true"></span>Planned</li>
     </ul>
     <!-- Hidden for now while the tools change often (Dylan, 2026-12-10); the offline file is still built and served -->
     <p class="alt" hidden><a href="/workspace/workspace-visualisation-offline.html" download="workspace-visualiser-offline.html">Download Workspace Visualiser for offline use</a></p>
