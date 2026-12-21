@@ -967,10 +967,12 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
           </div></details>
           <details class="pnl" open><summary>How the body is built</summary><div class="pnl-body">
             <div class="row2"><label for="method">Method</label><select id="method">
+              <option value="build">Regression on stature and weight</option>
               <option value="subject">Real subject (nearest match)</option>
               <option value="regression">Regression on stature</option>
               <option value="uni">Every dimension at this percentile</option>
             </select></div>
+            <div class="row" id="wpct-row"><label for="wpct">Weight for stature percentile</label><input type="range" id="wpct" min="1" max="99" step="1" value="50"><div class="numin"><input type="number" id="wpct-n" min="1" max="99" step="1" value="50"><span class="u">th</span></div></div>
             <p class="help" id="method-help"></p>
             <div class="subjnote" id="subjnote" hidden></div>
           </div></details>
@@ -1135,7 +1137,7 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
         <li>ANSUR II is a 2012 survey of US Army personnel. It is the strongest public individual-level dataset but reflects a fit military population, and male and female groups should be analysed separately.</li>
       </ul>
       <p id="data-credit"></p>
-      <p>Regression mode uses ordinary least squares on stature; low R² values and derived dimensions are flagged in the dimension table.</p>
+      <p>The default build (Regression on stature and weight) sets weight from stature, at the chosen percentile of weight for that stature, then predicts every other dimension from stature and weight by ordinary least squares on the dataset's records. Regression on stature uses stature alone. Low R² values and derived dimensions are flagged in the dimension table. The body surface also uses standing hip breadth, waist and chest breadth and calf and ankle circumference, predicted from the dimensions with ANSUR II regressions; they shape the drawn body only and no check reads them.</p>
     </div>
   </div>
 </div>
@@ -5353,7 +5355,7 @@ const limSource = id => HFE_STANDARDS.source(S.standard, id);
 // standard files built into the in-house build from local/standards/ (never in the public builds)
 for (const j of RAW.standards || []) { try { HFE_STANDARDS.add(HFE_STANDARDS.parse(j, CHECKS)); } catch (e) { console.warn('standard file left out:', e.message); } }
 const S = {
-  pop: RAW.defaultPop || 'ansur-m', pct: 50, method: 'subject', custom: null,
+  pop: RAW.defaultPop || 'ansur-m', pct: 50, method: 'build', wpct: 50, custom: null,
   ws: structuredClone(WS_DEFAULT), lim: structuredClone(LIM_DEFAULT), standard: HFE_STANDARDS.DEFAULT,
   view: 'right', proj: 'ortho', ann: true, showWs: true, zones: true, mk: 'solid', showModel: true, kit: 'none',
   look: null,   // set from LOOK_DEFAULT below
@@ -5373,10 +5375,45 @@ function pctRank(P, k, v) {
   return 99;
 }
 const ord = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+// Regression on stature and weight (the default build). Weight is first set from stature: the dataset's weight-on-stature
+// line plus the chosen percentile of the residuals, so the 50th is the typical weight for that stature and others give a
+// lighter or heavier build. Every other dimension is then predicted from stature and weight together by ordinary least
+// squares on the dataset's records. Cached per dataset. Returns null when the dataset has no records or no weight.
+function regSW(P) {
+  if (P._regSW !== undefined) return P._regSW;
+  const rows = P.rec ? popRecords(P.rec, DIMS).map(r => r.vals) : P._rows || [];
+  const ok = rows.filter(r => isFinite(r.stature) && isFinite(r.weightkg) && r.weightkg > 0);
+  let out = null;
+  if (ok.length > 10 && DIMS.includes('weightkg')) {
+    const n = ok.length, st = ok.map(r => r.stature), w = ok.map(r => r.weightkg), ms = st.reduce((a, b) => a + b) / n, mw = w.reduce((a, b) => a + b) / n;
+    let ss = 0, sw = 0, ww = 0; for (let i = 0; i < n; i++) { ss += (st[i] - ms) ** 2; sw += (st[i] - ms) * (w[i] - mw); ww += (w[i] - mw) ** 2; }
+    const bW = sw / ss, aW = mw - bW * ms, res = w.map((v, i) => v - aW - bW * st[i]).sort((a, b) => a - b);
+    const det = ss * ww - sw * sw, reg = {};
+    for (const k of DIMS) {
+      const y = ok.map(r => r[k]); if (y.some(v => !isFinite(v))) continue;
+      const my = y.reduce((a, b) => a + b) / n; let sy = 0, wy = 0, yy = 0;
+      for (let i = 0; i < n; i++) { sy += (st[i] - ms) * (y[i] - my); wy += (w[i] - mw) * (y[i] - my); yy += (y[i] - my) ** 2; }
+      const bs = det ? (ww * sy - sw * wy) / det : 0, bw = det ? (ss * wy - sw * sy) / det : 0, a = my - bs * ms - bw * mw;
+      let e = 0; for (let i = 0; i < n; i++) e += (y[i] - a - bs * st[i] - bw * w[i]) ** 2;
+      reg[k] = [a, bs, bw, yy ? 1 - e / yy : 1, Math.sqrt(e / Math.max(n - 3, 1))];
+    }
+    out = { aW, bW, res: Array.from({ length: 99 }, (_, i) => pctl(res, i + 1)), reg };
+  }
+  Object.defineProperty(P, '_regSW', { value: out, enumerable: false, configurable: true });
+  return out;
+}
 function manikinFromDataset() {
   const P = POPS[S.pop], i = S.pct - 1, vals = {};
   let note = '';
-  if (S.method === 'subject') {
+  const sw = S.method === 'build' ? regSW(P) : null;
+  if (sw) {
+    const st = P.uni.stature[i], w = sw.aW + sw.bW * st + sw.res[clamp(S.wpct | 0, 1, 99) - 1];
+    DIMS.forEach(k => {
+      const r = sw.reg[k];
+      vals[k] = k === 'stature' ? st : k === 'weightkg' ? Math.round(w * 10) / 10 : r ? Math.round((r[0] + r[1] * st + r[2] * w) * 10) / 10 : P.uni[k][i];
+    });
+    note = `Weight ${fmt(vals.weightkg, 1)} kg, the ${ord(clamp(S.wpct | 0, 1, 99))} percentile of weight for this stature in ${P.src}; every other dimension predicted from stature and weight.`;
+  } else if (S.method === 'subject' || S.method === 'build') {
     const s = P.subj[i]; DIMS.forEach((k, j) => vals[k] = s.v[j]);
     note = `${P.src} subject ${s.id}: the record closest to the ${ord(S.pct)} percentile on both stature and sitting height.`;
   } else if (S.method === 'regression') {
@@ -7661,21 +7698,22 @@ function kitCredits(ids) {
    mm forward (+) of the buttock line at every 5 % of the seat-to-shoulder-joint height (0 % at the seat, 110 % at the
    top of the shoulders), the most posterior in each band of width across the back (CHAIR_BACKS.bands: |z| up to 120 mm,
    120-160, 160-200 and 200-240 mm; null where the body does not reach), measured on the fitted MakeHuman skin for
-   ANSUR II subjects at the 1st, 5th, 25th, 50th, 75th, 95th and 99th percentiles and kept as the most posterior of them, so
-   no subject passes through. A female back has fuller buttocks and shoulder blades. Clothing over the trunk adds its
+   ANSUR II manikins at the 1st, 5th, 25th, 50th, 75th, 95th and 99th percentiles, built by each method (stature and weight
+   regression, real subject, stature regression, every dimension at the percentile), and kept as the most posterior of
+   them, so no manikin passes through. A female back has fuller buttocks and shoulder blades. Clothing over the trunk adds its
    thickness (core/kit.js segs). */
 const BACK_SHAPE = {
   male: [
-    [53, 31, 10, 6, -2, -2, -5, -2, -2, -1, -2, 0, 2, 1, 0, -2, -8, -9, -10, -10, -10, -7, -3],
-    [113, 62, 53, 46, 38, 15, 35, 17, 21, 27, 30, 36, 33, 31, 28, 15, 11, 1, 2, 0, -5, -5, 0],
-    [302, 107, 85, 72, 99, 81, 98, 113, 114, 112, 88, 79, 61, 52, 43, 29, 25, 19, 17, 14, 10, 13, 12],
-    [null, 205, 202, 164, 154, 176, null, null, 166, 101, 88, 76, 62, 54, 45, 35, 29, 27, 26, 28, 32, 43, 41]
+    [44, 25, 6, 8, -3, 0, -3, 1, 2, 3, 3, 3, 2, -1, -5, -5, -9, -11, -12, -15, -17, -16, -16],
+    [84, 56, 34, 38, 29, 18, 38, 10, 13, 19, 23, 25, 31, 25, 19, 14, 1, -1, -1, -9, -11, -13, -7],
+    [116, 78, 85, 61, 53, 77, 100, 50, 54, 61, 53, 44, 37, 34, 30, 21, 19, 20, 20, 8, 5, 8, 10],
+    [null, 186, 149, 136, 154, 179, null, 215, 115, 58, 49, 42, 35, 31, 27, 23, 22, 22, 26, 24, 26, 32, 40]
   ],
   female: [
-    [32, 12, 2, -9, -16, -16, -14, -8, -3, 6, 15, 11, 7, 4, 0, -6, -14, -20, -23, -25, -24, -18, -11],
-    [73, 45, 18, 2, 3, 7, -3, 9, 15, 24, 37, 43, 72, 71, 45, 12, 2, 7, 3, -6, -6, -1, 15],
-    [122, 88, 65, 37, 39, 43, 32, 60, 55, 72, 111, 106, 98, 87, 79, 68, 56, 38, 20, 10, 6, 22, 36],
-    [null, 155, 127, 124, 106, 132, null, null, null, 142, 118, 111, 100, 94, 86, 85, 68, 61, 53, 41, 38, 57, null]
+    [32, 12, 3, -8, -13, -12, -9, -3, 2, 6, 14, 12, 8, 5, 3, 2, -1, -3, -7, -17, -19, -18, -9],
+    [58, 33, 18, 8, 6, 4, 13, 17, 18, 24, 31, 54, 86, 75, 64, 31, 14, 22, 10, -3, -6, -1, 8],
+    [90, 58, 29, 35, 20, 46, 37, 64, 42, 77, 77, 71, 66, 63, 59, 53, 51, 46, 30, 13, 6, 22, 33],
+    [151, 155, 127, 96, 88, 111, 154, null, 128, 83, 73, 70, 68, 64, 66, 62, 59, 57, 51, 41, 32, 57, null]
   ]
 };
 const BACK_GAP = 2, BACK_SLIDE = [-80, 200];   // mm: clearance to the modelled surface, and the furthest the pelvis slides back or forward
@@ -9622,6 +9660,32 @@ const BODY = (() => {
     };
   }
 
+  /* ---------- shape measures predicted from the manikin's dimensions ----------
+     The surface needs a few measures that are not among the manikin's dimensions: the standing hip breadth (hip
+     breadth, sitting, is spread by the seat, and a trunk built to it is too wide at the hips everywhere else), the waist
+     and chest breadths (without them the trunk's breadth was interpolated from the hips to the shoulders, which gave a
+     pear-shaped figure) and the calf and ankle circumferences (without them the calf followed the thigh's thickness
+     and the ankle was the mesh's own, which left thin shins under heavy thighs and made the feet look large).
+     Ordinary least squares on the ANSUR II public working databases, per sex, from tools/data/shape_regressions.py:
+     [intercept, coefficient per predictor in SHAPE_X order, R², standard error (mm)]. */
+  const SHAPE_X = { hipbreadth: ['hipbreadthsitting', 'weightkg'], waistbreadth: ['abdominalextensiondepthsitting', 'hipbreadthsitting', 'weightkg', 'stature'],
+    chestbreadth: ['chestdepth', 'biacromialbreadth', 'weightkg', 'stature'], calfcircumference: ['weightkg', 'stature', 'thighclearance', 'hipbreadthsitting'],
+    anklecircumference: ['weightkg', 'stature', 'footbreadthhorizontal', 'footlength'] };
+  const SHAPE_REG = {
+    female: { hipbreadth: [80.8628, 0.5915, 0.546, 0.849, 10.4], waistbreadth: [101.7065, 0.4596, 0.1593, 1.0884, -0.0274, 0.754, 16.4], chestbreadth: [119.4285, 0.2141, 0.208, 0.6607, -0.0146, 0.554, 12.4],
+      calfcircumference: [230.1949, 1.6098, -0.0347, 0.3217, 0.0915, 0.656, 16.7], anklecircumference: [98.8372, 0.6391, -0.006, 0.6496, 0.0937, 0.413, 11.4] },
+    male: { hipbreadth: [79.9537, 0.6507, 0.2217, 0.866, 8.9], waistbreadth: [82.7908, 0.331, 0.4293, 0.6799, -0.0351, 0.849, 13.5], chestbreadth: [167.9758, -0.0557, 0.2571, 0.849, -0.025, 0.544, 12.3],
+      calfcircumference: [317.6861, 1.6762, -0.0615, 0.1498, 0.0322, 0.71, 16.0], anklecircumference: [107.7702, 0.586, -0.0256, 0.668, 0.1784, 0.59, 9.4] }
+  };
+  // the predicted measure (mm), or null when a predictor is missing (the fit then falls back to the mesh's own shape)
+  const shapeOf = (M, sex, k) => {
+    const c = SHAPE_REG[sex][k], xs = SHAPE_X[k]; let y = c[0];
+    for (let i = 0; i < xs.length; i++) { const v = +M[xs[i]]; if (!isFinite(v) || !v) return null; y += c[i + 1] * v; }
+    return y;
+  };
+  // perimeter of an ellipse with half-axes a and b (Ramanujan)
+  const ellipseC = (a, b) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+
   /* ---------- shape and fit (cached per manikin) ---------- */
   const FITS = new Map();
   function fit(M, sex) {
@@ -9649,14 +9713,27 @@ const BODY = (() => {
       return { back, front, hb };
     };
     const TRUNK = /^(pelvis|spine|trunk|buttock)/;
-    const bud = prof(-0.05 * shY, 0.06 * shY, TRUNK, 70), abd = prof(0.3 * shY, 0.03 * shY, TRUNK, 70), che = prof(0.66 * shY, 0.03 * shY, TRUNK, 60);
+    // chest depth is measured at the nipples (the bust point): the most anterior level of the chest, which is higher on
+    // the female mesh than the male; measured lower, a female chest was deepened under the bust and the bust exaggerated
+    let chY = 0.66 * shY;
+    { let best = -1e9; for (let f = 0.58; f <= 0.86; f += 0.02) { const fr = prof(f * shY, 0.02 * shY, TRUNK, 60).front; if (fr > best + 1) { best = fr; chY = f * shY; } } }
+    const bud = prof(-0.05 * shY, 0.06 * shY, TRUNK, 70), abd = prof(0.3 * shY, 0.03 * shY, TRUNK, 70), che = prof(chY, 0.03 * shY, TRUNK, 60);
     const hip = prof(-0.06 * shY, 0.09 * shY, /^(pelvis|spine|buttock|thigh)/, 1e9);
     const back = -R.H0.x;   // the back of the seated trunk is on the backrest line (seat rear), as the link model assumes
     // each level moves the back to the seat-rear line and adds the extra depth to the front half as a shift, so the
     // depth is matched without stretching the shape of the chest or abdomen (a scale would exaggerate every bulge)
-    const lvl = (pr, depth) => ({ back: pr.back, shift: back - pr.back, D: depth - (pr.front - pr.back), dep: pr.front - pr.back, c: 1 });
+    // The buttocks, chest and shoulder blades go onto the line, so the back lies along the backrest; only the lumbar level
+    // keeps a little (12 %) of the mesh's standing hollow, as a seated back against a backrest nearly flattens it. (Half the
+    // standing curve at every level left the upper back standing out behind the mid back in a hump.)
+    const backOf = (pr, kap) => back + kap * Math.max(0, pr.back - bud.back);
+    const lvl = (pr, depth, kap = 0) => ({ back: pr.back, shift: backOf(pr, kap) - pr.back, D: depth - (pr.front - pr.back), dep: pr.front - pr.back, c: 1 });
     const ramp = (x, k) => smooth((x - k.back) / k.dep / 0.6);
-    const kBud = lvl(bud, M.buttockdepth), kAb = lvl(abd, M.abdominalextensiondepthsitting), kCh = lvl(che, M.chestdepth);
+    const kBud = lvl(bud, M.buttockdepth), kAb = lvl(abd, M.abdominalextensiondepthsitting, 0.12), kCh = lvl(che, M.chestdepth);
+    // the upper chest (between the nipples and the armpits) takes the chest's depth in proportion to its own, so the
+    // chest is deeper all the way up as a real one is; with the depth added at nipple level only, the upper chest stayed
+    // the mesh's and the chest read as sagging
+    const upY = Math.max(0.85 * shY, chY + 0.12 * shY), upc = prof(upY, 0.03 * shY, TRUNK, 60), chR = M.chestdepth / kCh.dep;
+    const kUp = lvl(upc, chR * (upc.front - upc.back));
     // at the shoulder joint the link model has the joint nearer the back than the mesh does, so moving the whole level
     // onto the joint would push the upper back out behind the backrest line in a hump; instead the part of the level
     // behind the joint is compressed (c) so that the joint lands on the link model's and the back stays on the backrest
@@ -9668,10 +9745,16 @@ const BODY = (() => {
       return k;
     };
     const scap = prof(0.9 * shY, 0.1 * shY, TRUNK, 130).back;
-    const kSh = atJoint(shX, R.S0.x - R.H0.x, 0, scap), kNk = atJoint(nk.x, R.C0.x - R.H0.x, 0);
+    // in front of the shoulder joint, the top of the chest keeps the same proportion
+    const shf = prof(shY, 0.03 * shY, TRUNK, 60).front;
+    const kSh = atJoint(shX, R.S0.x - R.H0.x, (chR - 1) * Math.max(0, shf - shX), scap), kNk = atJoint(nk.x, R.C0.x - R.H0.x, 0);
     const shZ = 0.5 * (Math.abs(J('shoulderL').z) + Math.abs(J('shoulderR').z));
-    const cHip = 0.5 * M.hipbreadthsitting / hip.hb, cSh = R.ghZ / shZ;
-    const KN = [[-0.05 * shY, kBud, cHip], [0.3 * shY, kAb, cHip + (cSh - cHip) * smooth(0.3 / 1.05)], [0.66 * shY, kCh, cHip + (cSh - cHip) * smooth(0.71 / 1.05)], [shY, kSh, cSh], [nk.y, kNk, cSh]];
+    // breadths: standing hip breadth (the seat's spread is added when the body sits, in skin()), waist and chest breadth
+    // as predicted (SHAPE_REG), and the shoulder joints; without the predictions, the old interpolation from hips to shoulders
+    const hipS = shapeOf(M, sex, 'hipbreadth') || M.hipbreadthsitting, waist = shapeOf(M, sex, 'waistbreadth'), chest = shapeOf(M, sex, 'chestbreadth');
+    const cHip = 0.5 * hipS / hip.hb, cSh = R.ghZ / shZ;
+    const cAb = waist ? 0.5 * waist / abd.hb : cHip + (cSh - cHip) * smooth(0.3 / 1.05), cCh = chest ? 0.5 * chest / che.hb : cHip + (cSh - cHip) * smooth(0.71 / 1.05);
+    const KN = [[-0.05 * shY, kBud, cHip], [0.3 * shY, kAb, cAb], [chY, kCh, cCh], [upY, kUp, cCh + (cSh - cCh) * 0.4], [shY, kSh, cSh], [nk.y, kNk, cSh]];
     const knot = y => {
       if (y <= KN[0][0]) return KN[0]; if (y >= KN[KN.length - 1][0]) return KN[KN.length - 1];
       let i = 0; while (y > KN[i + 1][0]) i++;
@@ -9679,7 +9762,27 @@ const BODY = (() => {
       return [y, { back: mix('back'), shift: mix('shift'), D: mix('D'), dep: mix('dep'), c: mix('c') }, KN[i][2] + (KN[i + 1][2] - KN[i][2]) * t];
     };
     const ymap = y => y <= shY ? y * YS / shY : YS + (y - shY) * (YN - YS) / (nk.y - shY);
-    const trunkFit = (p, out) => { const x = p.x - hm.x, y = p.y - hm.y, [, k, c] = knot(y); return out.set(x + k.shift + k.D * ramp(x, k) + (k.c - 1) * g(x - shX), ymap(y), c * p.z); };
+    const trunkFit0 = (x, y) => { const [, k] = knot(y); return x + k.shift + k.D * ramp(x, k) + (k.c - 1) * g(x - shX); };
+    // the back between the levels: the mesh's standing curve still showed between the knots (a hollow at the mid back, the
+    // shoulder blades standing out behind it), so the back is laid along the backrest line slab by slab from the buttocks to
+    // the shoulders, keeping 12 % of the lumbar hollow; the correction fades out towards the front of the trunk
+    const NB = 24, bY0 = -0.05 * shY, bY1 = shY, bStep = (bY1 - bY0) / NB, bk = Array.from({ length: NB + 1 }, () => ({ b: 1e9, f: -1e9, m: 1e9 }));
+    for (let v = 0; v < nv; v++) {
+      if (!isB(v, TRUNK) || Math.abs(P[3 * v + 2]) > 120) continue;
+      const x = P[3 * v] - hm.x, y = P[3 * v + 1] - hm.y, i = Math.round((y - bY0) / bStep); if (i < 0 || i > NB) continue;
+      const t = trunkFit0(x, y), e = bk[i]; e.b = Math.min(e.b, t); e.f = Math.max(e.f, t); e.m = Math.min(e.m, x);
+    }
+    const bCorr = bk.map((e, i) => {
+      if (e.b > 1e8) return { d: 0, dep: 1 };
+      const y = bY0 + i * bStep, allow = 0.12 * Math.max(0, e.m - bud.back) * (1 - smooth((y / shY - 0.45) / 0.15));
+      return { d: Math.min(0, back + allow - e.b) * smooth((y / shY - 0.1) / 0.15), dep: Math.max(e.f - e.b, 50) };
+    });
+    const backAt = y => { const u = clamp((y - bY0) / bStep, 0, NB), i = Math.min(Math.floor(u), NB - 1), t = u - i, A = bCorr[i], B2 = bCorr[i + 1]; return { d: A.d + (B2.d - A.d) * t, dep: A.dep + (B2.dep - A.dep) * t }; };
+    const trunkFit = (p, out) => {
+      const x = p.x - hm.x, y = p.y - hm.y, [, , c] = knot(y), t = trunkFit0(x, y);
+      let dx = 0; if (y > bY0 - bStep && y < bY1 + bStep) { const q = backAt(y), fade = 1 - smooth((t - (back + q.d)) / (0.5 * q.dep)); dx = q.d * fade * (y < bY0 ? 1 - (bY0 - y) / bStep : y > bY1 ? 1 - (y - bY1) / bStep : 1); }
+      return out.set(t + dx, ymap(y), c * p.z);
+    };
     // 2b. head: scaled about the eyes to head length, head breadth and eye-to-vertex height
     const eye = J('eyeL').add(J('eyeR')).multiplyScalar(0.5);
     let top = -1e9, hx0 = 1e9, hx1 = -1e9, hz = 0;
@@ -9717,15 +9820,23 @@ const BODY = (() => {
       // link model has it; its outer side reaches half the sitting hip breadth from the hip joint's legZ
       const th = extent(jH, qTh, /^thigh/, 0.2 * lTh, 0.45 * lTh, k);
       const kTh = clamp(M.thighclearance / (th.x1 - th.x0), 0.6, 1.8), tTh = R.hipU - kTh * th.x1;
-      const kTz = clamp((0.5 * M.hipbreadthsitting - R.legZ) / Math.max(s > 0 ? th.z1 : -th.z0, 1), 0.6, 1.8);
-      const kSn = kTh;   // no lower-leg girth in the dataset: the calf follows the thigh
+      const kTz = clamp((0.5 * hipS - R.legZ) / Math.max(s > 0 ? th.z1 : -th.z0, 1), 0.6, 1.8);
+      // the inner side of the thigh keeps the thigh's girth (the thickness scale): the link model's hip joints are wider
+      // apart than the mesh's, so matching the hip breadth squeezes the outer side, and a thigh squeezed on both sides was thin
+      const kIn = Math.max(kTz, kTh);
+      // shank: girth to the predicted calf circumference at the calf, tapering to the predicted ankle circumference above
+      // the ankle bones (the mesh's sections taken as ellipses); without the predictions the calf follows the thigh
+      const calfC = shapeOf(M, sex, 'calfcircumference'), ankC = shapeOf(M, sex, 'anklecircumference');
+      const sc = extent(jK, qSh, /^shank/, 0.2 * lSh, 0.45 * lSh, k), sa = extent(jK, qSh, /^shank/, 0.8 * lSh, 0.9 * lSh, k);
+      const kSn = calfC ? clamp(calfC / ellipseC(0.5 * (sc.x1 - sc.x0), 0.5 * (sc.z1 - sc.z0)), 0.7, 1.6) : kTh;
+      const kAnk = calfC && ankC ? clamp(ankC / ellipseC(0.5 * (sa.x1 - sa.x0), 0.5 * (sa.z1 - sa.z0)), 0.7, 1.6) / kSn : 1;
       let fx0 = 1e9, fx1 = -1e9, fz0 = 1e9, fz1 = -1e9, fy0 = 1e9;
       const footB = new RegExp(`^(foot|toes)${k}$`);   // the foot and the toes, which bend at the ball of the foot
       for (let v = 0; v < nv; v++) if (footB.test(D.bones[dom[v]])) { fx0 = Math.min(fx0, P[3 * v]); fx1 = Math.max(fx1, P[3 * v]); fz0 = Math.min(fz0, P[3 * v + 2]); fz1 = Math.max(fz1, P[3 * v + 2]); fy0 = Math.min(fy0, P[3 * v + 1]); }
       const L = (o, q, sc) => ({ o, q, qi: q.clone().invert(), s: sc });
       limbs[k] = {
         upperarm: { ...L(jS, qUa, new V(kUa, R.Lu / lUa, kUa)), l: lUa, st: new V(R.S0.x - R.H0.x, R.S0.y - R.H0.y, s * R.ghZ) }, forearm: L(jE, qFa, new V(kFa, R.Lf / lFa, kFa)), hand: L(jW, qHand, new V(kHand, kHand, kHand)),
-        thigh: { ...L(jH, qTh, new V(kTh, R.Lthigh / lTh, kTz)), t: new V(tTh, 0, 0) }, shank: L(jK, qSh, new V(kSn, R.Lshank / lSh, kSn)),
+        thigh: { ...L(jH, qTh, new V(kTh, R.Lthigh / lTh, kTz)), t: new V(tTh, 0, 0), zin: kIn / kTz, side: s }, shank: { ...L(jK, qSh, new V(kSn, R.Lshank / lSh, kSn)), l: lSh, ank: kAnk },
         foot: L(jA, qFt, new V(M.footlength / (fx1 - fx0), M.lateralmalleolusheight / (jA.y - fy0), M.footbreadthhorizontal / (fz1 - fz0))),
       };
       // the foot's envelope in its (scaled) frame, station by station along its length, for the shoe last
@@ -9773,6 +9884,12 @@ const BODY = (() => {
             const t = D.bones[bb].startsWith('shoulder') ? 1 : smooth((a.y + 0.25 * Lb.l) / (0.25 * Lb.l));
             a.multiply(Lb.s);
             if (t > 0) { trunkFit(p, b2).sub(Lb.st).applyQuaternion(Lb.qi); a.lerp(b2, t); }
+          } else if (f === 'thigh') {
+            const zo = a.z * Lb.side; a.multiply(Lb.s); a.z *= 1 + (Lb.zin - 1) * (1 - smooth((zo + 20) / 40)); a.add(Lb.t);
+          } else if (f === 'shank') {
+            // the girth tapers from the calf's scale to the ankle's over the lower half of the shank
+            const r = 1 + (Lb.ank - 1) * smooth((-a.y / Lb.l - 0.45) / 0.4);
+            a.multiply(Lb.s); a.x *= r; a.z *= r;
           } else { a.multiply(Lb.s); if (Lb.t) a.add(Lb.t); }
         }
         local[12 * v + 3 * j] = a.x; local[12 * v + 3 * j + 1] = a.y; local[12 * v + 3 * j + 2] = a.z;
@@ -10024,6 +10141,20 @@ const BODY = (() => {
     if (G.seatY != null && !(G.body && G.body.stance)) {
       const x1 = G.seatFrontX != null ? G.seatFrontX + 25 : G.H.x + 600, re = /^(pelvis|spine1|buttock|thigh)/;
       for (let v = 0; v < nv; v++) if (pos[3 * v + 1] < G.seatY && pos[3 * v] < x1 && re.test(D.bones[dec.dom[v]])) pos[3 * v + 1] = G.seatY;
+      // and spread sideways: the body is fitted to the standing hip breadth, and the seat spreads the hips and thighs to
+      // the hip breadth, sitting. The spread fades out 220 mm above the seat and forward of the buttocks, and is solved so
+      // the widest point over the seat measures the hip breadth, sitting.
+      const want = 0.5 * M.hipbreadthsitting, xr = G.H.x + 150, vs = [], ws = [];
+      for (let v = 0; v < nv; v++) {
+        const y = pos[3 * v + 1] - G.seatY, x = pos[3 * v]; if (y > 250 || x > xr || !re.test(D.bones[dec.dom[v]])) continue;
+        vs.push(v); ws.push((1 - smooth((y - 60) / 160)) * (1 - smooth((x - G.H.x - 60) / 90)));
+      }
+      const wide = e => { let m = 0; for (let i = 0; i < vs.length; i++) m = Math.max(m, Math.abs(pos[3 * vs[i] + 2]) * (1 + e * ws[i])); return m; };
+      if (want > 0 && vs.length && wide(0) < want) {
+        let lo = 0, hi = 1; while (wide(hi) < want && hi < 8) hi *= 2;
+        for (let it = 0; it < 30; it++) { const m = 0.5 * (lo + hi); if (wide(m) < want) lo = m; else hi = m; }
+        for (let i = 0; i < vs.length; i++) pos[3 * vs[i] + 2] *= 1 + hi * ws[i];
+      }
     }
     return { pos, fr, bp };
   }
@@ -11597,27 +11728,32 @@ function popOptions() {
   $('#presets').innerHTML = pre.map(([sx, p]) => `<button data-sex="${sx}" data-p="${p}">${p}th ${sx === 'female' ? 'F' : 'M'}</button>`).join('');
 }
 const METHOD_HELP = {
+  build: 'Weight is set from stature (the 50th percentile is the typical weight for that stature; lower is slimmer, higher heavier), then every other dimension is predicted from stature and weight together. Proportions are those of an average person of that height and build. Dimensions that the two predict poorly are flagged.',
   subject: 'Uses one real person from the dataset, so every proportion is one that exists. Chosen as the record nearest the target percentile on both stature and sitting height.',
   regression: 'Each dimension is predicted from stature. Proportions are average for that stature, which smooths out real variation. Dimensions that stature predicts poorly are flagged.',
   uni: 'Sets every dimension to the same percentile. This body does not exist: limb proportions combine in ways no real person has. Shown for comparison with percentile-based specifications.'
 };
 function renderManikinPanel(M) {
   $('#method').value = S.method; $('#pct').value = S.pct; $('#pct-n').value = S.pct;
+  $('#wpct').value = S.wpct; $('#wpct-n').value = S.wpct; $('#wpct-row').hidden = S.method !== 'build';
   $('#method-help').textContent = METHOD_HELP[S.method];
   const P = POPS[S.pop], { note } = currentManikin();
-  const sn = $('#subjnote'); sn.hidden = !(S.custom || S.method === 'subject'); sn.textContent = note;
+  const sn = $('#subjnote'); sn.hidden = !(S.custom || S.method === 'subject' || S.method === 'build'); sn.textContent = note;
+  const sw = S.method === 'build' && !S.custom ? regSW(P) : null;
   $$('#presets button').forEach(b => { const k = presetPop(b.dataset.sex); b.disabled = !k; b.setAttribute('aria-pressed', !S.custom && k === S.pop && +b.dataset.p === S.pct); });
   $('#dims tbody').innerHTML = DIMS.map(k => {
     const v = M[k], pr = pctRank(P, k, v);
     const far = pr != null && Math.abs(pr - S.pct) > 25 && k !== 'weightkg';
     const r2 = P.reg[k] ? P.reg[k][2] : null;
-    const flag = S.method === 'regression' && !S.custom && k !== 'stature' && r2 != null && r2 < 0.3 ? `<div class="flag">R² ${r2.toFixed(2)} on stature</div>` : '';
+    const r2w = sw && sw.reg[k] ? sw.reg[k][3] : null;
+    const flag = S.method === 'regression' && !S.custom && k !== 'stature' && r2 != null && r2 < 0.3 ? `<div class="flag">R² ${r2.toFixed(2)} on stature</div>`
+      : sw && k !== 'stature' && k !== 'weightkg' && r2w != null && r2w < 0.3 ? `<div class="flag">R² ${r2w.toFixed(2)} on stature and weight</div>` : '';
     const derived = P.derived && P.derived[k] ? `<div class="flag">${esc(P.derived[k])}</div>` : '';
     return `<tr><td>${DIM_META[k] || k}${flag}${derived}</td><td><input type="number" step="1" id="d-${k}" data-k="${k}" value="${fmt(v, k === 'weightkg' ? 1 : 0).replace('−', '-')}" aria-label="${DIM_META[k]}"></td><td class="p${far ? ' far' : ''}">${pr == null ? '—' : pr < 1 ? '<1' : pr > 99 ? '>99' : Math.round(pr)}</td></tr>`;
   }).join('');
   const sexWord = P.sex === 'female' || P.sex === 'male' ? P.sex : '';
   $('#who').innerHTML = S.custom ? `<b>Custom manikin</b><br>stature ${fmt(M.stature)} mm`
-    : `<b>${ord(S.pct)} percentile ${sexWord ? sexWord + ' ' : ''}stature</b> · ${esc(P.label)}<br>${({ subject: 'real subject', regression: 'stature regression', uni: 'all dimensions at this percentile' })[S.method]} · stature ${fmt(M.stature)} mm`;
+    : `<b>${ord(S.pct)} percentile ${sexWord ? sexWord + ' ' : ''}stature</b> · ${esc(P.label)}<br>${({ build: `stature and weight regression, ${ord(S.wpct)} percentile weight for stature`, subject: 'real subject', regression: 'stature regression', uni: 'all dimensions at this percentile' })[S.method]} · stature ${fmt(M.stature)} mm`;
   $('#colist').innerHTML = DIMS.map(k => `<li><i>${k}</i> ${DIM_META[k] || ''}</li>`).join('') + '<li>* derived from <i>acromialheight</i> and <i>cervicaleheight</i> if the seated column is missing</li>';
 }
 
@@ -12200,6 +12336,9 @@ function bind() {
   const setP = v => { S.pct = clamp(Math.round(+v || 50), 1, 99); S.custom = null; update(); };
   $('#pct').addEventListener('input', e => setP(e.target.value));
   $('#pct-n').addEventListener('change', e => setP(e.target.value));
+  const setW = v => { S.wpct = clamp(Math.round(+v || 50), 1, 99); S.custom = null; update(); };
+  $('#wpct').addEventListener('input', e => setW(e.target.value));
+  $('#wpct-n').addEventListener('change', e => setW(e.target.value));
   $('#presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = presetPop(b.dataset.sex); if (!k) return; S.pop = k; S.pct = +b.dataset.p; S.custom = null; $('#pop').value = S.pop; update(); });
   $('#dims').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; const v = parseFloat(e.target.value); if (!isFinite(v) || v <= 0) return; if (!S.custom) S.custom = { ...currentManikin().vals }; S.custom[k] = v; update(); });
   $('#reset-dims').addEventListener('click', () => { S.custom = null; update(); });
@@ -12438,19 +12577,19 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '5c03f57e0d06' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'a7c71973a2f5' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
   const P = POPS[S.pop], M = currentManikin().vals;
   if (S.custom) return `Custom manikin (edited values), stature ${fmt(M.stature)} mm`;
-  const how = S.method === 'subject' && P.subj ? `subject ${P.subj[S.pct - 1].id}, closest to the ${ord(S.pct)} percentile` : `${ord(S.pct)} percentile, ${($('#method') && $('#method').selectedOptions[0] ? $('#method').selectedOptions[0].text : S.method)}`;
+  const how = S.method === 'subject' && P.subj ? `subject ${P.subj[S.pct - 1].id}, closest to the ${ord(S.pct)} percentile` : `${ord(S.pct)} percentile, ${($('#method') && $('#method').selectedOptions[0] ? $('#method').selectedOptions[0].text : S.method)}${S.method === 'build' ? `, ${ord(S.wpct)} percentile weight for stature` : ''}`;
   return `${P.label}, ${how}, stature ${fmt(M.stature)} mm`;
 }
 function kitText() { const fx = kitFx(), lo = HFE_KIT.loadouts[S.kit] || HFE_KIT.loadouts.none; return fx.items.length ? `${lo.name} (${fmt(fx.massKg, 1)} kg)` : 'None'; }
 function projectNow(results = lastRows) {
   return HFE_EVIDENCE.project({ title: S.project.title, marking: S.project.marking, saved: new Date().toISOString(), tool: { ...TOOL },
-    env: S.env, manikin: { pop: S.pop, pct: S.pct, method: S.method, custom: S.custom || currentManikin().vals, customEdited: !!S.custom },
+    env: S.env, manikin: { pop: S.pop, pct: S.pct, method: S.method, wpct: S.wpct, custom: S.custom || currentManikin().vals, customEdited: !!S.custom },
     ws: S.ws, lim: S.lim, kit: S.kit, look: S.look, population: { pol: POPA.pol }, results, annotations: ANNSET.state(),
     standard: S.standard === HFE_STANDARDS.DEFAULT ? null : S.standard,   // left out for the default, so older projects keep their inputs hash
     hmi: HMI3D.doc || null, panel: PNL3D.doc || null,   // the HMI prototype and the panel are part of the design (PRJ-04)
@@ -17297,7 +17436,7 @@ function bindPopa() {
     const b = e.target.closest('button'); if (!b) return; const R = POPA.last; if (!R) return;
     if (b.id === 'popa-csv') saveFile(`population-accommodation-${stamp()}.csv`, popaCsv(R));
     else if (b.id === 'popa-subj') saveFile(`population-accommodation-people-${stamp()}.csv`, popaSubjectsCsv(R));
-    else if (b.id === 'popa-json') saveFile(`population-run-${stamp()}.json`, JSON.stringify({ app: 'hfe-anthropometry', v: 3, env: S.env, pop: S.pop, pct: S.pct, method: S.method, custom: S.custom || currentManikin().vals, customEdited: !!S.custom, ws: R.settings.ws, lim: R.settings.lim,
+    else if (b.id === 'popa-json') saveFile(`population-run-${stamp()}.json`, JSON.stringify({ app: 'hfe-anthropometry', v: 3, env: S.env, pop: S.pop, pct: S.pct, method: S.method, wpct: S.wpct, custom: S.custom || currentManikin().vals, customEdited: !!S.custom, ws: R.settings.ws, lim: R.settings.lim,
       population: { pol: R.settings.pol, run: R.when.toISOString(), digest: R.digest, datasets: R.groups.map(g => ({ pop: g.pop, label: g.label, n: g.n, file: g.file, sha256: g.sha256 })),
         overall: R.groups.map(g => ({ pop: g.pop, accommodated: g.overall.pass, allGreen: g.overall.green, n: g.n })) } }, null, 2));
     else if (b.id === 'popa-base') { POPA.base = POPA.base ? null : R; renderPopa(); }
@@ -17319,7 +17458,7 @@ function applyProject(p) {
   // files from Seated Workstation Fit (v2) have no environment: they are desk workstation setups
   const je = p.env && HFE_ENV.loadable(HFE_ENV.get(p.env.id)) ? p.env : { id: HFE_ENV.DEFAULT };
   loadEnv(je.id, { role: je.role, params: je.params, keepWs: true, silent: true });
-  if (m.pop && POPS[m.pop]) S.pop = m.pop; if (m.pct) S.pct = m.pct; if (m.method) S.method = m.method;
+  if (m.pop && POPS[m.pop]) S.pop = m.pop; if (m.pct) S.pct = m.pct; S.method = m.method || 'subject'; S.wpct = m.wpct || 50;
   S.custom = (m.customEdited || !POPS[m.pop]) ? m.custom : null;
   S.standard = HFE_STANDARDS.PROFILES[p.standard] ? p.standard : HFE_STANDARDS.DEFAULT; syncStandard();
   if (p.standard && !HFE_STANDARDS.PROFILES[p.standard]) setTimeout(() => toast(`This project was checked against a standard file that is not open (${p.standard.replace(/^local:/, '')}). Its limits are as saved; open the file to see their clauses.`), 50);
@@ -17674,7 +17813,9 @@ function buildPop(recs, label, ids) {
     recs.forEach((r, j) => { const d = ((r.stature - ts) / sd.stature) ** 2 + ((r.sittingheight - th) / (sd.sittingheight || 1)) ** 2; if (d < bd) { bd = d; best = j; } });
     return { id: ids[best], v: DIMS.map(k => recs[best][k]) };
   });
-  return { label, n: recs.length, uni, reg, subj, mean, sd, src: label.split(' · ')[0] };
+  const P = { label, n: recs.length, uni, reg, subj, mean, sd, src: label.split(' · ')[0] };
+  Object.defineProperty(P, '_rows', { value: recs, enumerable: false });   // for the stature and weight regression
+  return P;
 }
 async function onCsv(e) {
   const f = e.target.files[0]; $('#csv-err').textContent = ''; if (!f) return;
