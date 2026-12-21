@@ -1303,6 +1303,7 @@ function composerFor(w, h) {
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, cam));
   const ao = new GTAOPass(scene, cam, w * pr, h * pr);
+  ao.normalMaterial.side = THREE.DoubleSide;   // thin double-sided cloth: both faces in the normal and depth pass
   ao.normalMaterial.clippingPlanes = [clip];                              // the section cuts the occlusion buffers too
   ao.updateGtaoMaterial({ radius: num('aor', 300), distanceExponent: 1.5, thickness: num('aot', 300), distanceFallOff: num('aof', 1), scale: num('aos', 1.3) });
   ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });

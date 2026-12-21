@@ -1,0 +1,1012 @@
+<!doctype html><html lang="en"><head><script>// Desktop only (Dylan, 2026-12-05): the tools need a mouse and a large screen, so on a phone or small tablet every
+// public page shows only this notice. The test is the device's screen, not the window, so a narrowed desktop window
+// still works: at least 1280 x 720 CSS pixels, which a full HD (1920 x 1080) display gives at up to 150% scaling.
+// window.stop() halts the rest of the page, so the 3D libraries and models are never fetched on a phone.
+(function () {
+  var s = window.screen || {}, a = Math.max(s.width || 0, s.height || 0), b = Math.min(s.width || 0, s.height || 0);
+  if (!a || (a >= 1280 && b >= 720) || /[?&]desktop=1/.test(location.search)) return;
+  try { window.stop(); } catch (e) {}
+  document.documentElement.innerHTML = '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>HFE Lab: desktop only</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><style>'
+    + 'html,body{margin:0;height:100%;background:#fff;color:#1c2530;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}'
+    + 'main{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:32px max(24px,env(safe-area-inset-left,0px));max-width:30rem;margin:0 auto}'
+    + '.m{font-weight:700;color:#2b3440;font-size:15px}h1{font-size:26px;line-height:1.2;font-weight:600;margin:0}p{margin:0;font-size:15px;line-height:1.5;color:#5b6672}'
+    + '</style></head><body><main id="hfe-gate"><div class="m">HFE Lab</div><h1>Open HFE Lab on a desktop or laptop.</h1>'
+    + '<p>These tools need a mouse and a screen of at least 1920 × 1080. They are not built for phones or small tablets.</p>'
+    + '<p>hfe-lab.dev</p></main></body>';
+})();
+</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow, noarchive"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#1f5a8a"><title>Design portfolio</title></head><body>
+<!-- Splash screen and busy indicator, shared by every tool (tools/build.py puts it in place of __SPLASH__, first thing in
+     the page, so it paints while the rest of the page is still arriving). HFE_SPLASH.done() hides it once the tool has
+     started; HFE_BUSY shows a small "working" pill and bar for slow actions. Plain script, no dependencies. -->
+<div id="hfe-splash" role="status" aria-live="polite" aria-label="Loading Design portfolio">
+<style>
+#hfe-splash{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#f2f4f7;color:#1c2530;
+  font:14px "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;transition:opacity .25s ease}
+#hfe-splash.hs-dark{background:#17191c;color:#e6e6e6}
+#hfe-splash.hs-dark svg{box-shadow:0 0 0 1px rgba(255,255,255,.16),0 8px 28px rgba(0,0,0,.5)}
+#hfe-splash.hs-out{opacity:0;pointer-events:none}
+#hfe-splash .hs-card{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:24px;max-width:420px}
+#hfe-splash svg{width:76px;height:76px;border-radius:17px;box-shadow:0 8px 28px rgba(43,52,64,.28)}
+#hfe-splash .hs-cog{transform-origin:16px 16px;animation:hs-spin 6s linear infinite}
+#hfe-splash .hs-lab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin-top:6px}
+#hfe-splash .hs-tool{font-size:24px;font-weight:600;letter-spacing:-.01em}
+#hfe-splash .hs-bar{position:relative;width:220px;height:3px;border-radius:2px;background:rgba(43,52,64,.14);overflow:hidden;margin-top:8px}
+#hfe-splash .hs-bar i{position:absolute;top:0;bottom:0;width:40%;border-radius:2px;background:#2b3440;animation:hs-slide 1.2s ease-in-out infinite}
+#hfe-splash.hs-dark .hs-bar{background:rgba(230,230,230,.16)}#hfe-splash.hs-dark .hs-bar i{background:#e6e6e6}
+#hfe-splash .hs-msg{font-size:12.5px;opacity:.7;min-height:1.3em}
+#hfe-splash .hs-err{display:none;font-size:13px;color:#bb382c;max-width:380px}
+#hfe-splash.hs-failed .hs-err{display:block}#hfe-splash.hs-failed .hs-bar{display:none}
+#hfe-splash .hs-err button{margin-top:10px;font:inherit;padding:5px 12px;border-radius:4px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){#hfe-splash .hs-cog,#hfe-splash .hs-bar i{animation-duration:0s;animation-iteration-count:0}#hfe-splash .hs-bar i{left:30%}}
+</style>
+<div class="hs-card">
+<svg viewBox="0 0 32 32" aria-hidden="true">
+  <rect width="32" height="32" rx="7" fill="#2b3440"/>
+  <path class="hs-cog" d="M14.19 4.54L14.59 2.07L17.41 2.07L17.81 4.54L21.27 5.66L23.05 3.91L25.32 5.56L24.20 7.80L26.34 10.73L28.81 10.36L29.68 13.03L27.46 14.19L27.46 17.81L29.68 18.97L28.81 21.64L26.34 21.27L24.20 24.20L25.32 26.44L23.05 28.09L21.27 26.34L17.81 27.46L17.41 29.93L14.59 29.93L14.19 27.46L10.73 26.34L8.95 28.09L6.68 26.44L7.80 24.20L5.66 21.27L3.19 21.64L2.32 18.97L4.54 17.81L4.54 14.19L2.32 13.03L3.19 10.36L5.66 10.73L7.80 7.80L6.68 5.56L8.95 3.91L10.73 5.66ZM25.40 16.00a9.4 9.4 0 1 0 -18.80 0a9.4 9.4 0 1 0 18.80 0Z" fill="#fff" fill-rule="evenodd" opacity=".85"/>
+  <circle cx="16" cy="12.6" r="3.1" fill="#fff"/>
+  <path d="M10.4 23.2a5.6 5.6 0 0 1 11.2 0Z" fill="#fff"/>
+</svg>
+<div class="hs-lab">HFE Lab</div>
+<div class="hs-tool">Design portfolio</div>
+<div class="hs-bar"><i></i></div>
+<div class="hs-msg" id="hfe-splash-msg">Loading…</div>
+<div class="hs-err" id="hfe-splash-err"><div id="hfe-splash-err-msg"></div><button type="button" id="hfe-splash-go">Continue anyway</button></div>
+</div>
+</div>
+<style>
+/* kept when the splash goes: the busy indicator and the animations both use */
+@keyframes hs-slide{0%{left:-40%}100%{left:100%}}
+@keyframes hs-spin{to{transform:rotate(360deg)}}
+/* above the status bar and the Workspace display bar (PR #72) */
+#hfe-busy{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;
+  border-radius:16px;background:rgba(28,37,48,.92);color:#fff;font:12.5px "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);pointer-events:none}
+#hfe-busy[hidden],#hfe-busy-bar[hidden]{display:none}
+#hfe-busy .hb-spin{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:hs-spin .8s linear infinite}
+#hfe-busy-bar{position:fixed;left:0;right:0;top:0;height:2px;z-index:2147482000;overflow:hidden;pointer-events:none}
+#hfe-busy-bar i{position:absolute;top:0;bottom:0;width:30%;background:#2b3440;animation:hs-slide 1.1s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){#hfe-busy .hb-spin,#hfe-busy-bar i{animation-duration:0s;animation-iteration-count:0}}
+</style>
+<div id="hfe-busy" hidden role="status" aria-live="polite"><span class="hb-spin"></span><span id="hfe-busy-msg"></span></div>
+<div id="hfe-busy-bar" hidden><i></i></div>
+<script>
+(() => {
+  const el = document.getElementById('hfe-splash'), t0 = Date.now();
+  // the tool's own theme, saved by it (raw or as JSON), else the system's when the tool follows it
+  let th = null; try { th = localStorage.getItem('hfe-portfolio.theme'); } catch { /* storage blocked */ }
+  th = th && th.replace(/"/g, '');
+  if (th === 'dark' || (th !== 'light' && true && matchMedia('(prefers-color-scheme: dark)').matches)) el.classList.add('hs-dark');
+  let over = false;
+  const done = () => {
+    if (over) return; over = true;
+    // shown for at least a moment, so a fast start does not flash
+    setTimeout(() => { el.classList.add('hs-out'); setTimeout(() => el.remove(), 300); }, Math.max(0, 250 - (Date.now() - t0)));
+  };
+  const fail = e => {
+    if (over) return;
+    const m = (e && (e.message || e.reason && e.reason.message || e.reason)) || String(e || 'unknown error');
+    document.getElementById('hfe-splash-err-msg').textContent = 'Design portfolio could not start: ' + m + '. Check the internet connection (some libraries load from a CDN) and reload.';
+    el.classList.add('hs-failed');
+  };
+  document.getElementById('hfe-splash-go').onclick = done;
+  // an uncaught error, or a script (or a library it imports) that fails to load, before the tool has started
+  addEventListener('error', e => { const t = e.target; if (t === window) fail(e.error || e); else if (t && t.tagName === 'SCRIPT') fail(new Error('a script failed to load')); }, true);
+  addEventListener('unhandledrejection', e => fail(e));
+  // a tool that never says it has started still gets its page back once everything has loaded
+  addEventListener('load', () => setTimeout(done, 8000));
+  window.HFE_SPLASH = { done, fail, msg(t) { document.getElementById('hfe-splash-msg').textContent = t; } };
+
+  // busy indicator: HFE_BUSY.run('Importing STEP…', async () => {...}) shows a pill and a bar while the work runs;
+  // start() and end() nest (several jobs show the latest label). run() lets the browser paint before synchronous work starts
+  const jobs = [], pill = document.getElementById('hfe-busy'), bar = document.getElementById('hfe-busy-bar'), lab = document.getElementById('hfe-busy-msg');
+  let shown = null;
+  const sync = now => {
+    clearTimeout(shown);
+    if (!jobs.length) { pill.hidden = bar.hidden = true; document.documentElement.style.cursor = ''; return; }
+    lab.textContent = jobs[jobs.length - 1].label; document.documentElement.style.cursor = 'progress';
+    // background work (a download) shows after a moment, so quick ones do not flicker; run() shows at once, because the
+    // synchronous work after it holds the page and a timer would not fire until it ends
+    if (now) pill.hidden = bar.hidden = false; else if (pill.hidden) shown = setTimeout(() => { pill.hidden = bar.hidden = false; }, 150);
+  };
+  const start = (label, now) => { const j = { label }; jobs.push(j); sync(now); return j; };
+  const end = j => { const i = jobs.indexOf(j); if (i >= 0) jobs.splice(i, 1); sync(); };
+  const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  async function run(label, fn) {
+    const j = start(label, true);
+    try { await paint(); return await fn(); } finally { end(j); }
+  }
+  window.HFE_BUSY = { start, end, run, paint, get active() { return jobs.length > 0; } };
+})();
+</script>
+
+<style>
+/* Design portfolio (PRT-01): a gallery of designs from Fusion 360, each with a 3D view of its exported model, pictures,
+   notes, specs, revisions and downloads. The designs are folders in portfolio/ built in by tools/build.py ([]);
+   Add design keeps new ones in this browser until they are exported as a folder to commit. Same tokens as the other tools. */
+:root{
+  --bg:#eef1f4; --chrome:#dfe3e7; --panel:#ffffff; --panel-2:#f4f6f8; --field:#ffffff; --ink:#1c2530; --muted:#5b6672; --faint:#8a949e;
+  --rule:#dde1e6; --rule-strong:#c4ccd5; --accent:#2b3440; --accent-ink:#ffffff; --link:#2f6fb0; --view-a:#fbfcfd; --view-b:#d9e0e7;
+  --ok:#2b7a43; --ok-bd:#b9dfc3; --warn:#9f6000; --warn-bd:#f0d7a8; --bad:#bb382c; --bad-bg:#fae6e4; --warn-bg:#fbf0de;
+  --overlay:rgba(20,28,36,.36); --shadow:0 6px 22px rgba(0,0,0,.12);
+  --f-sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;
+  --f-mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#161616; --chrome:#1f1f1f; --panel:#2b2b2b; --panel-2:#323232; --field:#1d1d1d; --ink:#e6e6e6; --muted:#b4b4b4; --faint:#828282;
+  --rule:#1c1c1c; --rule-strong:#4a4a4a; --accent:#e6e6e6; --accent-ink:#000000; --link:#7fb2e5; --view-a:#3a3d41; --view-b:#202225;
+  --ok:#3fd07e; --ok-bd:#2c6b47; --warn:#ffb22e; --warn-bd:#6d5420; --bad:#ff5c50; --bad-bg:rgba(255,92,80,.15); --warn-bg:rgba(255,178,46,.13);
+  --overlay:rgba(0,0,0,.66); --shadow:0 6px 24px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
+body{font-family:var(--f-sans);font-size:13px;line-height:1.45}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+a{color:var(--link)}
+.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;background:var(--chrome);border-bottom:1px solid var(--rule-strong)}
+.logo{display:inline-flex;align-items:center;gap:7px;font-weight:700;color:var(--accent);text-decoration:none;white-space:nowrap}
+.logo i{width:12px;height:12px;border-radius:3px;background:var(--accent);display:inline-block}
+.app{font-weight:600;padding-left:10px;margin-left:2px;border-left:1px solid var(--rule-strong);white-space:nowrap}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule-strong);background:var(--panel);padding:5px 11px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--panel-2)}
+.btn.p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.bad{color:var(--bad)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.wrap{max-width:1240px;margin:0 auto;padding:18px}
+.head{display:flex;align-items:baseline;gap:12px;margin:4px 0 12px}
+.head h1{font-size:22px;font-weight:600;margin:0}
+.muted{color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.search{border:1px solid var(--rule-strong);border-radius:6px;padding:6px 10px;width:260px;background:var(--field)}
+.chip{border:1px solid var(--rule-strong);border-radius:20px;padding:3px 11px;color:var(--muted);background:var(--panel);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:9px;overflow:hidden;background:var(--panel);text-decoration:none;color:inherit;cursor:pointer;text-align:left;padding:0}
+.card:hover{box-shadow:var(--shadow)}
+.th{position:relative;flex:none;width:100%;aspect-ratio:4/3;background:linear-gradient(var(--view-a),var(--view-b));display:flex;align-items:center;justify-content:center;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.th img.model{object-fit:contain}
+.th .ph{color:var(--faint);font-size:12px}
+.badges{position:absolute;top:8px;left:8px;display:flex;gap:5px}
+.badge{font-size:10.5px;padding:1px 7px;border-radius:10px;background:var(--panel);border:1px solid var(--rule-strong);color:var(--muted)}
+.badge.pub{color:var(--ok);border-color:var(--ok-bd)}.badge.priv{color:var(--warn);border-color:var(--warn-bd)}
+.fmt{position:absolute;bottom:7px;right:9px;font:600 10px var(--f-sans);letter-spacing:.04em;color:var(--faint)}
+.meta{padding:9px 12px 11px}.meta b{display:block;font-size:14px;font-weight:600}.meta span{color:var(--muted);font-size:12px}
+.empty{border:1px dashed var(--rule-strong);border-radius:10px;padding:28px;text-align:center;color:var(--muted);background:var(--panel)}
+.empty ol{display:inline-block;text-align:left;margin:10px auto 0}
+/* one design */
+.det{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:18px;align-items:start}
+.back{margin-bottom:10px}
+.pane{background:var(--panel);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.view{position:relative;height:min(62vh,560px);background:radial-gradient(circle at 50% 40%,var(--view-a),var(--view-b))}
+.view canvas{display:block;width:100%;height:100%;touch-action:none}
+.view .pic{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--panel-2)}
+.view .pic img{max-width:100%;max-height:100%;object-fit:contain}
+.view .pic .cap{position:absolute;left:0;right:0;bottom:0;padding:6px 10px;background:var(--panel);opacity:.92;font-size:12px}
+.vt{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 20px)}
+.vt .btn{padding:3px 8px;font-size:12px}
+.sect{display:flex;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--rule-strong);border-radius:6px;padding:2px 6px;font-size:12px}
+.sect input[type=range]{width:110px}
+.dims{position:absolute;right:10px;bottom:10px;background:var(--panel);opacity:.94;border:1px solid var(--rule-strong);border-radius:6px;padding:4px 9px;font-size:12px;color:var(--muted)}
+.vmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:30px;text-align:center}
+.vmsg.err{color:var(--bad)}
+.strip{display:flex;gap:8px;padding:10px;overflow-x:auto;border-top:1px solid var(--rule)}
+.strip button{flex:none;width:84px;height:62px;border-radius:6px;border:1px solid var(--rule-strong);background:var(--panel-2);padding:0;overflow:hidden;cursor:pointer;font-size:11px;color:var(--muted)}
+.strip button img{width:100%;height:100%;object-fit:cover}
+.strip button[aria-current="true"]{outline:2px solid var(--link);outline-offset:1px}
+.info{padding:16px 18px}
+.info h2{margin:0 0 4px;font-size:20px;font-weight:600}
+.tag{display:inline-block;font-size:11.5px;background:var(--panel-2);border:1px solid var(--rule);border-radius:4px;padding:0 6px;margin:2px 4px 0 0;color:var(--muted)}
+.info .sum{font-size:14px;margin:10px 0}
+.notes p{margin:8px 0}.notes ul{margin:6px 0;padding-left:20px}
+.info h3{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:18px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+td,th{padding:5px 0;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted)}
+td.k{color:var(--muted);width:40%;padding-right:10px}
+.revs td:first-child{width:44px;font-weight:600}.revs td:nth-child(2){width:92px;color:var(--muted)}
+.files a{display:flex;gap:6px;align-items:center;margin:4px 0;text-decoration:none}
+.files a small{color:var(--faint)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+/* the editor */
+dialog{border:1px solid var(--rule-strong);border-radius:10px;padding:0;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);width:min(780px,96vw);max-height:92vh}
+dialog::backdrop{background:var(--overlay)}
+.dh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+.dh h2{margin:0;font-size:16px;font-weight:600}
+.db{padding:14px 16px;overflow:auto;max-height:calc(92vh - 110px)}
+.df{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--rule)}
+.form{display:grid;grid-template-columns:130px 1fr;gap:8px 12px;align-items:center}
+.form label{color:var(--muted)}
+.form input,.form select,.form textarea{border:1px solid var(--rule-strong);border-radius:5px;padding:5px 8px;background:var(--field);width:100%}
+.form textarea{min-height:64px;resize:vertical}
+.form .wide{grid-column:1/-1}
+.row{display:flex;gap:8px;align-items:center}
+.drop{border:2px dashed var(--rule-strong);border-radius:8px;padding:16px;text-align:center;color:var(--muted);cursor:pointer}
+.drop.over{border-color:var(--link);color:var(--link)}
+.flist{width:100%;margin-top:8px}
+.flist td{padding:4px 6px 4px 0}
+.flist select{padding:2px 4px}
+.probs{margin:10px 0 0;padding:0;list-style:none}
+.probs li{padding:5px 9px;border-radius:5px;margin-top:4px;font-size:12.5px}
+.probs .error{background:var(--bad-bg);color:var(--bad)}.probs .warn{background:var(--warn-bg);color:var(--warn)}
+.hint{font-size:12px;color:var(--faint);margin:4px 0 0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);padding:7px 14px;border-radius:6px;z-index:20}
+@media (max-width:900px){.det{grid-template-columns:1fr}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+
+<header class="topbar">
+  <a class="logo" href="/" id="home"><i></i>HFE Lab</a><span class="app">Design portfolio</span>
+  <span class="sp"></span>
+  <button class="btn sm" id="theme" title="Light or dark">Theme</button>
+  <button class="btn p" id="add">+ Add design</button>
+</header>
+
+<main class="wrap">
+  <section id="gallery">
+    <div class="head"><h1>Design portfolio</h1><span class="muted" id="count"></span></div>
+    <div class="bar"><input class="search" id="q" type="search" placeholder="Search designs…" aria-label="Search designs"><span id="chips"></span></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden></div>
+  </section>
+
+  <section id="design" hidden>
+    <button class="btn sm back" id="back">← All designs</button>
+    <div class="det">
+      <div class="pane">
+        <div class="view" id="view">
+          <div class="vt" id="vt">
+            <button class="btn" data-v="fit" title="Fit the model in view">Fit</button>
+            <button class="btn" data-v="iso">Iso</button><button class="btn" data-v="front">Front</button>
+            <button class="btn" data-v="top">Top</button><button class="btn" data-v="right">Right</button>
+            <button class="btn" id="v-wire" aria-pressed="false">Wire</button>
+            <button class="btn" id="v-edges" aria-pressed="true">Edges</button>
+            <button class="btn" id="v-up" aria-pressed="false" title="The model was drawn with Z up">Z up</button>
+            <span class="sect"><label><input type="checkbox" id="v-sec"> Section</label>
+              <select id="v-sax" aria-label="Section axis"><option value="x">X</option><option value="y">Y</option><option value="z" selected>Z</option></select>
+              <input type="range" id="v-spos" min="0" max="1" step="0.005" value="0.5" aria-label="Section position"></span>
+          </div>
+          <div class="pic" id="pic" hidden><img id="pic-img" alt=""><div class="cap" id="pic-cap" hidden></div></div>
+          <div class="vmsg" id="vmsg" hidden></div>
+          <div class="dims" id="dims" hidden></div>
+        </div>
+        <div class="strip" id="strip"></div>
+      </div>
+      <div class="pane info" id="info"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="ed" aria-labelledby="ed-h">
+  <div class="dh"><h2 id="ed-h">Add design</h2><span class="sp"></span><button class="btn sm" id="ed-x" aria-label="Close">✕</button></div>
+  <div class="db">
+    <div class="drop" id="ed-drop" tabindex="0">Drop the Fusion 360 export, renders and drawings here, or click to choose<br>
+      <span class="hint">3D model: STEP, IGES, STL, OBJ, 3MF or GLB. Pictures: PNG, JPEG, WebP. Anything else is offered as a download (PDF drawings, the .f3d).</span>
+      <input type="file" id="ed-file" multiple hidden></div>
+    <table class="flist" id="ed-files"></table>
+    <div class="form" style="margin-top:14px">
+      <label for="ed-title">Title</label><input id="ed-title" placeholder="Monitor arm bracket">
+      <label for="ed-sum">Summary</label><input id="ed-sum" placeholder="One line for the card">
+      <label for="ed-date">Date</label><div class="row"><input id="ed-date" type="date" style="width:auto"><label class="row" style="color:var(--ink)"><input type="checkbox" id="ed-pub" style="width:auto"> Public (published on the site when built)</label></div>
+      <label for="ed-tags">Tags</label><input id="ed-tags" placeholder="Fixtures, Prints">
+      <label for="ed-units">Model units</label><div class="row"><select id="ed-units" style="width:auto"><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option><option value="in">inch</option></select>
+        <label for="ed-up">Up</label><select id="ed-up" style="width:auto"><option value="y">Y up (Fusion default)</option><option value="z">Z up</option></select>
+        <label for="ed-col">Colour</label><input id="ed-col" type="color" value="#9fb3c6" style="width:44px;padding:1px"></div>
+      <label for="ed-specs">Specs</label><textarea id="ed-specs" placeholder="Material: Aluminium 6082-T6&#10;Mass: 212 g&#10;Made by: CNC, 3 setups"></textarea>
+      <label for="ed-revs">Revisions</label><textarea id="ed-revs" placeholder="C | 2026-11-14 | Slot moved 6 mm outboard&#10;B | 2026-10-02 | Second fixing added"></textarea>
+      <label for="ed-notes">Notes</label><textarea id="ed-notes" style="min-height:120px" placeholder="What it is for, what changed and why. A blank line starts a new paragraph; lines starting with - make a list; **bold**."></textarea>
+    </div>
+    <ul class="probs" id="ed-probs"></ul>
+    <p class="hint">Kept in this browser only. Use Export to download the design as a folder, then put it in <code>portfolio/</code> in the repository so the build includes it.</p>
+  </div>
+  <div class="df"><button class="btn" id="ed-cancel">Cancel</button><button class="btn p" id="ed-save">Save in this browser</button></div>
+</dialog>
+
+<script>/* ---------------- Office files: Excel workbooks and Word documents, written without a library ----------------
+   Shared by the method tools (SHERPA, the HTA editor, ...); no DOM, works in Node. Moved out of core/sherpa.js unchanged,
+   so SHERPA's files keep their bytes: a ZIP with every entry stored; a workbook of inline-string sheets (header row
+   frozen and filtered, A4 landscape, the protective marking and the stamp line in the header and footer); and an A4
+   landscape Word document with Title, Heading1 and Heading2 styles and the marking at the top and bottom of every page. */
+const HFE_OFFICE = (() => {
+  const str = v => (v == null ? '' : String(v));
+  // a ZIP with every entry stored (no compression): enough for Office files, no library, and the same bytes every time
+  let CRC;
+  function crc32(b) {
+    if (!CRC) { CRC = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } }
+    let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0;
+  }
+  const enc = s => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s) : Uint8Array.from(Buffer.from(s, 'utf8')));
+  function zip(files) {
+    const parts = [], central = []; let off = 0;
+    for (const f of files) {
+      const name = enc(f.name), data = typeof f.data === 'string' ? enc(f.data) : f.data, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
+      h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      parts.push(new Uint8Array(h.buffer), name, data); central.push(new Uint8Array(c.buffer), name);
+      off += 30 + name.length + data.length;
+    }
+    const cdSize = central.reduce((n, p) => n + p.length, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+    const all = [...parts, ...central, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((n, p) => n + p.length, 0));
+    let o = 0; for (const p of all) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  const xml = s => str(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const XHEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const RELS = 'http://schemas.openxmlformats.org/package/2006/relationships', OREL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+
+  /* o = { sheets: [{ name, data: rows of strings (the first is the header), widths, highlight(rowIndex) }], marking, footer }.
+     A highlighted row is drawn red on pink (SHERPA's critical errors). */
+  function workbook(o) {
+    // header and footer text: & starts a code there, so double it; Excel allows 255 characters in all
+    const hfText = t => str(t).replace(/&/g, '&&').slice(0, 100);
+    const sheet = (data, widths, crit) => {
+      const body = data.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => `<c r="${col(ci)}${ri + 1}" t="inlineStr" s="${ri === 0 ? 1 : crit && crit(ri) ? 3 : 2}"><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('');
+      const last = col(data[0].length - 1) + data.length;
+      return XHEAD + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${OREL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${last}"/>`
+        + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+        + `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>`
+        + `<autoFilter ref="A1:${last}"/><pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>`
+        + `<headerFooter>${o.marking ? `<oddHeader>&amp;C${xml(hfText(o.marking))}</oddHeader>` : ''}<oddFooter>&amp;L${xml(hfText(o.footer))}${o.marking ? `&amp;C${xml(hfText(o.marking))}` : ''}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
+    };
+    const sheets = o.sheets.map(s => [s.name, sheet(s.data, s.widths, s.highlight)]);
+    const styles = XHEAD + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + '<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF8A1C12"/><name val="Arial"/></font></fonts>'
+      + '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F0"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBE3E1"/><bgColor indexed="64"/></patternFill></fill></fills>'
+      + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB0B8C0"/></left><right style="thin"><color rgb="FFB0B8C0"/></right><top style="thin"><color rgb="FFB0B8C0"/></top><bottom style="thin"><color rgb="FFB0B8C0"/></bottom><diagonal/></border></borders>'
+      + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4">'
+      + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+      + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+      + '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+      + '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+      + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const files = [
+      { name: '[Content_Types].xml', data: XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+        + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        + sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>' },
+      { name: '_rels/.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { name: 'xl/workbook.xml', data: XHEAD + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${OREL}"><sheets>${sheets.map((s, i) => `<sheet name="${s[0]}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>`
+        + `<definedNames>${sheets.map((s, i) => { const d = o.sheets[i].data; return `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${s[0]}'!$A$1:$${col(d[0].length - 1)}$${d.length}</definedName>`; }).join('')}</definedNames></workbook>` },
+      { name: 'xl/_rels/workbook.xml.rels', data: XHEAD + `<Relationships xmlns="${RELS}">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="${OREL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${OREL}/styles" Target="styles.xml"/></Relationships>` },
+      { name: 'xl/styles.xml', data: styles },
+      ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: s[1] }))];
+    return zip(files);
+  }
+
+  /* Word: run(text, { b, i, color, sz }), p(text or runs, { style, ind, keep, ... }), tbl(rows, widths, { header, crit });
+     document({ body: [xml], marking, footer }) wraps them in an A4 landscape .docx. */
+  const run = (t, o = {}) => str(t).split('\n').map((line, i) => `${i ? '<w:r><w:br/></w:r>' : ''}<w:r>${o.b || o.i || o.color || o.sz ? `<w:rPr>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr>` : ''}<w:t xml:space="preserve">${xml(line)}</w:t></w:r>`).join('');
+  const p = (t, o = {}) => `<w:p>${o.style || o.ind != null || o.keep ? `<w:pPr>${o.style ? `<w:pStyle w:val="${o.style}"/>` : ''}${o.keep ? '<w:keepNext/>' : ''}${o.ind != null ? `<w:ind w:left="${o.ind}"/>` : ''}</w:pPr>` : ''}${Array.isArray(t) ? t.join('') : run(t, o)}</w:p>`;
+  const tbl = (data, widths, opt = {}) => {
+    const tw = widths.reduce((a, b) => a + b, 0), border = 'w:val="single" w:sz="4" w:space="0" w:color="A0A8B0"';
+    const tc = (v, w, head, crit) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="DCE6F0"/>' : crit ? '<w:shd w:val="clear" w:color="auto" w:fill="FBE3E1"/>' : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${run(v, { b: head, sz: 16 })}</w:p></w:tc>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="${tw}" w:type="dxa"/><w:tblBorders><w:top ${border}/><w:left ${border}/><w:bottom ${border}/><w:right ${border}/><w:insideH ${border}/><w:insideV ${border}/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr>`
+      + `<w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`
+      + data.map((r, ri) => `<w:tr>${ri === 0 && opt.header !== false ? '<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' : '<w:trPr><w:cantSplit/></w:trPr>'}${r.map((v, ci) => tc(v, widths[ci], ri === 0 && opt.header !== false, opt.crit && opt.crit(ri))).join('')}</w:tr>`).join('') + '</w:tbl>';
+  };
+  function document(o) {
+    const body = o.body;
+    const hf = (tag, extra) => XHEAD + `<w:${tag} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${xml(o.marking)}</w:t></w:r></w:p>${extra || ''}</w:${tag}>`;
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="' + OREL + '"';
+    const document = XHEAD + `<w:document ${W}><w:body>${body.join('')}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const styles = XHEAD + `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80"/></w:pPr></w:pPrDefault></w:docDefaults>`
+      + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="120"/></w:pPr><w:rPr><w:b/><w:color w:val="1F5A8A"/><w:sz w:val="36"/></w:rPr></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="100"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="1F5A8A"/><w:sz w:val="28"/></w:rPr></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/></w:rPr></w:style>'
+      + '</w:styles>';
+    const footExtra = `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:t xml:space="preserve">${xml(o.footer)} · page </w:t></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="14"/><w:color w:val="5B6672"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
+    return zip([
+      { name: '[Content_Types].xml', data: XHEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+        + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+        + '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>' },
+      { name: '_rels/.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/officeDocument" Target="word/document.xml"/></Relationships>` },
+      { name: 'word/_rels/document.xml.rels', data: XHEAD + `<Relationships xmlns="${RELS}"><Relationship Id="rId1" Type="${OREL}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${OREL}/header" Target="header1.xml"/><Relationship Id="rId3" Type="${OREL}/footer" Target="footer1.xml"/></Relationships>` },
+      { name: 'word/document.xml', data: document },
+      { name: 'word/styles.xml', data: styles },
+      { name: 'word/header1.xml', data: hf('hdr') },
+      { name: 'word/footer1.xml', data: hf('ftr', footExtra) }]);
+  }
+
+  return { zip, crc32, enc, xml, col, workbook, run, p, tbl, document, XHEAD };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_OFFICE;
+</script>
+<script>/* Design portfolio (PRT-01): the entry format and the logic behind the gallery, with no dependencies (unit-tested in Node
+   by tests/portfolio.test.js). A design is a folder portfolio/<id>/ holding design.json (format hfe-lab/design) and the
+   files it names: one 3D model exported from Fusion 360 (STEP, IGES, STL, OBJ, 3MF or GLB), pictures, and any other
+   files offered for download (drawings, the .f3d). tools/build.py reads the folders; the page reads them as a list. */
+const HFE_PORTFOLIO = (() => {
+  const FORMAT = 'hfe-lab/design', VERSION = 1;
+  const MODEL = { step: /\.(step|stp)$/i, iges: /\.(iges|igs)$/i, stl: /\.stl$/i, obj: /\.obj$/i, '3mf': /\.3mf$/i, glb: /\.(glb|gltf)$/i };
+  const IMAGE = /\.(png|jpe?g|webp|gif|svg)$/i;
+  // millimetres per model unit. glTF is metres by definition; the rest carry no unit we can trust, so the entry says
+  const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4 };
+  const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml',
+                 pdf: 'application/pdf', json: 'application/json', stl: 'model/stl', obj: 'text/plain', glb: 'model/gltf-binary',
+                 '3mf': 'model/3mf', step: 'model/step', stp: 'model/step', iges: 'model/iges', igs: 'model/iges' };
+
+  const kindOf = name => { for (const [k, re] of Object.entries(MODEL)) if (re.test(name || '')) return k; return IMAGE.test(name || '') ? 'image' : 'file'; };
+  const isModel = name => !['image', 'file'].includes(kindOf(name));
+  const mimeOf = name => MIME[String(name || '').split('.').pop().toLowerCase()] || 'application/octet-stream';
+  const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'design';
+  const str = v => v == null ? '' : String(v).trim();
+  const isoDate = v => /^\d{4}-\d{2}(-\d{2})?$/.test(str(v)) ? str(v) : '';
+  // a file name inside the design's folder: no folders, nothing that climbs out of it
+  const safeName = n => { const s = str(n); return s && !/[\\/]/.test(s) && s !== '.' && s !== '..' && !s.startsWith('.') ? s : ''; };
+
+  // a blank entry, as Add design starts it
+  function blank(title = '') {
+    return { format: FORMAT, version: VERSION, id: slug(title), title: str(title), summary: '', notes: '', tags: [], date: '', public: false,
+             model: null, images: [], files: [], specs: [], revisions: [] };
+  }
+
+  // tidy an entry read from design.json or the form: known fields only, right types, safe file names, newest revision first
+  function normalise(e, id) {
+    e = e && typeof e === 'object' ? e : {};
+    const out = blank();
+    out.id = slug(e.id || id || e.title);
+    out.title = str(e.title) || out.id;
+    out.summary = str(e.summary); out.notes = typeof e.notes === 'string' ? e.notes.replace(/\r\n?/g, '\n').trim() : '';
+    out.tags = [...new Set((Array.isArray(e.tags) ? e.tags : str(e.tags).split(',')).map(str).filter(Boolean))];
+    out.date = isoDate(e.date);
+    out.public = e.public === true;
+    if (e.example === true) out.example = true;
+    const m = e.model && typeof e.model === 'object' ? e.model : (typeof e.model === 'string' ? { file: e.model } : null);
+    if (m && safeName(m.file) && isModel(m.file)) {
+      const k = kindOf(m.file);
+      out.model = { file: safeName(m.file), units: k === 'glb' ? 'm' : (UNITS[m.units] ? m.units : 'mm'), up: m.up === 'z' ? 'z' : 'y' };
+      if (m.colour && /^#[0-9a-f]{6}$/i.test(m.colour)) out.model.colour = m.colour.toLowerCase();
+    }
+    out.images = (Array.isArray(e.images) ? e.images : []).map(i => typeof i === 'string' ? { file: i } : i || {})
+      .map(i => ({ file: safeName(i.file), caption: str(i.caption) })).filter(i => i.file && kindOf(i.file) === 'image');
+    out.files = (Array.isArray(e.files) ? e.files : []).map(f => typeof f === 'string' ? { file: f } : f || {})
+      .map(f => ({ file: safeName(f.file), label: str(f.label) })).filter(f => f.file);
+    out.specs = (Array.isArray(e.specs) ? e.specs : e.specs && typeof e.specs === 'object' ? Object.entries(e.specs) : [])
+      .map(s => Array.isArray(s) ? s : [s && s.k, s && s.v]).map(([k, v]) => [str(k), str(v)]).filter(([k, v]) => k && v);
+    out.revisions = (Array.isArray(e.revisions) ? e.revisions : []).map(r => ({ rev: str(r && r.rev), date: isoDate(r && r.date), note: str(r && r.note) }))
+      .filter(r => r.rev || r.note).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    if (!out.date && out.revisions.length) out.date = out.revisions[0].date;
+    return out;
+  }
+
+  // problems worth showing before an entry is exported or built: [{ level: 'error' | 'warn', msg }]
+  function check(e, have) {
+    const p = [], add = (level, msg) => p.push({ level, msg });
+    const files = have ? new Set(have) : null;
+    if (!e.title || e.title === e.id && !/[A-Z ]/.test(e.title)) add('warn', 'Give the design a title.');
+    if (!e.model && !e.images.length) add('error', 'Add a 3D model or at least one picture.');
+    if (e.model && files && !files.has(e.model.file)) add('error', `The model file ${e.model.file} is missing from the folder.`);
+    for (const i of e.images) if (files && !files.has(i.file)) add('error', `The picture ${i.file} is missing from the folder.`);
+    for (const f of e.files) if (files && !files.has(f.file)) add('error', `The download ${f.file} is missing from the folder.`);
+    if (e.model && e.model.file && /\.gltf$/i.test(e.model.file)) add('warn', 'A .gltf may name other files; export a single .glb instead.');
+    if (!e.summary) add('warn', 'A one-line summary helps on the card.');
+    if (e.public && !e.date) add('warn', 'Public designs read better with a date.');
+    return p;
+  }
+
+  // every file the entry names, model first
+  const filesOf = e => [...new Set([e.model && e.model.file, ...e.images.map(i => i.file), ...e.files.map(f => f.file)].filter(Boolean))];
+
+  // the card line under the title: latest revision, month and year, first spec (usually the material)
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthYear = d => { const m = /^(\d{4})-(\d{2})/.exec(d || ''); return m ? `${MONTHS[+m[2] - 1]} ${m[1]}` : ''; };
+  function cardLine(e) {
+    const r = e.revisions[0];
+    return [r && r.rev ? 'Rev ' + r.rev : '', monthYear(e.date), e.specs[0] ? e.specs[0][1] : ''].filter(Boolean).join(' · ');
+  }
+
+  // all tags, most used first, then A to Z
+  function tags(list) {
+    const n = new Map();
+    for (const e of list) for (const t of e.tags) n.set(t, (n.get(t) || 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en', { sensitivity: 'base' })).map(([t]) => t);
+  }
+
+  // search words must all appear somewhere in the entry; tag filters on one tag; newest first, then by title
+  const text = e => [e.title, e.summary, e.notes, e.tags.join(' '), e.specs.flat().join(' '), e.revisions.map(r => r.rev + ' ' + r.note).join(' '), e.model ? e.model.file : ''].join(' ').toLowerCase();
+  function filter(list, q = '', tag = '') {
+    const words = str(q).toLowerCase().split(/\s+/).filter(Boolean);
+    return list.filter(e => (!tag || e.tags.includes(tag)) && words.every(w => text(e).includes(w)))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
+  }
+
+  // overall size of a model, from its bounding box in mm: "142 × 60 × 38 mm" (largest first is not done: X, Y, Z as modelled)
+  const round = v => v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100;
+  const sizeText = s => s ? `${round(s[0])} × ${round(s[1])} × ${round(s[2])} mm` : '';
+
+  // units guess for a mesh with no units (STL, OBJ): the largest side in the file's numbers. Parts drawn in metres
+  // come out tiny; Fusion's default is mm, so mm unless the numbers say otherwise
+  function guessUnits(maxSide, kind) {
+    if (kind === 'glb') return 'm';
+    if (kind === 'step' || kind === 'iges') return 'mm';   // Open CASCADE converts to mm
+    return maxSide > 0 && maxSide < 2.5 ? 'm' : 'mm';
+  }
+
+  // the folder an entry exports to: design.json plus its files, as [{ name, data }] for a stored ZIP
+  function bundle(e, files) {
+    const out = [{ name: `${e.id}/design.json`, data: JSON.stringify(toJSON(e), null, 2) + '\n' }];
+    for (const n of filesOf(e)) if (files[n] != null) out.push({ name: `${e.id}/${n}`, data: files[n] });
+    return out;
+  }
+  // design.json as written: format first, nothing empty
+  function toJSON(e) {
+    const o = { format: FORMAT, version: VERSION, id: e.id, title: e.title };
+    for (const k of ['summary', 'date', 'notes']) if (e[k]) o[k] = e[k];
+    if (e.tags.length) o.tags = e.tags;
+    o.public = !!e.public;
+    if (e.model) o.model = e.model;
+    if (e.images.length) o.images = e.images.map(i => i.caption ? i : { file: i.file });
+    if (e.files.length) o.files = e.files.map(f => f.label ? f : { file: f.file });
+    if (e.specs.length) o.specs = e.specs;
+    if (e.revisions.length) o.revisions = e.revisions.map(r => Object.fromEntries(Object.entries(r).filter(([, v]) => v)));
+    if (e.example) o.example = true;
+    return o;
+  }
+
+  // notes are plain text with blank lines between paragraphs and "- " list lines; returned as safe HTML
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function notesHTML(s) {
+    const item = l => /^\s*[-*]\s+/.test(l);
+    // within a paragraph, a run of "- " lines is a list and the lines around it stay paragraphs
+    return str(s).split(/\n\s*\n/).map(block => {
+      const runs = [];
+      for (const l of block.split('\n')) { const k = item(l); if (!runs.length || runs[runs.length - 1].k !== k) runs.push({ k, lines: [] }); runs[runs.length - 1].lines.push(l); }
+      return runs.map(r => r.k ? '<ul>' + r.lines.map(l => '<li>' + inline(l.replace(/^\s*[-*]\s+/, '')) + '</li>').join('') + '</ul>'
+                                : '<p>' + r.lines.map(inline).join('<br>') + '</p>').join('');
+    }).join('');
+  }
+  // **bold** only; everything else is text
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+
+  return { FORMAT, VERSION, UNITS, kindOf, isModel, mimeOf, slug, safeName, blank, normalise, check, filesOf, cardLine, monthYear,
+           tags, filter, sizeText, guessUnits, bundle, toJSON, notesHTML, esc };
+})();
+if (typeof module !== 'undefined') module.exports = HFE_PORTFOLIO;
+</script>
+<script>
+// the designs built in: [{ entry, base, inline }]; a file is inline[name] (a data: URL) or base + name
+window.HFE_DESIGNS = [];
+window.HFE_PORTFOLIO_BUILD = '0cd3e65b7c92';
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const P = HFE_PORTFOLIO, $ = id => document.getElementById(id), esc = P.esc;
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* preview */ } } };
+const toast = msg => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2600); };
+
+/* ---------- designs: built in, plus drafts kept in this browser (IndexedDB, or memory where storage throws) ---------- */
+const A = { built: [], drafts: new Map(), tag: '', q: '', open: null, item: null };
+for (const d of window.HFE_DESIGNS || []) A.built.push({ entry: P.normalise(d.entry, d.entry && d.entry.id), base: d.base || '', inline: d.inline || {}, local: false });
+
+const DB = { db: null, mem: new Map(),
+  async open() {
+    if (this.db !== null) return this.db;
+    try {
+      this.db = await new Promise((res, rej) => { const r = indexedDB.open('hfe-portfolio', 1); r.onupgradeneeded = () => r.result.createObjectStore('drafts', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    } catch { this.db = false; }
+    return this.db;
+  },
+  async all() {
+    const db = await this.open(); if (!db) return [...this.mem.values()];
+    try { return await new Promise((res, rej) => { const r = db.transaction('drafts').objectStore('drafts').getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); } catch { return [...this.mem.values()]; }
+  },
+  async put(rec) {
+    this.mem.set(rec.id, rec); const db = await this.open(); if (!db) return false;
+    try { await new Promise((res, rej) => { const t = db.transaction('drafts', 'readwrite'); t.objectStore('drafts').put(rec); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; } catch { return false; }
+  },
+  async del(id) {
+    this.mem.delete(id); const db = await this.open(); if (!db) return;
+    try { await new Promise((res, rej) => { const t = db.transaction('drafts', 'readwrite'); t.objectStore('drafts').delete(id); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch { /* gone from memory at least */ }
+  } };
+const urls = new Map();   // object URLs of draft files, made once
+function draftItem(rec) {
+  return { entry: P.normalise(rec.entry, rec.id), files: rec.files, local: true,
+           url(n) { const k = rec.id + '/' + n; if (!urls.has(k) && rec.files[n]) urls.set(k, URL.createObjectURL(rec.files[n])); return urls.get(k) || ''; } };
+}
+const fileURL = (it, n) => it.local ? it.url(n) : (it.inline[n] || it.base + encodeURIComponent(n));
+async function fileBuf(it, n) {
+  if (it.local) { const b = it.files[n]; if (!b) throw new Error(n + ' is not stored'); return b.arrayBuffer(); }
+  const r = await fetch(fileURL(it, n)); if (!r.ok) throw new Error(`${n} could not be fetched (${r.status})`); return r.arrayBuffer();
+}
+// drafts replace a built design of the same id (an edit in progress)
+const items = () => { const m = new Map(A.built.map(b => [b.entry.id, b])); for (const d of A.drafts.values()) m.set(d.entry.id, d); return [...m.values()]; };
+const byId = id => items().find(i => i.entry.id === id);
+const anyPrivate = () => items().some(i => !i.entry.public);
+
+/* ---------- reading models: Fusion 360 exports to three.js objects in mm ---------- */
+const OCCT = { js: 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/occt-import-js.js', wasm: 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/occt-import-js.wasm' };
+let occt = null;
+function occtLib() {
+  if (!occt) occt = (async () => {
+    const r = await fetch(OCCT.wasm); if (!r.ok) throw new Error('the STEP reader could not be fetched');
+    const body = OCCT.wasm.startsWith('data:application/gzip') ? r.body.pipeThrough(new DecompressionStream('gzip')) : r.body;
+    const wasm = new Uint8Array(await new Response(body).arrayBuffer());
+    if (!window.occtimportjs) await new Promise((res, rej) => { const el = document.createElement('script'); el.src = OCCT.js; el.onload = res; el.onerror = () => rej(new Error('the STEP reader could not be loaded')); document.head.append(el); });
+    return window.occtimportjs({ wasmBinary: wasm });
+  })().catch(e => { occt = null; throw e; });
+  return occt;
+}
+async function readModel(kind, buf) {
+  if (kind === 'stl') { const { STLLoader } = await import('three/addons/loaders/STLLoader.js'); const g = new STLLoader().parse(buf); return new THREE.Mesh(g); }
+  if (kind === 'obj') { const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js'); return new OBJLoader().parse(new TextDecoder().decode(buf)); }
+  if (kind === '3mf') { const { ThreeMFLoader } = await import('three/addons/loaders/3MFLoader.js'); return new ThreeMFLoader().parse(buf); }
+  if (kind === 'glb') { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); return (await new GLTFLoader().parseAsync(buf, '')).scene; }
+  // STEP and IGES: Open CASCADE tessellates to a fraction of the part's size, in mm, keeping face colours
+  const o = await occtLib();
+  const params = { linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio', linearDeflection: 0.001, angularDeflection: 0.35 };
+  const r = kind === 'iges' ? o.ReadIgesFile(new Uint8Array(buf), params) : o.ReadStepFile(new Uint8Array(buf), params);
+  if (!r || !r.success) throw new Error(`Open CASCADE could not read it (is it a valid ${kind.toUpperCase()} file?)`);
+  const g = new THREE.Group();
+  for (const m of r.meshes) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(m.attributes.position.array, 3));
+    if (m.attributes.normal) geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.attributes.normal.array, 3));
+    geo.setIndex(new THREE.Uint32BufferAttribute(Uint32Array.from(m.index.array), 1));
+    const mesh = new THREE.Mesh(geo); mesh.name = m.name || '';
+    if (m.color) mesh.userData.rgb = [m.color[0], m.color[1], m.color[2]];   // plain numbers: clone() copies userData through JSON
+    g.add(mesh);
+  }
+  if (!g.children.length) throw new Error('No solids or surfaces in that file.');
+  return g;
+}
+// the parsed model of an item, once per file; each use gets its own copy with its own materials
+const models = new Map();
+function modelOf(it) {
+  const m = it.entry.model, key = (it.local ? 'draft:' : '') + it.entry.id + '/' + m.file;
+  if (!models.has(key)) models.set(key, fileBuf(it, m.file).then(buf => readModel(P.kindOf(m.file), buf)).catch(e => { models.delete(key); throw e; }));
+  return models.get(key);
+}
+const DEFAULT_COL = '#9fb3c6';
+// a model ready to show: units to mm, up to Y, its own materials (part colours kept), the cut faces drawn in the cap colour
+function dress(src, m, planes) {
+  const root = new THREE.Group(), inner = src.clone(true);
+  const s = P.UNITS[m.units] || 1; inner.scale.setScalar(s);
+  if (m.up === 'z') inner.rotation.x = -Math.PI / 2;
+  root.add(inner); root.updateMatrixWorld(true);
+  const caps = [];
+  const meshes = []; inner.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    const own = (o.userData.rgb && new THREE.Color().setRGB(o.userData.rgb[0], o.userData.rgb[1], o.userData.rgb[2], THREE.SRGBColorSpace)) || (o.material && !Array.isArray(o.material) && o.material.color && m.file.match(/\.(glb|3mf|obj)$/i) && !o.material.color.equals(new THREE.Color(1, 1, 1)) ? o.material.color : null);
+    o.material = new THREE.MeshStandardMaterial({ color: own ? own.clone() : new THREE.Color(m.colour || DEFAULT_COL), metalness: .15, roughness: .55, side: THREE.FrontSide, clippingPlanes: planes, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const cap = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: 0xc0392b, side: THREE.BackSide, clippingPlanes: planes }));
+    cap.userData.cap = true; cap.visible = false; o.add(cap); caps.push(cap);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), new THREE.LineBasicMaterial({ color: 0x1c2530, transparent: true, opacity: .55, clippingPlanes: planes }));
+    e.userData.edges = true; o.add(e);
+  }
+  root.userData.box = new THREE.Box3().setFromObject(inner, true);
+  return root;
+}
+
+/* ---------- the 3D view ---------- */
+const V = { r: null, scene: null, cam: null, ctl: null, model: null, plane: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), raf: 0, dirty: true };
+function initView() {
+  if (V.r) return true;
+  try { V.r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); } catch { return false; }
+  V.r.setPixelRatio(Math.min(devicePixelRatio, 2)); V.r.localClippingEnabled = true; V.r.setClearColor(0, 0);
+  $('view').prepend(V.r.domElement);
+  V.scene = new THREE.Scene();
+  const pm = new THREE.PMREMGenerator(V.r); V.scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture;
+  const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(1, 2, 1.5); V.scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x8899aa, .5));
+  V.cam = new THREE.PerspectiveCamera(35, 1, 1, 1e6);
+  V.ctl = new OrbitControls(V.cam, V.r.domElement); V.ctl.enableDamping = true; V.ctl.addEventListener('change', () => { V.dirty = true; });
+  new ResizeObserver(() => { V.dirty = true; }).observe($('view'));
+  const loop = () => {
+    V.raf = requestAnimationFrame(loop);
+    if ($('design').hidden) return;
+    const el = $('view'), w = el.clientWidth, h = el.clientHeight;
+    if (V.r.domElement.width !== Math.round(w * V.r.getPixelRatio()) || V.r.domElement.height !== Math.round(h * V.r.getPixelRatio())) { V.r.setSize(w, h, false); V.cam.aspect = w / Math.max(h, 1); V.cam.updateProjectionMatrix(); V.dirty = true; }
+    if (V.ctl.update() || V.dirty) { V.r.render(V.scene, V.cam); V.dirty = false; }
+  };
+  loop();
+  return true;
+}
+function look(dir) {
+  if (!V.model) return;
+  const b = V.model.userData.box, c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), rad = Math.max(s.length() / 2, 1);
+  const d = { iso: [1, .75, 1.1], front: [1, 0, 0], top: [0, 1, 0.0001], right: [0, 0, 1] }[dir] || null;
+  const v = d ? new THREE.Vector3(...d).normalize() : V.cam.position.clone().sub(V.ctl.target).normalize();
+  const dist = rad / Math.sin(THREE.MathUtils.degToRad(V.cam.fov / 2)) * 1.08;
+  V.ctl.target.copy(c); V.cam.position.copy(c).addScaledVector(v, dist); V.cam.near = dist / 100; V.cam.far = dist * 100; V.cam.updateProjectionMatrix();
+  V.ctl.update(); V.dirty = true;
+}
+function applyLook() {
+  if (!V.model) return;
+  const wire = $('v-wire').getAttribute('aria-pressed') === 'true', edges = $('v-edges').getAttribute('aria-pressed') === 'true', sec = $('v-sec').checked;
+  V.model.traverse(o => {
+    if (o.userData.edges) o.visible = edges && !wire;
+    else if (o.userData.cap) o.visible = sec && !wire;
+    else if (o.isMesh) o.material.wireframe = wire;
+  });
+  const b = V.model.userData.box, ax = $('v-sax').value, t = +$('v-spos').value;
+  const lo = b.min[ax], hi = b.max[ax], n = new THREE.Vector3(); n[ax] = -1;
+  V.plane.normal.copy(n); V.plane.constant = lo + (hi - lo) * t + 1e-6;
+  // a section off moves the plane out of the way rather than changing every material
+  if (!sec) { V.plane.normal.set(0, 0, -1); V.plane.constant = 1e12; }
+  V.dirty = true;
+}
+let showSeq = 0;
+async function showModel(it) {
+  const seq = ++showSeq, msg = $('vmsg');
+  $('pic').hidden = true; $('dims').hidden = true;
+  if (V.model) { V.scene.remove(V.model); V.model = null; }
+  if (!it.entry.model) { msg.hidden = true; return; }
+  if (!initView()) { msg.className = 'vmsg err'; msg.textContent = 'This browser could not start WebGL, so the 3D view is off. The pictures and downloads still work.'; msg.hidden = false; return; }
+  msg.className = 'vmsg'; msg.textContent = P.kindOf(it.entry.model.file).match(/step|iges/) ? 'Reading the STEP file with Open CASCADE…' : 'Loading the model…'; msg.hidden = false;
+  try {
+    const src = await modelOf(it); if (seq !== showSeq) return;
+    const m = { ...it.entry.model, up: $('v-up').getAttribute('aria-pressed') === 'true' ? 'z' : 'y' };
+    V.model = dress(src, m, [V.plane]); V.scene.add(V.model);
+    let tris = 0; V.model.traverse(o => { if (o.isMesh && !o.userData.cap) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+    const s = V.model.userData.box.getSize(new THREE.Vector3());
+    $('dims').textContent = `${P.sizeText([s.x, s.y, s.z])} · ${tris >= 1000 ? (tris / 1000).toFixed(1) + 'k' : tris} triangles`;
+    $('dims').title = 'Bounding box in X, Y and Z of the view (Y up), in mm, with the model in ' + m.units;
+    $('dims').hidden = false; msg.hidden = true;
+    applyLook(); look('iso');
+    A.shown = { tris: Math.round(tris), size: [s.x, s.y, s.z].map(v => Math.round(v * 100) / 100) };
+  } catch (e) {
+    if (seq !== showSeq) return;
+    msg.className = 'vmsg err'; msg.textContent = 'The model could not be shown: ' + (e.message || e); msg.hidden = false;
+    A.shown = { error: String(e.message || e) };
+  }
+}
+
+/* ---------- thumbnails: the first picture, or the model drawn once by a shared off-screen renderer ---------- */
+const thumbs = new Map(); let thumbR = null, thumbQ = Promise.resolve();
+function thumbOf(it) {
+  const key = (it.local ? 'draft:' : '') + it.entry.id + '/' + (it.entry.model && it.entry.model.file) + '/' + (it.entry.model && it.entry.model.up);
+  if (!thumbs.has(key)) thumbs.set(key, thumbQ = thumbQ.then(async () => {
+    if (!thumbR) { thumbR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); thumbR.setSize(480, 360, false); thumbR.setClearColor(0, 0);
+      thumbR.scene = new THREE.Scene(); thumbR.scene.environment = new THREE.PMREMGenerator(thumbR).fromScene(new RoomEnvironment(), .04).texture;
+      const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(1, 2, 1.5); thumbR.scene.add(sun, new THREE.HemisphereLight(0xffffff, 0x8899aa, .5)); }
+    const mdl = dress(await modelOf(it), it.entry.model, []); thumbR.scene.add(mdl);
+    const b = mdl.userData.box, c = b.getCenter(new THREE.Vector3()), rad = Math.max(b.getSize(new THREE.Vector3()).length() / 2, 1);
+    const cam = new THREE.PerspectiveCamera(30, 4 / 3, 1, 1e6), dist = rad / Math.sin(THREE.MathUtils.degToRad(15)) * 1.02;
+    cam.position.copy(c).addScaledVector(new THREE.Vector3(1, .75, 1.1).normalize(), dist); cam.near = dist / 100; cam.far = dist * 10; cam.lookAt(c); cam.updateProjectionMatrix();
+    thumbR.render(thumbR.scene, cam); const url = thumbR.domElement.toDataURL('image/png'); thumbR.scene.remove(mdl);
+    return url;
+  }));
+  return thumbs.get(key);
+}
+
+/* ---------- the gallery ---------- */
+const fmtOf = e => e.model ? P.kindOf(e.model.file).toUpperCase() : e.images.length ? 'PICTURES' : '';
+function renderGallery() {
+  const all = items(), list = P.filter(all.map(i => i.entry), A.q, A.tag), priv = anyPrivate();
+  const tagList = P.tags(all.map(i => i.entry));
+  if (A.tag && !tagList.includes(A.tag)) A.tag = '';
+  $('chips').innerHTML = tagList.length ? ['', ...tagList].map(t => `<button class="chip" data-tag="${esc(t)}" aria-pressed="${A.tag === t}">${t ? esc(t) : 'All'}</button>`).join(' ') : '';
+  $('count').textContent = `${all.length} design${all.length === 1 ? '' : 's'}${all.length && list.length !== all.length ? `, ${list.length} shown` : ''}`;
+  $('grid').innerHTML = list.map(e => {
+    const it = byId(e.id), b = [];
+    if (it.local) b.push('<span class="badge">This browser</span>');
+    if (priv) b.push(e.public ? '<span class="badge pub">Public</span>' : '<span class="badge priv">Private</span>');
+    const img = e.images[0];
+    return `<button class="card" data-id="${esc(e.id)}"><div class="th">${img ? `<img src="${esc(fileURL(it, img.file))}" alt="" loading="lazy">` : e.model ? '<span class="ph">Drawing the model…</span>' : '<span class="ph">No picture</span>'}
+      <span class="badges">${b.join('')}</span><span class="fmt">${esc(fmtOf(e))}</span></div>
+      <div class="meta"><b>${esc(e.title)}</b><span>${esc(P.cardLine(e) || e.summary)}</span></div></button>`;
+  }).join('');
+  $('grid').hidden = !list.length;
+  const em = $('empty');
+  em.hidden = !!list.length;
+  em.innerHTML = all.length ? 'No design matches that search.' :
+    `<b>No designs yet.</b><ol><li>In Fusion 360, export the design (File &gt; Export, STEP) or a body as a mesh (Save as Mesh, STL or 3MF).</li>
+     <li>Choose <b>Add design</b>, drop the export and some renders in and write the notes.</li>
+     <li>Export the design and put the folder in <code>portfolio/</code> in the repository.</li></ol>`;
+  // models without a picture get a drawn thumbnail as they come into view
+  for (const th of $('grid').querySelectorAll('.card')) {
+    const it = byId(th.dataset.id); if (it.entry.images.length || !it.entry.model) continue;
+    io.observe(th);
+  }
+}
+const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(es => {
+  for (const en of es) if (en.isIntersecting) {
+    io.unobserve(en.target); const it = byId(en.target.dataset.id), th = en.target.querySelector('.th .ph'); if (!it || !th) continue;
+    thumbOf(it).then(u => { const im = new Image(); im.className = 'model'; im.alt = ''; im.src = u; th.replaceWith(im); })
+      .catch(() => { th.textContent = 'Model could not be drawn'; });
+  }
+}, { rootMargin: '200px' }) : { observe() {} };
+
+/* ---------- one design ---------- */
+function renderDesign(it) {
+  const e = it.entry;
+  A.item = it; A.shown = null;
+  const strip = [];
+  if (e.model) strip.push(`<button data-k="3d" aria-current="true" title="3D model">3D model</button>`);
+  e.images.forEach((im, i) => strip.push(`<button data-k="${i}" aria-current="${!e.model && i === 0}" title="${esc(im.caption || im.file)}"><img src="${esc(fileURL(it, im.file))}" alt="${esc(im.caption)}" loading="lazy"></button>`));
+  $('strip').innerHTML = strip.join(''); $('strip').hidden = strip.length < 2;
+  $('vt').hidden = !e.model;
+  $('v-up').setAttribute('aria-pressed', String(e.model && e.model.up === 'z')); $('v-sec').checked = false;
+  const dl = [];
+  if (e.model) dl.push({ file: e.model.file, label: '3D model (' + P.kindOf(e.model.file).toUpperCase() + ')' });
+  for (const f of e.files) dl.push(f);
+  const priv = anyPrivate();
+  $('info').innerHTML = `<h2>${esc(e.title)}</h2>
+    <div>${priv ? (e.public ? '<span class="badge pub">Public</span> ' : '<span class="badge priv">Private</span> ') : ''}${it.local ? '<span class="badge">This browser</span> ' : ''}${e.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+    ${e.summary ? `<p class="sum">${esc(e.summary)}</p>` : ''}
+    ${e.notes ? `<div class="notes">${P.notesHTML(e.notes)}</div>` : ''}
+    ${e.specs.length || e.date ? `<h3>Details</h3><table>${e.specs.map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}${e.date ? `<tr><td class="k">Date</td><td>${esc(e.date)}</td></tr>` : ''}<tr id="size-row" hidden><td class="k">Overall size</td><td id="size-cell"></td></tr></table>` : ''}
+    ${e.revisions.length ? `<h3>Revisions</h3><table class="revs">${e.revisions.map(r => `<tr><td>${esc(r.rev)}</td><td>${esc(r.date)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table>` : ''}
+    ${dl.length ? `<h3>Files</h3><div class="files">${dl.map(f => `<a href="${esc(fileURL(it, f.file))}" download="${esc(f.file)}">↓ ${esc(f.label || f.file)} <small>${esc(f.label ? f.file : '')}</small></a>`).join('')}</div>` : ''}
+    <div class="acts">${it.local ? `<button class="btn p" id="d-export">Export folder (.zip)</button><button class="btn" id="d-edit">Edit</button><button class="btn bad" id="d-del">Delete from this browser</button>`
+      : `<button class="btn" id="d-edit" title="Edit a copy in this browser, then export it to replace the folder">Edit a copy</button>`}</div>`;
+  $('d-edit').onclick = () => openEditor(it);
+  if (it.local) { $('d-export').onclick = () => exportItem(it); $('d-del').onclick = () => deleteDraft(it); }
+  if (e.model) showModel(it).then(() => { if (A.shown && A.shown.size && $('size-row')) { $('size-row').hidden = false; $('size-cell').textContent = P.sizeText(A.shown.size); } });
+  else { showModel(it); if (e.images.length) showPic(0); }
+}
+function showPic(i) {
+  const it = A.item, im = it.entry.images[i];
+  for (const b of $('strip').children) b.setAttribute('aria-current', String(b.dataset.k === String(i)));
+  $('pic').hidden = false; $('pic-img').src = fileURL(it, im.file); $('pic-img').alt = im.caption || '';
+  $('pic-cap').textContent = im.caption; $('pic-cap').hidden = !im.caption;
+  $('vt').hidden = true; $('dims').hidden = true;
+}
+function show3D() {
+  for (const b of $('strip').children) b.setAttribute('aria-current', String(b.dataset.k === '3d'));
+  $('pic').hidden = true; $('vt').hidden = false; $('dims').hidden = !V.model; V.dirty = true;
+}
+
+/* ---------- routes: #d=<id> opens a design ---------- */
+function route() {
+  const m = /^#d=(.+)$/.exec(location.hash), it = m && byId(decodeURIComponent(m[1]));
+  $('gallery').hidden = !!it; $('design').hidden = !it;
+  if (it) { if (A.open !== it) { A.open = it; renderDesign(it); } scrollTo(0, 0); document.title = it.entry.title + ' · Design portfolio'; }
+  else { A.open = null; renderGallery(); document.title = 'Design portfolio'; }
+}
+addEventListener('hashchange', route);
+
+/* ---------- the editor: a draft in this browser ---------- */
+const ED = { id: null, files: {}, roles: {}, base: null };
+const roleOf = n => P.isModel(n) ? 'model' : P.kindOf(n) === 'image' ? 'image' : 'file';
+async function openEditor(it) {
+  const e = it ? it.entry : P.blank();
+  ED.id = it ? e.id : null; ED.files = {}; ED.roles = {}; ED.base = it || null; ED.captions = {}; ED.labels = {};
+  $('ed-h').textContent = it ? (it.local ? 'Edit design' : 'Edit a copy of this design') : 'Add design';
+  $('ed-title').value = it ? e.title : ''; $('ed-sum').value = e.summary; $('ed-date').value = e.date.length === 10 ? e.date : '';
+  $('ed-pub').checked = e.public; $('ed-tags').value = e.tags.join(', ');
+  $('ed-units').value = e.model ? e.model.units : 'mm'; $('ed-up').value = e.model ? e.model.up : 'y'; $('ed-col').value = (e.model && e.model.colour) || DEFAULT_COL;
+  $('ed-specs').value = e.specs.map(([k, v]) => k + ': ' + v).join('\n');
+  $('ed-revs').value = e.revisions.map(r => [r.rev, r.date, r.note].join(' | ')).join('\n');
+  $('ed-notes').value = e.notes;
+  if (it) {
+    for (const n of P.filesOf(e)) {
+      ED.roles[n] = e.model && e.model.file === n ? 'model' : e.images.some(i => i.file === n) ? 'image' : 'file';
+      ED.files[n] = it.local ? it.files[n] : null;   // fetched on save for a built design
+    }
+    for (const i of e.images) ED.captions[i.file] = i.caption;
+    for (const f of e.files) ED.labels[f.file] = f.label;
+  }
+  renderFiles(); $('ed').showModal(); $('ed-title').focus();
+}
+function addFiles(list) {
+  for (const f of list) {
+    const n = P.safeName(f.name.replace(/[\\/]/g, '_')); if (!n) continue;
+    ED.files[n] = f;
+    let r = roleOf(n);
+    if (r === 'model' && Object.entries(ED.roles).some(([k, v]) => v === 'model' && k !== n)) r = 'file';   // one model: a second one is a download
+    ED.roles[n] = r;
+    if (r === 'model' && /\.(stl|obj)$/i.test(n)) guessUnitsFrom(f);
+  }
+  renderFiles();
+}
+// STL and OBJ carry no units: a part a few units across was most likely drawn in metres
+async function guessUnitsFrom(f) {
+  try {
+    const src = await readModel(P.kindOf(f.name), await f.arrayBuffer());
+    const s = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3());
+    $('ed-units').value = P.guessUnits(Math.max(s.x, s.y, s.z), P.kindOf(f.name)); renderFiles();
+  } catch { /* left as chosen */ }
+}
+function renderFiles() {
+  const names = Object.keys(ED.roles);
+  $('ed-files').innerHTML = names.map(n => `<tr><td>${esc(n)}</td><td><select data-role="${esc(n)}" aria-label="Use of ${esc(n)}">
+      ${P.isModel(n) ? `<option value="model"${ED.roles[n] === 'model' ? ' selected' : ''}>3D model</option>` : ''}
+      ${P.kindOf(n) === 'image' ? `<option value="image"${ED.roles[n] === 'image' ? ' selected' : ''}>Picture</option>` : ''}
+      <option value="file"${ED.roles[n] === 'file' ? ' selected' : ''}>Download</option></select></td>
+      <td>${ED.roles[n] === 'image' ? `<input data-cap="${esc(n)}" placeholder="Caption" value="${esc(ED.captions[n] || '')}">` : ED.roles[n] === 'file' ? `<input data-lab="${esc(n)}" placeholder="Label, e.g. Drawing" value="${esc(ED.labels[n] || '')}">` : ''}</td>
+      <td><button class="btn sm" data-rm="${esc(n)}" aria-label="Remove ${esc(n)}">✕</button></td></tr>`).join('');
+  const p = P.check(formEntry(), names);
+  $('ed-probs').innerHTML = p.map(x => `<li class="${x.level}">${esc(x.msg)}</li>`).join('');
+}
+function formEntry() {
+  const names = Object.keys(ED.roles), model = names.find(n => ED.roles[n] === 'model');
+  const title = $('ed-title').value.trim();
+  return P.normalise({
+    id: ED.id || P.slug(title), title, summary: $('ed-sum').value, date: $('ed-date').value, public: $('ed-pub').checked, tags: $('ed-tags').value,
+    model: model ? { file: model, units: $('ed-units').value, up: $('ed-up').value, colour: $('ed-col').value.toLowerCase() === DEFAULT_COL ? undefined : $('ed-col').value } : null,
+    images: names.filter(n => ED.roles[n] === 'image').map(n => ({ file: n, caption: ED.captions[n] || '' })),
+    files: names.filter(n => ED.roles[n] === 'file').map(n => ({ file: n, label: ED.labels[n] || '' })),
+    specs: $('ed-specs').value.split('\n').map(l => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i), l.slice(i + 1)] : null; }).filter(Boolean),
+    revisions: $('ed-revs').value.split('\n').map(l => l.split('|').map(s => s.trim())).filter(a => a[0]).map(([rev, date, ...note]) => ({ rev, date, note: note.join(' | ') })),
+    notes: $('ed-notes').value }, ED.id || P.slug(title));
+}
+async function saveEditor() {
+  const e = formEntry();
+  if (!$('ed-title').value.trim()) { $('ed-title').focus(); toast('Give the design a title first.'); return; }
+  if (P.check(e, Object.keys(ED.roles)).some(x => x.level === 'error')) { renderFiles(); toast('Fix the problems in red first.'); return; }
+  // a new design must not take an existing id; an edited copy keeps its id so the exported folder replaces the old one
+  if (!ED.id) { let id = e.id, k = 2; while (byId(id)) id = e.id + '-' + k++; e.id = id; }
+  const files = {};
+  try {
+    for (const n of P.filesOf(e)) files[n] = ED.files[n] || new Blob([await fileBuf(ED.base, n)], { type: P.mimeOf(n) });
+  } catch (err) { toast('A file could not be copied: ' + err.message); return; }
+  const rec = { id: e.id, entry: P.toJSON(e), files, saved: new Date().toISOString() };
+  const kept = await DB.put(rec);
+  for (const k of [...urls.keys()]) if (k.startsWith(e.id + '/')) { URL.revokeObjectURL(urls.get(k)); urls.delete(k); }
+  for (const k of [...models.keys()]) if (k.startsWith('draft:' + e.id + '/')) models.delete(k);
+  for (const k of [...thumbs.keys()]) if (k.startsWith('draft:' + e.id + '/')) thumbs.delete(k);
+  A.drafts.set(e.id, draftItem(rec));
+  $('ed').close();
+  toast(kept ? 'Saved in this browser. Export it to add it to the repository.' : 'Saved for this visit only: this browser does not allow storage here. Export it before you leave.');
+  A.open = null; if (location.hash === '#d=' + encodeURIComponent(e.id)) route(); else location.hash = 'd=' + encodeURIComponent(e.id);
+}
+async function exportItem(it) {
+  const data = {};
+  for (const n of P.filesOf(it.entry)) data[n] = new Uint8Array(await fileBuf(it, n));
+  const z = HFE_OFFICE.zip(P.bundle(it.entry, data));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([z], { type: 'application/zip' })); a.download = it.entry.id + '.zip';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`Unzip ${it.entry.id}.zip into portfolio/ in the repository.`);
+}
+async function deleteDraft(it) {
+  await DB.del(it.entry.id); A.drafts.delete(it.entry.id);
+  A.open = null;
+  if (byId(it.entry.id)) route(); else location.hash = '';
+  toast('Deleted from this browser.');
+}
+
+/* ---------- wiring ---------- */
+$('q').addEventListener('input', () => { A.q = $('q').value; renderGallery(); });
+$('chips').addEventListener('click', e => { const b = e.target.closest('[data-tag]'); if (b) { A.tag = b.dataset.tag; renderGallery(); } });
+$('grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) location.hash = 'd=' + encodeURIComponent(c.dataset.id); });
+$('back').onclick = () => { location.hash = ''; };
+$('strip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.dataset.k === '3d' ? show3D() : showPic(+b.dataset.k); });
+$('vt').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) look(b.dataset.v === 'fit' ? null : b.dataset.v); });
+for (const id of ['v-wire', 'v-edges']) $(id).onclick = () => { $(id).setAttribute('aria-pressed', String($(id).getAttribute('aria-pressed') !== 'true')); applyLook(); };
+$('v-up').onclick = () => { $('v-up').setAttribute('aria-pressed', String($('v-up').getAttribute('aria-pressed') !== 'true')); if (A.item) showModel(A.item); };
+for (const id of ['v-sec', 'v-sax', 'v-spos']) $(id).addEventListener('input', applyLook);
+$('add').onclick = () => openEditor(null);
+$('ed-x').onclick = $('ed-cancel').onclick = () => $('ed').close();
+$('ed-save').onclick = saveEditor;
+const drop = $('ed-drop');
+drop.onclick = () => $('ed-file').click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('ed-file').click(); } };
+$('ed-file').onchange = () => { addFiles([...$('ed-file').files]); $('ed-file').value = ''; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); };
+$('ed-files').addEventListener('change', e => { const s = e.target.closest('[data-role]'); if (!s) return;
+  if (s.value === 'model') for (const k in ED.roles) if (ED.roles[k] === 'model') ED.roles[k] = 'file';
+  ED.roles[s.dataset.role] = s.value; renderFiles(); });
+$('ed-files').addEventListener('input', e => { const t = e.target; if (t.dataset.cap) ED.captions[t.dataset.cap] = t.value; if (t.dataset.lab) ED.labels[t.dataset.lab] = t.value; });
+$('ed-files').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { delete ED.roles[b.dataset.rm]; delete ED.files[b.dataset.rm]; renderFiles(); } });
+for (const id of ['ed-title', 'ed-sum', 'ed-date', 'ed-pub', 'ed-units']) $(id).addEventListener('change', renderFiles);
+function setTheme(t) { document.documentElement.dataset.theme = t; store.set('hfe-portfolio.theme', t); }
+{ const t = store.get('hfe-portfolio.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; }
+$('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+// outside the site (a claude.ai artifact, a file) the logo goes to the live site
+if (location.protocol !== 'http:' && location.protocol !== 'https:' || !/hfe-lab\.dev$|^127\.0\.0\.1$|^localhost$/.test(location.hostname)) $('home').href = 'https://hfe-lab.dev/';
+
+for (const rec of await DB.all()) { try { A.drafts.set(rec.id, draftItem(rec)); } catch { /* a broken record is skipped */ } }
+route();
+window.__portfolio = { A, V, P, items, byId, route, openEditor, addFiles, saveEditor, exportItem, deleteDraft, formEntry, thumbOf, ED, DB };
+if (window.HFE_SPLASH) HFE_SPLASH.done();
+</script>
+</body></html>

@@ -520,7 +520,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build b34a0e84fb8f</span></footer>
+  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build d77ca6e83c96</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -882,7 +882,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_OFFICE
    Fields
      id, name, family (domain and sub-domain), domain (office | air | land | maritime | submarine)
      status       available | preview | planned (planned templates are listed but cannot be loaded)
-     summary      one or two sentences for the library card
+     summary      one or two sentences for the library's preview pane
+     blurb        a short line under the library picture (loadable templates); the picture is assets/env-thumbs/<id>.webp,
+                  made by tools/env_thumbs.py
      roles        [{ id, name, z, dx, mirror }]: z = the seat's centreline along the shell; each console's far edge sits
                   frontGap from the front wall, then dx (negative = further back, for rows)
      shell        optional enclosure:
@@ -1214,6 +1216,7 @@ const HFE_ENV = (() => {
     {
       id: 'desk-workstation', name: 'Seated desk workstation', family: 'Office and general', domain: 'office', status: 'available',
       summary: 'An office or control-room desk with a chair, one to four screens and desk items. The original Seated Workstation Fit model.',
+      blurb: 'Office desk, chair, screens and desk items',
       roles: [{ id: 'user', name: 'Desk user', z: 0 }],
       ws: {},
       checks: { now: ALL_NOW, planned: [] },
@@ -1223,6 +1226,7 @@ const HFE_ENV = (() => {
     {
       id: 'gcs-container', name: 'Ground control station (RPAS)', family: 'Air: remotely piloted', domain: 'air', status: 'preview',
       summary: 'Two reclining operator seats side by side in a shipping-container shelter, a radio and phone pedestal between them, and each operator facing a keyboard, joystick, small console screens and a two-tier wall of large displays. Laid out after public photographs of MQ-9 class stations; indicative dimensions only.',
+      blurb: 'Two reclined operator seats in a container shelter',
       roles: [{ id: 'pilot', name: 'Pilot (left seat)', z: -720 }, { id: 'sensor', name: 'Sensor operator (right seat)', z: 720, mirror: true }],
       // typical internal dimensions of an ISO 668 20 ft container; consoles against the front long wall
       shell: { kind: 'box', internal: { length: 5898, width: 2352, height: 2393 }, frontGap: 260, door: { side: 'rear', z: 2300, width: 900, height: 2000 } },
@@ -1277,6 +1281,7 @@ const HFE_ENV = (() => {
     {
       id: 'control-centre', name: 'Busy control centre', family: 'Land and joint: operations centre', domain: 'land', status: 'preview',
       summary: 'Two rows of four operator consoles facing a wall of large displays, with a supervisor desk behind. For sightlines to the video wall over the front row, console spacing and display layout.',
+      blurb: 'Rows of consoles facing a video wall',
       roles: [
         { id: 'r1p2', name: 'Front row, seat 2', z: -950 }, { id: 'r1p1', name: 'Front row, seat 1', z: -2850 }, { id: 'r1p3', name: 'Front row, seat 3', z: 950 }, { id: 'r1p4', name: 'Front row, seat 4', z: 2850 },
         { id: 'r2p2', name: 'Back row, seat 2', z: -950, dx: -2300 }, { id: 'r2p1', name: 'Back row, seat 1', z: -2850, dx: -2300 }, { id: 'r2p3', name: 'Back row, seat 3', z: 950, dx: -2300 }, { id: 'r2p4', name: 'Back row, seat 4', z: 2850, dx: -2300 }
@@ -1302,6 +1307,7 @@ const HFE_ENV = (() => {
     {
       id: 'mission-crew', name: 'Airborne mission crew cabin', family: 'Air: airborne surveillance (E-3 class)', domain: 'air', status: 'preview',
       summary: 'Mission consoles along the side of a narrow-body fuselage, as in E-3 class airborne early-warning aircraft: seated operators facing the cabin wall, each with two large displays, in a tube with a curved wall and low headroom.',
+      blurb: 'Consoles along a narrow-body fuselage',
       roles: [{ id: 'c2', name: 'Console 2', z: 0 }, { id: 'c1', name: 'Console 1', z: -1150 }, { id: 'c3', name: 'Console 3', z: 1150 }],
       // narrow-body fuselage: Boeing 707 class, about 3.76 m outside diameter; floor below the centreline
       shell: { kind: 'tube', internal: { length: 7000, diameter: 3550, axis: 620 }, frontAt: 1300, frontGap: 120 },
@@ -1334,6 +1340,7 @@ const HFE_ENV = (() => {
     {
       id: 'submarine-control', name: 'Submarine control room', family: 'Maritime: submarine', domain: 'submarine', status: 'preview',
       summary: 'A cramped control room: operator consoles along the side, low deckhead with pipe runs, and the periscope well in the middle. For head clearance, reach in restricted headroom and console layout.',
+      blurb: 'Cramped consoles, low deckhead, periscope well',
       roles: [{ id: 'c2', name: 'Console 2', z: 0 }, { id: 'c1', name: 'Console 1', z: -1000 }, { id: 'c3', name: 'Console 3', z: 1000 }],
       shell: { kind: 'box', internal: { length: 7000, width: 4200, height: 2150 }, frontGap: 80, door: { side: 'rear', z: -2900, width: 650, height: 1500 } },
       stations: 'mirror',
@@ -1362,6 +1369,7 @@ const HFE_ENV = (() => {
     {
       id: 'fast-jet', name: 'Fast-jet cockpit', family: 'Air: fixed wing', domain: 'air', status: 'preview',
       summary: 'A single-seat cockpit drawn in detail: an ejection seat, side-stick and throttle on side consoles with their control panels, an instrument panel with two multifunction displays, up-front controls and knee wells, a head-up display on the glareshield, rudder pedals, and the canopy with its bows. For panel reach, knee clearance, sightlines to the displays and over the nose.',
+      blurb: 'Ejection seat, side-stick, MFDs and HUD',
       roles: [{ id: 'pilot', name: 'Pilot', z: 0 }],
       // the shell is the tub between the sills: its walls are drawn by the cockpit's own plates (walls: false), and
       // still bound the body for collision
@@ -1388,6 +1396,7 @@ const HFE_ENV = (() => {
     {
       id: 'ship-ops-room', name: 'Ship’s operations room', family: 'Maritime: surface', domain: 'maritime', status: 'preview',
       summary: 'A low, dim operations room with a line of multi-display consoles against the bulkhead and a command position behind. For display layout and passage behind the seats in a tight space.',
+      blurb: 'Multi-display consoles in a low, dim room',
       roles: [{ id: 'c2', name: 'Console 2', z: -600 }, { id: 'c1', name: 'Console 1', z: -1800 }, { id: 'c3', name: 'Console 3', z: 600 }, { id: 'c4', name: 'Console 4', z: 1800 }],
       shell: { kind: 'box', internal: { length: 8000, width: 5200, height: 2250 }, frontGap: 100, door: { side: 'rear', z: 3300, width: 750, height: 1800 } },
       stations: 'mirror',
@@ -1415,6 +1424,7 @@ const HFE_ENV = (() => {
       return {
         id: 'lorry-cab', name: 'Lorry driver’s cab', family: 'Land: logistics vehicle', domain: 'land', status: 'preview',
         summary: 'A right-hand-drive military lorry cab: suspension seat, steering wheel, a vehicle display on an arm above the dashboard and a rugged laptop on a pedestal mount by the centre console. No desk. For reach to the wheel, the laptop and display, and head clearance.',
+        blurb: 'Suspension seat, wheel and a laptop on a mount',
         roles: [{ id: 'driver', name: 'Driver (right seat)', z: 560 }],
         shell: { kind: 'box', internal: { length: 2300, width: 1950, height: 1650 }, frontGap: 60, glass: ['front'] },
         params: Object.values(room('Cab internal width (side to side)', 'Cab internal depth (windscreen to back wall)', 'Floor to roof lining')),
@@ -1451,6 +1461,7 @@ const HFE_ENV = (() => {
     {
       id: 'afv-turret', name: 'Armoured vehicle turret (two-person)', family: 'Land: armoured fighting vehicle', domain: 'land', status: 'preview',
       summary: 'Commander and gunner side by side in a two-person turret, as in infantry fighting vehicles: fixed crew seats, a sight eyepiece, hand controllers on a shelf, a crew display on a vehicle mount, the gun between them and a roof hatch over each. No desk. For head clearance, reach in a cramped space and display placement.',
+      blurb: 'Commander and gunner in a two-person turret',
       roles: [{ id: 'gunner', name: 'Gunner (left seat)', z: -470 }, { id: 'commander', name: 'Commander (right seat)', z: 470, mirror: true }],
       shell: { kind: 'box', internal: { length: 2000, width: 1800, height: 1580 }, frontGap: 40 },
       stations: 'mirror',
@@ -1486,6 +1497,7 @@ const HFE_ENV = (() => {
     {
       id: 'raiding-craft-helm', name: 'Fast boat helm (raiding craft class)', family: 'Maritime: small craft', domain: 'maritime', status: 'preview',
       summary: 'The coxswain on a jockey seat at the helm console of an open fast boat of about 9 m, as in rigid raiding craft: helm wheel, throttle, a chart plotter set in the console and a windscreen, with a second jockey seat beside. For reach to the controls and display placement; ship motion and shock are planned.',
+      blurb: 'Jockey seat at an open fast-boat helm',
       roles: [{ id: 'cox', name: 'Coxswain', z: -330 }],
       // open boat: the walls are the tubes and fairings, about 650 mm above the deck; no deckhead
       shell: { kind: 'box', internal: { length: 2300, width: 5000, height: 650 }, ceiling: false, frontGap: 2300 },
@@ -1524,6 +1536,7 @@ const HFE_ENV = (() => {
     {
       id: 'landing-craft', name: 'Landing craft wheelhouse', family: 'Maritime: amphibious', domain: 'maritime', status: 'preview',
       summary: 'The coxswain standing at the console of a small enclosed wheelhouse on a landing craft (vehicle and personnel class): helm wheel, throttle, a radar display on an arm and a chart display in the console, with windows all round. For standing reach, sightlines over the console and head clearance.',
+      blurb: 'Standing coxswain in a small wheelhouse',
       roles: [{ id: 'cox', name: 'Coxswain (standing)', z: 0 }],
       shell: { kind: 'box', internal: { length: 1500, width: 1500, height: 2000 }, frontGap: 40, glass: ['front', 'sides'], door: { side: 'rear', z: 0, width: 600, height: 1800 } },
       params: Object.values(room('Wheelhouse internal width (side to side)', 'Wheelhouse internal depth', 'Deck to deckhead')),
@@ -1547,6 +1560,7 @@ const HFE_ENV = (() => {
       return {
         id: 'helicopter-cabin', name: 'Helicopter cabin (heavy-lift class)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
         summary: 'Mission operators on crew seats facing the cabin wall of a heavy-lift helicopter, each with a rugged laptop on a mounting tray and a display on a wall mount, and troop seats along the opposite wall. No desk. For reach and display placement in a cabin with low headroom.',
+        blurb: 'Crew seats facing the cabin wall, no desk',
         roles: [{ id: 'op1', name: 'Mission operator 1', z: -700 }, { id: 'op2', name: 'Mission operator 2', z: 700 }],
         // CH-47 class cabin: about 9.3 m long, 2.29 m wide and 1.98 m high (public type data); consoles face the side wall
         shell: { kind: 'box', internal: { length: 9300, width: 2290, height: 1980 }, frontGap: 60, door: { side: 'rear', z: -3800, width: 900, height: 1650 } },
@@ -1574,6 +1588,7 @@ const HFE_ENV = (() => {
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
       summary: 'Two pilots side by side in a medium utility helicopter, drawn in detail: crashworthy seats, a cyclic between each pilot’s knees and a collective beside the seat, yaw pedals, an instrument panel with two displays each and a shared centre display, the centre pedestal and overhead console with console rails for panels, chin windows, a large windscreen and crew doors. For reach to the flight controls and consoles, sightlines over the panel and through the chin windows, and head clearance.',
+      blurb: 'Two pilots, cyclic, collective and pedestal',
       // both pilots have the same controls on the same sides (the collective always on the left), so the seats are copies,
       // not mirror images
       roles: [{ id: 'pilot', name: 'Pilot (right seat)', z: RK.seatZ }, { id: 'copilot', name: 'Co-pilot (left seat)', z: -RK.seatZ }],
@@ -1609,6 +1624,7 @@ const HFE_ENV = (() => {
       return {
         id: 'atc-tower', name: 'Air traffic control tower cab', family: 'Air: ground (aerodrome control)', domain: 'air', status: 'preview',
         summary: 'An octagonal glazed tower cab: windows leaning out at the top, thin corner mullions, sun blinds, low consoles round the windows with displays set low so the controllers see over them, an air and a ground controller at the front, a supervisor behind and the stair head at the rear. For sightlines over the consoles and past the mullions, display placement below the sightline and reach.',
+        blurb: 'Glazed cab with low consoles and sightlines',
         roles: [{ id: 'air', name: 'Air controller (front left)', z: -800 }, { id: 'ground', name: 'Ground controller (front right)', z: 800 }, { id: 'sup', name: 'Supervisor (behind)', z: 0, dx: -2600 }],
         // the box bounds the cab for collision; the octagon's walls, windows and ceiling are fixtures (atcCab)
         shell: { kind: 'box', internal: { length: 2 * AT.a, width: 2 * AT.a, height: AT.top }, ceiling: false, walls: false, frontGap: 160 },
@@ -2606,7 +2622,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'b34a0e84fb8f', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
+const BUILD = 'd77ca6e83c96', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
 const K = HFE_LINKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
