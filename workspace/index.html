@@ -28,7 +28,7 @@
 #hfe-splash.hs-out{opacity:0;pointer-events:none}
 #hfe-splash .hs-card{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:24px;max-width:420px}
 #hfe-splash svg{width:76px;height:76px;border-radius:17px;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 8px 28px rgba(0,0,0,.5)}
-#hfe-splash .hs-cog{transform-origin:16px 16px;animation:hs-spin 6s linear infinite}
+#hfe-splash .hs-liq{transform-origin:16px 25.2px;animation:hs-fill 2.4s ease-in-out infinite alternate}  /* the beaker fills and empties a little */
 #hfe-splash .hs-lab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin-top:6px}
 #hfe-splash .hs-tool{font-size:24px;font-weight:600;letter-spacing:-.01em}
 #hfe-splash .hs-bar{position:relative;width:220px;height:3px;border-radius:2px;background:rgba(233,236,239,.16);overflow:hidden;margin-top:8px}
@@ -38,14 +38,14 @@
 #hfe-splash .hs-err{display:none;font-size:13px;color:#ff7a98;max-width:380px}
 #hfe-splash.hs-failed .hs-err{display:block}#hfe-splash.hs-failed .hs-bar{display:none}
 #hfe-splash .hs-err button{margin-top:10px;font:inherit;padding:5px 12px;border-radius:4px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
-@media (prefers-reduced-motion:reduce){#hfe-splash .hs-cog,#hfe-splash .hs-bar i{animation-duration:0s;animation-iteration-count:0}#hfe-splash .hs-bar i{left:30%}}
+@media (prefers-reduced-motion:reduce){#hfe-splash .hs-liq,#hfe-splash .hs-bar i{animation-duration:0s;animation-iteration-count:0}#hfe-splash .hs-bar i{left:30%}}
 </style>
 <div class="hs-card">
 <svg viewBox="0 0 32 32" aria-hidden="true">
   <rect width="32" height="32" rx="7" fill="#2b3440"/>
-  <path class="hs-cog" d="M14.19 4.54L14.59 2.07L17.41 2.07L17.81 4.54L21.27 5.66L23.05 3.91L25.32 5.56L24.20 7.80L26.34 10.73L28.81 10.36L29.68 13.03L27.46 14.19L27.46 17.81L29.68 18.97L28.81 21.64L26.34 21.27L24.20 24.20L25.32 26.44L23.05 28.09L21.27 26.34L17.81 27.46L17.41 29.93L14.59 29.93L14.19 27.46L10.73 26.34L8.95 28.09L6.68 26.44L7.80 24.20L5.66 21.27L3.19 21.64L2.32 18.97L4.54 17.81L4.54 14.19L2.32 13.03L3.19 10.36L5.66 10.73L7.80 7.80L6.68 5.56L8.95 3.91L10.73 5.66ZM25.40 16.00a9.4 9.4 0 1 0 -18.80 0a9.4 9.4 0 1 0 18.80 0Z" fill="#fff" fill-rule="evenodd" opacity=".85"/>
-  <circle cx="16" cy="12.6" r="3.1" fill="#fff"/>
-  <path d="M10.4 23.2a5.6 5.6 0 0 1 11.2 0Z" fill="#fff"/>
+  <path d="M8.2 6.2h15.6M10 6.6v17a2.6 2.6 0 0 0 2.6 2.6h6.8a2.6 2.6 0 0 0 2.6-2.6v-17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11.6 10h3M11.6 13h2" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>
+  <path class="hs-liq" d="M11 16h10v7.6a1.6 1.6 0 0 1-1.6 1.6h-6.8a1.6 1.6 0 0 1-1.6-1.6Z" fill="#ffa94d"/>
 </svg>
 <div class="hs-lab">HFE Lab</div>
 <div class="hs-tool">Workspace Visualiser</div>
@@ -58,6 +58,7 @@
 /* kept when the splash goes: the busy indicator and the animations both use */
 @keyframes hs-slide{0%{left:-40%}100%{left:100%}}
 @keyframes hs-spin{to{transform:rotate(360deg)}}
+@keyframes hs-fill{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
 /* above the status bar and the Workspace display bar (PR #72) */
 #hfe-busy{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;
   border-radius:16px;background:rgba(28,37,48,.92);color:#fff;font:12.5px "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);pointer-events:none}
@@ -392,6 +393,7 @@ input[type=number]{width:60px;padding:1px 4px;border:1px solid var(--rule-strong
 .u{font-size:11px;color:var(--faint)}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0}
 .row2 label{font-size:12px;color:var(--muted)}
+.row2 select{max-width:220px;min-width:0;text-overflow:ellipsis}   /* a long option (a loadout name) must not widen the panel */
 .mdl-row{padding:2px 0 6px}.mdl-row .help{margin:2px 0 6px}.mdl-btns{display:flex;gap:6px;flex-wrap:wrap}
 select{padding:1px 6px;border:1px solid var(--rule-strong);border-radius:3px;background:var(--field);font-size:12px;max-width:100%;line-height:20px}
 .btnrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
@@ -595,6 +597,23 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
 .drw-prev svg{width:100%;height:auto;display:block;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.14)}
 .sg-page{margin:0 0 14px}
 .about-card{width:min(780px,100%)}
+.kit-fx{margin-top:6px}.kit-fx summary{cursor:pointer;color:var(--text)}
+/* sources and credits (VAL-01): one dialog; pages carry a small marker instead of caveat and credit text */
+.src-mark{border:0;background:none;color:var(--accent);font:inherit;font-size:.8em;font-weight:700;vertical-align:super;line-height:0;padding:0 1px;cursor:pointer}
+.src-mark:hover,.src-mark:focus-visible{text-decoration:underline}
+#srcs{z-index:60}   /* above a dialog whose marker opened it */
+.src-card{width:min(900px,100%)}
+.src-body{padding:12px 18px 18px;overflow:auto;font-size:12.5px}
+.src-body h3{font-size:13px;margin:16px 0 6px}.src-body h3:first-child{margin-top:0}
+.src-body table{border-collapse:collapse;width:100%}
+.src-body td,.src-body th{border-top:1px solid var(--rule);padding:5px 6px;vertical-align:top;text-align:left}
+.src-body th{font-weight:600;font-size:11.5px;color:var(--muted)}
+.src-body td.t{color:var(--muted);font-size:11.5px}
+.src-body tr.hit td{background:var(--sel-bg,rgba(255,153,51,.12))}
+.src-lvl{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;border-radius:3px;padding:1px 6px;background:var(--panel-2);border:1px solid var(--rule)}
+.src-lvl.primary,.src-lvl.verified{color:var(--ok)}.src-lvl.secondary,.src-lvl.clause,.src-lvl.partial{color:var(--text)}
+.src-lvl.cited,.src-lvl.own{color:var(--muted)}.src-lvl.unchecked,.src-lvl.not-validated{color:var(--warn)}
+.src-legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:11.5px;margin:4px 0 8px}
 /* ---- environment library and tab ---- */
 .env-btn{border:0;border-left:1px solid var(--rule-strong);background:transparent;cursor:pointer;font:inherit;padding:2px 8px 2px 10px;border-radius:0}
 .env-btn:hover b{text-decoration:underline}
@@ -823,6 +842,7 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
       <div class="menu-pop" role="menu" hidden>
         <button role="menuitem" data-act="about">About this model…</button>
         <button role="menuitem" data-act="keys">Mouse and keys</button>
+        <button role="menuitem" data-act="sources">Sources and credits…</button>
       </div>
     </div>
     <button class="app-title env-btn" id="env-btn" title="Change environment">Workspace Visualiser · <b id="env-name">Seated desk workstation</b></button>
@@ -978,7 +998,7 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
           </div></details>
           <details class="pnl" open><summary>Clothing and kit</summary><div class="pnl-body">
             <div class="row2"><label for="kit">Loadout</label><select id="kit"></select></div>
-            <p class="help" id="kit-help"></p>
+            <div class="help" id="kit-help"></div>
           </div></details>
           <details class="pnl" open><summary>Body dimensions</summary><div class="pnl-body">
             <p class="help">Edit any value to make a custom manikin. The percentile column shows where each value sits in the selected dataset.</p>
@@ -1013,7 +1033,6 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
             <div class="btnrow"><button class="btn" id="env-reset">Reset to template</button></div>
           </div></details>
           <details class="pnl" open><summary>Checks</summary><div class="pnl-body" id="env-checks"></div></details>
-          <details class="pnl"><summary>Sources</summary><div class="pnl-body" id="env-sources"></div></details>
           <details class="pnl" open><summary>Screens and desk objects</summary><div class="pnl-body">
             <div class="layout-card" id="layout-sum"></div>
             <div class="btnrow"><button class="btn" id="open-scr">Edit screens</button><button class="btn" id="open-obj">Edit desk objects</button></div>
@@ -1136,12 +1155,17 @@ table.opt-t td.best{box-shadow:inset 3px 0 var(--ok)} table.opt-t tr.same td{col
         <li>Accommodation (Assess group) fits every record of the dataset to the workstation with the fit rules, solves the posture and rates every check with the current limits. A person is accommodated when no counted check is red. Proportions carry 95 % Wilson score intervals, which cover sampling only; the combined figure weights the sexes by the stated share. Boundary manikins are synthetic bodies on the chosen chi-square boundary of the first principal components of all standardised dimensions, with the other components at the mean; the nearest real record is given for reference.</li>
         <li>ANSUR II is a 2012 survey of US Army personnel. It is the strongest public individual-level dataset but reflects a fit military population, and male and female groups should be analysed separately.</li>
       </ul>
-      <p id="data-credit"></p>
       <p>The default build (Regression on stature and weight) sets weight from stature, at the chosen percentile of weight for that stature, then predicts every other dimension from stature and weight by ordinary least squares on the dataset's records. Regression on stature uses stature alone. Low R² values and derived dimensions are flagged in the dimension table. The body surface also uses standing hip breadth, waist and chest breadth and calf and ankle circumference, predicted from the dimensions with ANSUR II regressions; they shape the drawn body only and no check reads them.</p>
     </div>
   </div>
 </div>
 
+<div class="modal" id="srcs" hidden>
+  <div class="modal-card src-card" role="dialog" aria-modal="true" aria-labelledby="srcs-h">
+    <div class="modal-head"><h2 id="srcs-h">Sources and credits</h2><span class="tb-spacer"></span><button class="icon-btn" id="srcs-close" aria-label="Close">×</button></div>
+    <div class="src-body" id="srcs-body"></div>
+  </div>
+</div>
 <div class="modal" id="cfg" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cfg-title">
     <div class="modal-head">
@@ -2966,7 +2990,8 @@ const HFE_EVIDENCE = (() => {
 
   /* The stamp every output carries, as [label, value] rows. `info` fields: tool, build, title, inputsHash, dataset,
      datasetHash, subject, kit, solver, standard (the standards profile and how much of it is confirmed; its short name in
-     standardShort, for the one-line stamp), validation, marking, when (Date or ISO string). */
+     standardShort, for the one-line stamp), validation, sources (how far the sources behind the output were checked,
+     core/sources.js), marking, when (Date or ISO string). */
   function stamp(info) {
     const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
     const rows = [
@@ -2978,6 +3003,7 @@ const HFE_EVIDENCE = (() => {
       ['Posture solver', info.solver || 'Not recorded'],
       ...(info.standard ? [['Checked against', info.standard]] : []),
       ['Validation status', info.validation || 'Not validated'],
+      ...(info.sources ? [['Sources', info.sources]] : []),
       ['Protective marking', info.marking || 'Not set'],
       ['Generated', when]];
     return rows;
@@ -3126,6 +3152,170 @@ const HFE_STANDARDS = (() => {
   return { DEFAULT, DOCS, PROFILES, FILE_FORMAT, get list() { return Object.values(PROFILES); }, get, limits, source, coverage, stampText, parse, add, template };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_STANDARDS;
+
+/* ---------------- source register: every source, how far it was checked, and every credit (VAL-01, VAL-06) ----------------
+   Shared by applications: no DOM, no three.js, unit-tested in Node by tests/sources.test.js. Inlined into the tool by
+   tools/build.py (`__SOURCES__`).
+
+   The core modules keep their own citations (`SOURCES` in solver.js, ergonomics.js, vision.js and thermal.js; `DOCS` in
+   standards.js; `REFS` in setup_guide.js), because those texts sit beside the values they support. This register adds what
+   a reader needs to weigh them, in one place, so pages can carry a small marker (†) instead of a paragraph of caveats:
+
+     checked  how far the source was checked for this tool (LEVELS). Only what the module's own text, docs/DATA.md or
+              docs/VALIDATION.md records is claimed; anything not recorded is 'cited' (taken from the literature, not
+              re-read for the register) or 'unchecked'.
+     use      what the tool takes from it, in a few words.
+
+   Validation (VALIDATION) is a separate question from checking a source: whether the tool's results were compared with
+   something independent. It is stated per method.
+
+   CREDITS lists the models, assets, data and libraries the pages use, with author and licence: one list, shown in the
+   Sources and credits dialog, instead of credit lines through the panels. Items made at run time (garments, appearance
+   assets) are added by the page from their own manifests (addCredits).
+
+   tests/sources.test.js fails if a module source has no register entry, if an entry names a source that no longer exists,
+   or if a level is not one of LEVELS. */
+const HFE_SOURCES = (() => {
+  // how far a source was checked, best first; `rank` orders them (lower is better)
+  const LEVELS = {
+    primary: { rank: 0, word: 'Read in source', long: 'The values were read in the source itself (a public copy of that edition).' },
+    secondary: { rank: 1, word: 'Secondary copy', long: 'The values were taken from a reproduction of the source (a worksheet, review table or software port), cross-checked where stated, not from the original.' },
+    clause: { rank: 2, word: 'Clause checked', long: 'The clause, table or figure number and title were checked; the value itself was not (the document is behind a paywall).' },
+    cited: { rank: 3, word: 'Cited', long: 'Cited from the literature; the value was not re-read in the source for this tool. Check it against your copy before relying on it.' },
+    own: { rank: 4, word: 'HFE Lab rule', long: 'A rule or convention of this tool, stated in full where it is used, so it can be challenged. Not a published value.' },
+    unchecked: { rank: 5, word: 'To be confirmed', long: 'Indicative: not checked against any document or measurement. Confirm before using a result as evidence.' }
+  };
+
+  // module.KEY -> { checked, use }; the citation text stays in the module
+  const REGISTER = {
+    // core/solver.js: joint ranges of motion, the spine, the hand, segment masses
+    'solver.AAOS': { checked: 'secondary', use: 'Joint ranges of motion (shoulder, elbow, forearm, wrist, hip, knee, ankle)' },
+    'solver.VA': { checked: 'cited', use: 'Ranges of motion of the neck and the thoracolumbar spine' },
+    'solver.SPINE': { checked: 'cited', use: 'How the spine’s range is shared between the lumbar and thoracic spine' },
+    'solver.GIRDLE': { checked: 'cited', use: 'Clavicle and scapula ranges' },
+    'solver.INMAN': { checked: 'cited', use: 'Glenohumeral share of arm elevation (2:1 rhythm)' },
+    'solver.MTP': { checked: 'cited', use: 'Toe joint range' },
+    'solver.AAOS_HAND': { checked: 'cited', use: 'Finger and thumb joint ranges' },
+    'solver.SPREAD': { checked: 'unchecked', use: 'Finger spreading range (a round figure)' },
+    'solver.COUPLE': { checked: 'cited', use: 'Finger joint coupling, as a soft preference' },
+    'solver.BUCHHOLZ': { checked: 'cited', use: 'Default finger segment lengths' },
+    'solver.MHRIG': { checked: 'own', use: 'The spine and neck chain of the link model (read from the MakeHuman rig; its use is a tool convention)' },
+    'solver.LEVELS': { checked: 'cited', use: 'Spine and neck motion shared by level' },
+    'solver.NASA': { checked: 'primary', use: 'NASA-STD-3001 range-of-motion option' },
+    'solver.NASA1979': { checked: 'primary', use: 'Rows of the NASA table kept from the 1979 study' },
+    'solver.DELEVA': { checked: 'cited', use: 'Segment masses and centres of mass (balance)' },
+    // core/ergonomics.js: posture scores, lifting, back compression, strength
+    'ergonomics.RULA': { checked: 'secondary', use: 'RULA tables A, B and C' },
+    'ergonomics.REBA': { checked: 'secondary', use: 'REBA tables A, B and C' },
+    'ergonomics.NIOSH': { checked: 'primary', use: 'NIOSH lifting equation multipliers' },
+    'ergonomics.NIOSH93': { checked: 'cited', use: 'The 3.4 kN biomechanical criterion' },
+    'ergonomics.NIOSH81': { checked: 'cited', use: 'L5/S1 action and maximum permissible limits' },
+    'ergonomics.CHAFFIN': { checked: 'secondary', use: 'Static sagittal L5/S1 model' },
+    'ergonomics.HCBCF': { checked: 'cited', use: 'Back compressive force cross-check' },
+    'ergonomics.DELEVA': { checked: 'cited', use: 'Arm segment masses for the strength checks' },
+    'ergonomics.FREYLAW12': { checked: 'primary', use: 'Elbow strength' },
+    'ergonomics.NICOLOZAKES21': { checked: 'primary', use: 'Shoulder strength' },
+    'ergonomics.ARONIS26': { checked: 'primary', use: 'Shoulder strength by arm elevation' },
+    'ergonomics.FREYLAW10': { checked: 'cited', use: 'Endurance time' },
+    'ergonomics.SSPP': { checked: 'primary', use: 'Percent capable and its limits' },
+    'ergonomics.HFDS14': { checked: 'primary', use: 'Designing to the 5th percentile of strength' },
+    'ergonomics.TOOL': { checked: 'own', use: 'Conventions of this tool in the scoring' },
+    // core/vision.js
+    'vision.FIELD': { checked: 'primary', use: 'Normal visual field' },
+    'vision.EYE': { checked: 'clause', use: 'Eye rotation, optimum and maximum' },
+    'vision.NVG': { checked: 'secondary', use: 'Night-vision goggle field of view' },
+    'vision.KIT': { checked: 'unchecked', use: 'Field-of-view masks of helmets, visors and eyewear' },
+    'vision.IPD': { checked: 'cited', use: 'Interpupillary distance' },
+    // core/thermal.js
+    'thermal.ISO7933': { checked: 'secondary', use: 'Predicted heat strain model and its limits' },
+    'thermal.PTC': { checked: 'primary', use: 'The PHS code ported, with its ISO example cases as tests' },
+    'thermal.ASHRAE55': { checked: 'secondary', use: 'Garment insulation' },
+    'thermal.MET': { checked: 'secondary', use: 'Metabolic rates of tasks' },
+    // things the pages state without a module source
+    'tool.LIMITS': { checked: 'own', use: 'The tool’s guidance limits for each check (the Tool guidance profile)',
+      text: 'HFE Lab guidance values: typical limits for each check, not quoted from one standard. Choose a standards profile in Limits to work to a standard; each limit then shows its clause.' },
+    'tool.GEOMETRY': { checked: 'own', use: 'Posture from the workstation geometry',
+      text: 'HFE Lab rules: the link-segment manikin, the fit rules and the posture solver, stated in full under Help, About this model.' },
+    'kit.VALUES': { checked: 'unchecked', use: 'Kit mass, thickness, range-of-motion and field-of-view effects',
+      text: 'Typical values from public descriptions and photographs, not measured in-service data. Generic kit: not a model of any one in-service item.' },
+    'env.GEOMETRY': { checked: 'unchecked', use: 'Environment geometry other than the desk',
+      text: 'Generic environment templates built from public dimensions and photographs. Indicative, not a model of any one platform.' },
+    'seat.INDICATIVE': { checked: 'unchecked', use: 'Operator, vehicle and ejection seats',
+      text: 'Generic seats of typical sizes, not products.' },
+    'data.ANSUR2': { checked: 'primary', use: 'Body dimensions of every manikin',
+      text: 'ANSUR II, the 2012 US Army Anthropometric Survey public working databases (4,082 men, 1,986 women; 93 measurements each), US Army Natick Soldier Research, Development and Engineering Center. US Government work, publicly released. A fit military population: analyse men and women separately.' }
+  };
+
+  // how far each method's results were compared with something independent (docs/VALIDATION.md)
+  const VALIDATION = {
+    posture: { status: 'not validated', text: 'Posture comes from geometric rules, not a validated posture-prediction model.' },
+    accommodation: { status: 'not validated', text: 'Counts rest on the posture rules and the limits; intervals cover sampling only.' },
+    rula: { status: 'verified', text: 'Scoring tested against hand-worked cases; posture inputs as above.' },
+    reba: { status: 'verified', text: 'Scoring tested against hand-worked cases; posture inputs as above.' },
+    niosh: { status: 'verified', text: 'Tested against the Applications Manual examples 1 to 6.' },
+    strength: { status: 'partial', text: 'Cross-checked against open values (VALIDATION.md section 2); small samples of young adults.' },
+    heat: { status: 'verified', text: 'Tested against the ISO 7933:2023 example cases.' },
+    pose: { status: 'partial', text: 'Tested on rendered manikins; not yet tested on people (VALIDATION.md section 1).' },
+    vision: { status: 'not validated', text: 'Geometry only; kit masks are indicative.' }
+  };
+  const VSTATUS = { verified: 'Verified against reference cases', partial: 'Partly validated', 'not validated': 'Not validated' };
+
+  // models, assets, data and libraries the pages use: one list (docs/DATA.md has the full record of each)
+  const CREDITS = [
+    { group: 'Data', what: 'ANSUR II public working databases', who: 'US Army Natick Soldier RD&E Center', licence: 'US Government work', use: 'Every manikin’s dimensions' },
+    { group: 'Body', what: 'MakeHuman 1.1 base mesh, skeleton, weights and targets', who: 'Data Collection AB, Joel Palmius, Jonas Hauquier; targets by Manuel Bastioni', licence: 'CC0 1.0', use: 'The manikin’s surface' },
+    { group: 'Body', what: 'Bone meshes (OpenSim models via MyoHub myo_sim and DiffNeuSim)', who: 'OpenSim and MoBL-ARMS authors; Son and Song (DiffNeuSim)', licence: 'Mixed, partly non-commercial (MoBL-ARMS)', use: 'The Bones view', url: 'https://github.com/neumovelab/diffneusim' },
+    { group: 'Models', what: 'Herman Miller Aeron, Embody and Mirra 2; Humanscale Freedom', who: 'Herman Miller; Humanscale', licence: 'Used with the makers’ permission', use: 'Product chairs' },
+    { group: 'Models', what: 'F-5A style ejection seat; quadruped robot', who: 'Hobbyist models, published with permission', licence: 'Used with permission', use: 'Seat list; model library' },
+    { group: 'Models', what: '“Boeing 737-800 Cockpit”', who: 'hakai315', licence: 'CC BY 4.0', use: 'Landing page; model library', url: 'https://sketchfab.com/3d-models/boeing-737-800-cockpit-d463256f98654b36af019d2d88bd5bbe' },
+    { group: 'Models', what: 'Apollo 11 Command Module interior scan', who: 'Smithsonian Digitization Program Office, National Air and Space Museum', licence: 'CC0 1.0', use: 'Model library' },
+    { group: 'Models', what: 'Space Shuttle flight deck panel photographs', who: 'NASA', licence: 'US Government work', use: 'Textures of our own flight deck model' },
+    { group: 'Look', what: 'Studio Small 08 HDRI; Rubber Tiles, Painted Plaster Wall, Denim Fabric, Wood Table 001, Stretch Poplin, Scuba Suede and Rough Linen textures', who: 'Sergej Majboroda, Amal Kumar, Rob Tuytel, Dimitrios Savva, Rico Cilliers, colormass (Poly Haven)', licence: 'CC0 1.0', use: 'Realistic lighting and surfaces', url: 'https://polyhaven.com' },
+    { group: 'Look', what: 'Inter typeface', who: 'The Inter Project Authors', licence: 'SIL OFL 1.1', use: 'Interface text' },
+    { group: 'Libraries', what: 'three.js 0.160.0 and three-mesh-bvh 0.9.18', who: 'three.js authors; Garrett Johnson', licence: 'MIT', use: '3D view; exact clearance' },
+    { group: 'Libraries', what: 'jsPDF 2.5.1 and svg2pdf.js 2.2.3', who: 'jsPDF authors; yWorks', licence: 'MIT', use: 'PDF drawings' },
+    { group: 'Libraries', what: 'occt-import-js 0.0.23 (Open CASCADE)', who: 'Viktor Kovacs; Open CASCADE', licence: 'LGPL-2.1', use: 'STEP and IGES import' },
+    { group: 'Libraries', what: 'MediaPipe Tasks Vision 1.2.3 and its pose model', who: 'Google', licence: 'Apache-2.0', use: 'Pose from photo' }
+  ];
+  const extra = [];
+  // credits made at run time (garments and appearance assets, from their manifests): [{ group, what, who, licence, url, use }]
+  function addCredits(list) { for (const c of list || []) if (c && c.what && !extra.some(e => e.what === c.what && e.who === c.who)) extra.push(c); }
+  const credits = () => [...CREDITS, ...extra];
+
+  // the texts of the module sources, registered by the page: register('solver', HFE_SOLVER.SOURCES)
+  const TEXT = {};
+  function register(mod, sources) { for (const [k, v] of Object.entries(sources || {})) TEXT[mod + '.' + k] = typeof v === 'string' ? v : (v && (v.cite || v.text)) || ''; }
+
+  // one source: register entry plus its text; standards and setup references come with a `verified` of their own
+  function get(id) {
+    const r = REGISTER[id];
+    if (!r) return null;
+    return { id, ...r, text: r.text || TEXT[id] || '', level: LEVELS[r.checked] };
+  }
+  // a standards or setup-guide reference's `verified` as a level
+  const fromVerified = v => v === 'quote' ? 'primary' : v === 'heading' ? 'clause' : v === 'tool' ? 'own' : v === 'local' ? 'local' : 'unchecked';
+
+  // counts of levels over a list of source ids (unknown ids are counted as unchecked)
+  function tally(ids) {
+    const n = {};
+    for (const id of new Set(ids)) { const l = REGISTER[id] ? REGISTER[id].checked : 'unchecked'; n[l] = (n[l] || 0) + 1; }
+    return n;
+  }
+  // the weakest level among ids
+  function weakest(ids) {
+    let w = null;
+    for (const id of ids) { const l = REGISTER[id] ? REGISTER[id].checked : 'unchecked'; if (!w || LEVELS[l].rank > LEVELS[w].rank) w = l; }
+    return w;
+  }
+  // one line for a stamp: "3 read in source, 2 secondary copy, 1 to be confirmed"
+  function summary(ids) {
+    const n = tally(ids);
+    return Object.keys(LEVELS).filter(l => n[l]).map(l => `${n[l]} ${LEVELS[l].word.toLowerCase()}`).join(', ') || 'none recorded';
+  }
+
+  return { LEVELS, REGISTER, VALIDATION, VSTATUS, CREDITS, register, get, fromVerified, tally, weakest, summary, addCredits, credits };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SOURCES;
 
 /* ---------------- HMI prototypes: model, logic, drawing and measurement (HMI-01 to HMI-05) ----------------
    An HMI prototype is plain JSON (format 'hfe-lab/hmi'): screens made of widgets, variables, simple logic, and the
@@ -7677,18 +7867,14 @@ let KIT_M = null;
 function kitFx() { return (typeof HFE_KIT !== 'undefined' && HFE_KIT.effects(S.kit, KIT_M)) || { massKg: 0, segs: {}, shoe: null, items: [], rom: {}, fov: [] }; }
 function kitHelp() {
   const fx = kitFx(), lo = HFE_KIT.loadouts[S.kit];
-  if (!fx.items.length) return 'No clothing: the bare body is shown. Choose a loadout to dress the manikin.';
+  if (!fx.items.length) return 'No clothing: the bare body is shown. Choose a loadout to dress the manikin.';   // HTML
   const segs = Object.entries(fx.segs).map(([k, t]) => `${HFE_SOLVER.partName(k)} ${t}`).join(', ');
   const rom = Object.entries(fx.rom || {}).map(([j, ds]) => `${j} ${Object.entries(ds).map(([d, [a, b]]) => `${d} ${a} to ${b}°`).join(', ')}`).join('; ');
   const fov = (fx.fov || []).map(k => typeof HFE_VISION !== 'undefined' && HFE_VISION.MASKS[k] ? HFE_VISION.MASKS[k].name : k).join(', ');
   const size = fx.size ? ` Size ${fx.size} (${fx.sizeName.toLowerCase()}), from this person's stature and weight: the suit is a fixed shell for its size, drawn over a nominal body for the size and posed with this person, not inflated from their own body.` : '';
-  return `${lo.note || ''}${size} Adds ${fx.massKg.toFixed(2)} kg. Desk and screen clearance use a body thickened by the clothing (mm: ${segs}), and thigh clearance loses ${fx.segs.thigh || 0} mm.${fx.shoe != null ? ` Sets the shoe allowance to ${fx.shoe} mm.` : ''}${rom ? ` The whole-body solver keeps the joints within what the kit allows (${rom}).` : ''}${fov ? ` The Vision dialog applies the ${fov} field-of-view mask.` : ''} Typical values from public descriptions.${kitCredits(fx.items)}`;
-}
-// garments from the MakeHuman community asset packs: name, author and licence of each one shown (CC BY needs attribution)
-function kitCredits(ids) {
-  const C = typeof HFE_CLOTHES !== 'undefined' ? HFE_CLOTHES.items : {}, seen = new Set(), out = [];
-  for (const id of ids) { const m = HFE_KIT.items[id] && HFE_KIT.items[id].mesh, c = C[m]; if (c && !seen.has(m)) { seen.add(m); out.push(`"${c.name}" by ${c.author} (${c.licence})`); } }
-  return out.length ? ` Garment models adapted from the MakeHuman community asset packs: ${out.join('; ')}.` : '';
+  // the description, then what the kit does to the checks, folded away (Dylan, 2026-12-21: less text in the panels)
+  return `${esc(lo.note || '')}${esc(size)}${srcMark(['kit.VALUES'], 'kit')}<details class="kit-fx"><summary>Adds ${fx.massKg.toFixed(2)} kg; effects on the checks</summary>` +
+    `Desk and screen clearance use a body thickened by the clothing (mm: ${esc(segs)}), and thigh clearance loses ${fx.segs.thigh || 0} mm.${fx.shoe != null ? ` Sets the shoe allowance to ${fx.shoe} mm.` : ''}${rom ? ` The whole-body solver keeps the joints within what the kit allows (${esc(rom)}).` : ''}${fov ? ` The Vision dialog applies the ${esc(fov)} field-of-view mask.` : ''}</details>`;
 }
 /* ---------------- resting on a modelled backrest ----------------
    A product chair keeps its modelled backrest (shape and angle), so the body is placed against it rather than drawn
@@ -9461,19 +9647,19 @@ const HFE_KIT = (() => {
   const loadouts = {
     none: { name: 'None', items: [] },
     mtp: { group: 'British Army', name: 'MTP, temperate (PCS)', items: ['mtp-shirt', 'mtp-trousers', 'combat-boots', 'belt-webbing'], note: 'Combat clothing in Multi-Terrain Pattern, as worn by the Army and, in the field, by the Royal Marines, RAF and Royal Navy: MTP shirt (tucked in) and trousers, webbing belt, brown combat boots.' },
-    'mtp-hot': { group: 'British Army', name: 'MTP, hot weather', items: ['mtp-shirt-rolled', 'mtp-sleeve-roll', 'desert-boots', 'desert-trousers', 'belt-webbing'], note: 'Hot climates and desert: MTP shirt with the sleeves rolled above the elbow, MTP trousers bloused over suede desert boots, webbing belt. Indicative values.' },
-    'mtp-cold': { group: 'British Army', name: 'MTP, cold weather', items: ['mtp-shirt', 'mtp-trousers', 'cold-weather-boots', 'belt-webbing', 'thermal-fleece', 'windproof-smock', 'cold-weather-gloves'], note: 'Cold weather layers: MTP shirt and trousers, an olive thermal fleece and an MTP windproof smock over them, cold weather boots and gloves. Indicative values.' },
-    'desert-inf': { group: 'British Army', name: 'Infantry, desert, fully kitted (Afghanistan, 2011)', items: ['desert-boots', 'desert-trousers', 'desert-shirt', 'desert-kneepads', 'desert-gloves', 'desert-shemagh', 'desert-pelvic', 'desert-osprey', 'desert-pouch-load', 'desert-daysack', 'desert-helmet', 'desert-specs'], note: 'Helmand, 2011: MTP under body armour combat shirt (Union flag, tactical recognition flash) and trousers, Osprey Mk4-style plate carrier with pouches, radio and a lance corporal\'s rank slide and name tape, Mk7-style helmet in an MTP cover with scrim and night-vision mount, ballistic spectacles, a shemagh, tan gloves, knee pads and desert boots, and a daysack with a manpack radio and water. Stiffens the trunk and limits looking up. Our own generic models after public photographs; values indicative.' },
-    'inf-modern': { group: 'British Army', name: 'Infantry, fully kitted (modern plate carrier, helmet with headset)', items: ['desert-boots', 'desert-trousers', 'desert-shirt', 'desert-kneepads', 'desert-gloves', 'desert-pelvic', 'modern-carrier', 'desert-pouch-load', 'modern-helmet', 'desert-specs'], note: 'Current-style fighting order: MTP under body armour combat shirt and trousers, a modern plate carrier with magazine pouches, a high-cut helmet with rails, night-vision mount and an electronic hearing-protection headset, ballistic spectacles, gloves, knee pads and desert boots. Generic: not a model of the Virtus system. Carrier and helmet geometry by Exactly (txyrm70), CC BY 4.0; values indicative.' },
-    'rn-rig22': { group: 'Royal Navy', name: 'Working rig (Rig22)', items: ['rn-shirt', 'rn-trousers', 'black-boots', 'rn-belt'], note: 'The Royal Navy\'s working uniform since 2022: a flame-resistant navy blue shirt (tucked in) and trousers, black belt and boots. Our generic garments in Rig22 colours; the ensign patches are not drawn. Indicative values.' },
-    'rn-action': { group: 'Royal Navy', name: 'Working rig, action stations (anti-flash)', items: ['rn-shirt', 'rn-trousers', 'black-boots', 'rn-belt', 'anti-flash-hood', 'anti-flash-gauntlets'], note: 'As the working rig, with the white anti-flash hood and gauntlets worn at action stations and in the operations room. Indicative values.' },
-    'rn-overalls': { group: 'Royal Navy', name: 'Overalls, navy blue (engineering, submarines)', items: ['rn-overalls', 'black-boots'], note: 'One-piece navy blue overalls with black boots, as worn in machinery spaces and at sea in submarines. Indicative values.' },
-    arctic: { group: 'Royal Marines', name: 'Royal Marine, arctic, snow overwhites', items: ['arctic-under-shirt', 'arctic-under-trousers', 'arctic-under-fleece', 'arctic-under-smock', 'arctic-boots', 'arctic-trousers', 'arctic-gloves', 'arctic-smock'], note: 'Snow: white overwhites (smock and trousers, cloth-simulated) over MTP, fleece and windproof smock (not drawn), black gloves and laced cold weather boots. The Royal Marine\'s clothing without the helmet, goggles, face mask, belt kit and Bergen. Our own generic models after public photographs; values indicative.' },
-    'arctic-rm': { group: 'Royal Marines', name: 'Royal Marine, arctic, fully kitted', items: ['arctic-under-shirt', 'arctic-under-trousers', 'arctic-under-fleece', 'arctic-under-smock', 'arctic-webbing', 'arctic-boots', 'arctic-trousers', 'arctic-gloves', 'arctic-smock', 'arctic-balaclava', 'arctic-helmet', 'arctic-goggles', 'arctic-bergen'], note: 'Cold weather warfare, Norway: white snow overwhites (smock and trousers, cloth-simulated) over MTP, fleece, windproof smock and belt kit (not drawn), a combat helmet with a white cover, tinted ski goggles, a white balaclava and face mask, black gloves, laced cold weather boots and a loaded Bergen. Limits looking up and the field of view. Our own generic models after public photographs; values indicative.' },
+    'mtp-hot': { group: 'British Army', name: 'MTP, hot weather', items: ['mtp-shirt-rolled', 'mtp-sleeve-roll', 'desert-boots', 'desert-trousers', 'belt-webbing'], note: 'Hot climates and desert: MTP shirt with the sleeves rolled above the elbow, MTP trousers bloused over suede desert boots, webbing belt.' },
+    'mtp-cold': { group: 'British Army', name: 'MTP, cold weather', items: ['mtp-shirt', 'mtp-trousers', 'cold-weather-boots', 'belt-webbing', 'thermal-fleece', 'windproof-smock', 'cold-weather-gloves'], note: 'Cold weather layers: MTP shirt and trousers, an olive thermal fleece and an MTP windproof smock over them, cold weather boots and gloves.' },
+    'desert-inf': { group: 'British Army', name: 'Infantry, desert, fully kitted (Afghanistan, 2011)', items: ['desert-boots', 'desert-trousers', 'desert-shirt', 'desert-kneepads', 'desert-gloves', 'desert-shemagh', 'desert-pelvic', 'desert-osprey', 'desert-pouch-load', 'desert-daysack', 'desert-helmet', 'desert-specs'], note: 'Helmand, 2011: MTP under body armour combat shirt (Union flag, tactical recognition flash) and trousers, Osprey Mk4-style plate carrier with pouches, radio and a lance corporal\'s rank slide and name tape, Mk7-style helmet in an MTP cover with scrim and night-vision mount, ballistic spectacles, a shemagh, tan gloves, knee pads and desert boots, and a daysack with a manpack radio and water. Stiffens the trunk and limits looking up.' },
+    'inf-modern': { group: 'British Army', name: 'Infantry, fully kitted (modern plate carrier, helmet with headset)', items: ['desert-boots', 'desert-trousers', 'desert-shirt', 'desert-kneepads', 'desert-gloves', 'desert-pelvic', 'modern-carrier', 'desert-pouch-load', 'modern-helmet', 'desert-specs'], note: 'Current-style fighting order: MTP under body armour combat shirt and trousers, a modern plate carrier with magazine pouches, a high-cut helmet with rails, night-vision mount and an electronic hearing-protection headset, ballistic spectacles, gloves, knee pads and desert boots. Not a model of the Virtus system.' },
+    'rn-rig22': { group: 'Royal Navy', name: 'Working rig (Rig22)', items: ['rn-shirt', 'rn-trousers', 'black-boots', 'rn-belt'], note: 'The Royal Navy\'s working uniform since 2022: a flame-resistant navy blue shirt (tucked in) and trousers, black belt and boots. Our generic garments in Rig22 colours; the ensign patches are not drawn.' },
+    'rn-action': { group: 'Royal Navy', name: 'Working rig, action stations (anti-flash)', items: ['rn-shirt', 'rn-trousers', 'black-boots', 'rn-belt', 'anti-flash-hood', 'anti-flash-gauntlets'], note: 'As the working rig, with the white anti-flash hood and gauntlets worn at action stations and in the operations room.' },
+    'rn-overalls': { group: 'Royal Navy', name: 'Overalls, navy blue (engineering, submarines)', items: ['rn-overalls', 'black-boots'], note: 'One-piece navy blue overalls with black boots, as worn in machinery spaces and at sea in submarines.' },
+    arctic: { group: 'Royal Marines', name: 'Royal Marine, arctic, snow overwhites', items: ['arctic-under-shirt', 'arctic-under-trousers', 'arctic-under-fleece', 'arctic-under-smock', 'arctic-boots', 'arctic-trousers', 'arctic-gloves', 'arctic-smock'], note: 'Snow: white overwhites (smock and trousers, cloth-simulated) over MTP, fleece and windproof smock (not drawn), black gloves and laced cold weather boots. The Royal Marine\'s clothing without the helmet, goggles, face mask, belt kit and Bergen.' },
+    'arctic-rm': { group: 'Royal Marines', name: 'Royal Marine, arctic, fully kitted', items: ['arctic-under-shirt', 'arctic-under-trousers', 'arctic-under-fleece', 'arctic-under-smock', 'arctic-webbing', 'arctic-boots', 'arctic-trousers', 'arctic-gloves', 'arctic-smock', 'arctic-balaclava', 'arctic-helmet', 'arctic-goggles', 'arctic-bergen'], note: 'Cold weather warfare, Norway: white snow overwhites (smock and trousers, cloth-simulated) over MTP, fleece, windproof smock and belt kit (not drawn), a combat helmet with a white cover, tinted ski goggles, a white balaclava and face mask, black gloves, laced cold weather boots and a loaded Bergen. Limits looking up and the field of view.' },
     'raf-blues': { group: 'Royal Air Force', name: 'RAF No 2 working dress (blues)', items: ['raf-shirt', 'raf-trousers', 'black-shoes', 'raf-jumper'], note: 'RAF blue-grey jumper and trousers over a light blue shirt and tie, with black shoes. In the field the RAF wears MTP (British Army list).' },
-    'aircrew-fast-jet': { group: 'Aircrew (all services)', name: 'Fast-jet aircrew, fully kitted (g-suit, life preserver, harness, HMD helmet)', items: ['flight-suit', 'flying-boots', 'aircrew-gsuit', 'aircrew-lsj', 'aircrew-harness', 'hmd-helmet'], note: 'Fast-jet pilot, e.g. RAF Typhoon: a sage green flying coverall and black flying boots, anti-g trousers with their hose, a life preserver with the stowed stole and survival-aid pockets, the seat harness (shoulder straps, leg loops, quick-release box) and a generic helmet-mounted display helmet in the Striker II style (shell, visor housing, display visor down, night-vision camera, oxygen mask and hose). Masses and the field of view indicative; the g-suit and life preserver insulation is not counted in heat strain.' },
-    'flight-suit': { group: 'Aircrew (all services)', name: 'Flying coverall, sage green', items: ['flight-suit', 'flying-boots'], note: 'Aircrew of all three services: a one-piece sage green flying coverall over black flying boots. Helmet, life preserver and harness are not yet modelled. Indicative values.' },
-    eod: { group: 'Specialist', name: 'EOD bomb suit (generic)', shell: 'eod', items: ['eod-boots', 'eod-cooling-vest', 'eod-trousers', 'eod-shin-guards', 'eod-jacket', 'eod-pouches', 'eod-collar', 'eod-chest-plate', 'eod-groin-plate', 'eod-gloves', 'eod-helmet'], note: 'Explosive ordnance disposal: a generic heavy bomb suit over a cooling vest (combat clothing under it is not drawn): olive armoured jacket and trousers with black elbow, knee and shin armour, a tall flared collar, a long black chest-to-groin apron and back panel, hip pouches and a cooling unit, thin gloves, black boots and a full-face helmet with a visor. Limits joint ranges, the field of view and clearance. Masses after public component weights; ranges and visor field indicative.' },
+    'aircrew-fast-jet': { group: 'Aircrew (all services)', name: 'Fast-jet aircrew, fully kitted (g-suit, life preserver, harness, HMD helmet)', items: ['flight-suit', 'flying-boots', 'aircrew-gsuit', 'aircrew-lsj', 'aircrew-harness', 'hmd-helmet'], note: 'Fast-jet pilot, e.g. RAF Typhoon: a sage green flying coverall and black flying boots, anti-g trousers with their hose, a life preserver with the stowed stole and survival-aid pockets, the seat harness (shoulder straps, leg loops, quick-release box) and a generic helmet-mounted display helmet in the Striker II style (shell, visor housing, display visor down, night-vision camera, oxygen mask and hose). The g-suit and life preserver insulation is not counted in heat strain.' },
+    'flight-suit': { group: 'Aircrew (all services)', name: 'Flying coverall, sage green', items: ['flight-suit', 'flying-boots'], note: 'Aircrew of all three services: a one-piece sage green flying coverall over black flying boots. Helmet, life preserver and harness are not yet modelled.' },
+    eod: { group: 'Specialist', name: 'EOD bomb suit (generic)', shell: 'eod', items: ['eod-boots', 'eod-cooling-vest', 'eod-trousers', 'eod-shin-guards', 'eod-jacket', 'eod-pouches', 'eod-collar', 'eod-chest-plate', 'eod-groin-plate', 'eod-gloves', 'eod-helmet'], note: 'Explosive ordnance disposal: a generic heavy bomb suit over a cooling vest (combat clothing under it is not drawn): olive armoured jacket and trousers with black elbow, knee and shin armour, a tall flared collar, a long black chest-to-groin apron and back panel, hip pouches and a cooling unit, thin gloves, black boots and a full-face helmet with a visor. Limits joint ranges, the field of view and clearance.' },
   };
   // retired loadouts and the ones that replaced them (2026-12-18): MTP with the sleeves rolled and desert DPM (no longer
   // worn) became MTP hot weather; the orange launch-and-entry coverall (not UK service dress) became the flying coverall;
@@ -12291,7 +12477,7 @@ function update() {
   HMI3D.changed();    // tell an open HMI Builder which displays this scene has (HMI-03)
   PNL3D.changed();    // and an open Panel Builder which slots it has (PNL-05)
   if (ANNSET) ANNSET.refresh(); applyVisibility(); renderTree(); if (ANNSET) ANNSET.sync(); syncProxies();
-  renderResults(rows); renderManikinPanel(M); syncWsControls(); $('#kit-help').textContent = kitHelp();
+  renderResults(rows); renderManikinPanel(M); syncWsControls(); $('#kit-help').innerHTML = kitHelp();
   if (!$('#cfg').hidden) renderPlan();
   requestRender();
 }
@@ -12577,8 +12763,73 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'a7c71973a2f5' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'b21f4799cc0c' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
+/* ---------------- sources and credits (VAL-01, VAL-06) ----------------
+   core/sources.js is the register: how far each source was checked, validation per method, and every credit. The panels
+   carry a small marker (srcMark) where they used to carry caveats and credit lines; it opens one dialog, with the rows it
+   points at highlighted. */
+const SRC_MODS = { solver: () => HFE_SOLVER.SOURCES, ergonomics: () => HFE_ERGO.SOURCES, vision: () => HFE_VISION.SOURCES, thermal: () => HFE_THERMAL.SOURCES };
+function srcRegister() {
+  for (const [m, f] of Object.entries(SRC_MODS)) { try { HFE_SOURCES.register(m, f()); } catch (e) { /* module not in this page */ } }
+  const C = typeof HFE_CLOTHES !== 'undefined' ? HFE_CLOTHES.items : {};
+  HFE_SOURCES.addCredits(Object.values(C).filter(c => c && c.author && !/^HFE Lab/.test(c.author)).map(c => ({ group: 'Kit', what: c.name, who: c.author, licence: c.licence, use: 'Clothing and kit', url: c.url })));
+  HFE_SOURCES.addCredits(Object.values(LOOKS).flat().filter(a => a && a.author).map(a => ({ group: 'Appearance', what: a.name, who: a.author, licence: a.licence, use: 'Appearance', url: a.url })));
+}
+// a small marker after a statement: weakest level of its sources in the tooltip; opens the dialog at those rows
+function srcMark(ids, what = '') {
+  const w = HFE_SOURCES.weakest(ids), L = HFE_SOURCES.LEVELS[w];
+  const tip = `Sources: ${ids.map(id => (HFE_SOURCES.REGISTER[id] || {}).use || id).join('; ')}. ${L ? L.word : ''}. Click for sources and credits.`;
+  return `<button type="button" class="src-mark" data-src="${esc(ids.join(' '))}" data-src-what="${esc(what)}" title="${esc(tip)}" aria-label="${esc(tip)}">†</button>`;
+}
+const lvlChip = (k, word) => `<span class="src-lvl ${esc(String(k).replace(/\s+/g, '-'))}">${esc(word)}</span>`;
+// the sources behind what is on screen now: the methods in use, the data, and where the limits come from
+function srcInUse() {
+  const ids = ['data.ANSUR2', 'tool.GEOMETRY', 'solver.AAOS', 'solver.VA', 'solver.DELEVA', 'ergonomics.RULA', 'ergonomics.REBA',
+    'ergonomics.FREYLAW12', 'ergonomics.NICOLOZAKES21', 'ergonomics.ARONIS26', 'ergonomics.FREYLAW10', 'ergonomics.SSPP', 'ergonomics.HFDS14'];
+  if (S.ws.rom === 'nasa') ids.push('solver.NASA');
+  if (S.kit && S.kit !== 'none') ids.push('kit.VALUES');
+  if (envNow().id !== 'desk-workstation') ids.push('env.GEOMETRY');
+  return ids;
+}
+// how far the limits are confirmed, as a level per check: tool guidance values are the tool's own
+function limLevels() {
+  const n = {};
+  for (const c of CHECKS) { const s = limSource(c.id) || {}; const l = s.from === 'std' ? HFE_SOURCES.fromVerified(s.verified) : 'own'; n[l] = (n[l] || 0) + 1; }
+  return n;
+}
+function srcSummary() {
+  const n = limLevels(), L = HFE_SOURCES.LEVELS;
+  const lim = Object.entries(n).map(([k, v]) => `${v} ${(L[k] ? L[k].word : k).toLowerCase()}`).join(', ');
+  return `methods and data: ${HFE_SOURCES.summary(srcInUse())}; limits: ${lim} (Help, Sources and credits)`;
+}
+function renderSources(focus = []) {
+  srcRegister();
+  const F = new Set(focus), L = HFE_SOURCES.LEVELS, V = HFE_SOURCES.VALIDATION, VS = HFE_SOURCES.VSTATUS;
+  let h = `<p class="help" style="margin-top:0">Every source the tool rests on, how far each was checked, and who made the models and data it uses. Statements in the panels marked <b>†</b> point here.</p>`;
+  h += '<h3>Validation</h3><table><tr><th>Method</th><th>Status</th><th>What was done</th></tr>';
+  const VN = { posture: 'Posture', accommodation: 'Accommodation', rula: 'RULA', reba: 'REBA', niosh: 'NIOSH lifting equation', strength: 'Shoulder and elbow strength', heat: 'Heat strain (PHS)', pose: 'Pose from photo', vision: 'Vision plots' };
+  for (const [k, v] of Object.entries(V)) h += `<tr><td>${esc(VN[k] || k)}</td><td>${lvlChip(v.status, VS[v.status])}</td><td class="t">${esc(v.text)}</td></tr>`;
+  h += '</table><h3>Sources</h3><div class="src-legend">' + Object.entries(L).map(([k, l]) => `<span title="${esc(l.long)}">${lvlChip(k, l.word)}</span>`).join('') + '</div>';
+  h += '<table><tr><th>Used for</th><th>Checked</th><th>Source</th></tr>';
+  const rows = Object.keys(HFE_SOURCES.REGISTER).map(id => HFE_SOURCES.get(id)).sort((a, b) => (F.has(b.id) - F.has(a.id)) || a.level.rank - b.level.rank);
+  for (const r of rows) h += `<tr data-id="${esc(r.id)}"${F.has(r.id) ? ' class="hit"' : ''}><td>${esc(r.use)}</td><td>${lvlChip(r.checked, r.level.word)}</td><td class="t">${esc(r.text)}</td></tr>`;
+  h += '</table>';
+  const P = HFE_STANDARDS.get(S.standard), n = limLevels();
+  h += `<h3>Limits: ${esc(P.name)}</h3><p class="help">${Object.entries(n).map(([k, v]) => `${v} ${esc((L[k] ? L[k].word : k).toLowerCase())}`).join(', ')}. Each limit's clause is in Limits.</p>`;
+  const E = envNow();
+  if ((E.sources || []).length) h += `<h3>This environment: ${esc(E.name)}</h3><ul>${E.sources.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${E.reqs ? `<p class="help">Requirements: ${esc(E.reqs.join(', '))}.</p>` : ''}`;
+  if (RAW.credit) h += `<p class="help">Data: ${esc(RAW.credit)}</p>`;
+  h += '<h3>Credits</h3><table><tr><th>What</th><th>Who</th><th>Licence</th><th>Used for</th></tr>';
+  for (const c of HFE_SOURCES.credits()) h += `<tr><td>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.what)}</a>` : esc(c.what)}</td><td class="t">${esc(c.who)}</td><td class="t">${esc(c.licence)}</td><td class="t">${esc(c.use || c.group)}</td></tr>`;
+  h += '</table><p class="help">The full record of every dataset and model, with files, hashes and permissions, is docs/DATA.md in the source.</p>';
+  $('#srcs-body').innerHTML = h;
+}
+function openSources(focus = []) {
+  renderSources(focus); $('#srcs').hidden = false; $('#srcs-close').focus();
+  const hit = $('#srcs-body tr.hit'); if (hit) hit.scrollIntoView({ block: 'nearest' }); else $('#srcs-body').scrollTop = 0;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.src-mark'); if (!b) return; e.preventDefault(); e.stopPropagation(); openSources(b.dataset.src.split(' ')); });
 const solverName = W => (bodySeated(W) ? 'Whole body with joint limits (beta)' : 'Classic seated') + (W.rom === 'nasa' ? ', NASA-STD-3001 joint ranges' : '');
 function subjectText() {
   const P = POPS[S.pop], M = currentManikin().vals;
@@ -12599,7 +12850,7 @@ function stampInfo() {
   const P = POPS[S.pop];
   return { tool: TOOL.name, build: TOOL.build, title: S.project.title, inputsHash: projectNow(null).inputsHash,
     dataset: P.label + (P.rec && P.rec.file ? `, ${P.rec.file}` : ''), datasetHash: P.rec && P.rec.sha256, subject: subjectText(), kit: kitText(),
-    solver: solverName(S.ws), validation: VALIDATION, marking: S.project.marking, when: new Date(),
+    solver: solverName(S.ws), validation: VALIDATION, sources: srcSummary(), marking: S.project.marking, when: new Date(),
     standard: HFE_STANDARDS.stampText(S.standard, CHECKS, S.lim), standardShort: HFE_STANDARDS.get(S.standard).short };
 }
 const stampRows = () => HFE_EVIDENCE.stamp(stampInfo());
@@ -17316,7 +17567,7 @@ function renderPopa() {
   let h = `<div class="popa-bar"><span class="help">Run ${esc(R.when.toLocaleString('en-GB'))} · ${G.reduce((a, g) => a + g.n, 0).toLocaleString()} people</span><span class="tb-spacer"></span>
     <button class="btn small" id="popa-csv">Save summary CSV</button><button class="btn small" id="popa-subj">Save per-person CSV</button><button class="btn small" id="popa-json" title="The setup, limits and run settings, to reproduce this run">Save run file</button>
     <button class="btn small" id="popa-base">${hasBase ? 'Clear baseline' : 'Keep as baseline'}</button></div>`;
-  h += `<p class="popa-val">Not validated. Posture comes from the geometric rules in About this model, not a validated posture-prediction model. Intervals cover sampling only. ${esc(G.map(g => g.src).filter((v, i, a) => a.indexOf(v) === i).join(', '))} reflects its own survey population.</p>`;
+  h += `<p class="popa-val">Not validated${srcMark(['tool.GEOMETRY', 'tool.LIMITS', 'data.ANSUR2'], 'accommodation')}</p>`;
   if (hasBase) h += `<p class="help">Δ columns compare with the baseline run of ${esc(POPA.base.when.toLocaleString('en-GB'))}, in percentage points of people not red.</p>`;
   // headline
   h += '<div class="popa-tiles">' + G.map(g => {
@@ -17673,7 +17924,7 @@ function renderPmap() {
   const line = R.opt.path === 'line';
   const at = c => (line ? `${c.geo.side ? fmt(Math.abs(c.geo.side)) + ' mm to the ' + (c.geo.side > 0 ? 'right' : 'left') : 'as set'}, ${fmt(c.geo.az)}° from ahead` : `${fmt(c.geo.az)}° ${c.geo.az > 0.5 ? 'right' : c.geo.az < -0.5 ? 'left' : 'ahead'}`) + `, bottom ${fmt(c.geo.bottom)} mm above the desk`;
   let h = `<div class="popa-bar"><span class="help">Run ${esc(R.when.toLocaleString('en-GB'))} · Screen ${R.screen + 1}${R.nScreens > 1 && R.screen === R.primary ? ' (main)' : ''} · ${R.groups.reduce((a, g) => a + g.n, 0).toLocaleString()} people · ${R.cells.length} positions</span><span class="tb-spacer"></span><button class="btn small" id="pmap-csv">Save map CSV</button></div>`;
-  h += `<p class="popa-val">Not validated. Posture comes from the geometric rules in About this model, not a validated posture-prediction model. Intervals cover sampling only.</p>`;
+  h += `<p class="popa-val">Not validated${srcMark(['tool.GEOMETRY', 'tool.LIMITS'], 'accommodation')}</p>`;
   if (pmapStale(R)) h += `<p class="cmp-warn">The workstation, limits or kit have changed since this map was run. Run it again to bring it up to date.</p>`;
   h += `<div class="popa-tiles"><div class="popa-tile"><div class="t">Where it is now</div><div class="big">${fmt(R.cur.p, 1)} %</div><div class="help">accommodated (${esc(who)}), 95 % CI ${ciTxt(R.cur.ci)}<br>${fmt(R.cur.green, 1)} % all green</div></div>`;
   h += `<div class="popa-tile"><div class="t">Best position</div><div class="big">${best ? fmt(best.p, 1) + ' %' : '—'}</div><div class="help">${best ? esc(at(best)) : ''}</div></div>`;
@@ -17893,11 +18144,6 @@ const HAIR_COLOURS = [['#0f0c0b', 'Black'], ['#2b1d15', 'Dark brown'], ['#4a3020
 const LOOK_SECTIONS = [['hair', 'Hair'], ['brows', 'Eyebrows'], ['lashes', 'Eyelashes'], ['beard', 'Facial hair'], ['eyewear', 'Eyewear'], ['headset', 'Headset'], ['headwear', 'Headwear'], ['mask', 'Face masks']];
 const LOOK_OPEN = new Set(['skin', 'eyes', 'hair']);
 const NONE_ICON = '<svg class="i" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8 11.8 4.2"/></svg>';
-function lookCredits() {
-  const out = [];
-  for (const [k] of LOOK_SECTIONS) { const a = LOOKS[k].find(x => x.id === S.look[k]); if (a) out.push(`"${esc(a.name)}" by ${esc(a.author)} (${esc(a.licence)}), <a href="${esc(a.url)}" target="_blank" rel="noopener">MakeHuman community</a>`); }
-  return out.length ? 'Assets adapted from the MakeHuman community asset packs: ' + out.join('; ') + '.' : 'No appearance assets in use.';
-}
 function swatchRow(key, list, cur, opt = {}) {
   let h = `<div class="swatches" role="group" aria-label="${opt.label}">`;
   if (opt.none) h += `<button class="swatch none" data-lk="${key}" data-v="" aria-pressed="${!cur}" title="${opt.none}" aria-label="${opt.none}"></button>`;
@@ -17924,7 +18170,6 @@ function renderLook() {
     h += pnl(k, title, b, cur ? cur.name : `${LOOKS[k].length}`);
   }
   if (!h) h = `<p class="help">Nothing matches “${esc(q)}”.</p>`;
-  h += pnl('credits', 'Credits and licences', `<p class="help">${lookCredits()}</p>`);
   const el = $('#look-panels'); if (el) el.innerHTML = h;
 }
 function setLook(k, v) {
@@ -17982,7 +18227,7 @@ function initEnv() {
 function renderEnvPanel() {
   const E = envNow(), role = envRole(E), list = a => a && a.length ? `<ul class="env-list">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   $('#env-name').textContent = E.name + (E.roles.length > 1 ? ` (${shortRole(role).toLowerCase()})` : '');
-  $('#env-cur').innerHTML = `<div class="t">${esc(E.name)}<span class="env-badge ${E.status}">${ENV_STATUS[E.status]}</span></div><span class="help" style="margin:0">${esc(E.family)}</span><p class="help">${esc(E.summary)}</p>`;
+  $('#env-cur').innerHTML = `<div class="t">${esc(E.name)}<span class="env-badge ${E.status}">${ENV_STATUS[E.status]}</span></div><span class="help" style="margin:0">${esc(E.family)}</span><p class="help">${esc(E.summary)}${srcMark(E.id === 'desk-workstation' ? ['tool.GEOMETRY'] : ['env.GEOMETRY'], 'env')}</p>`;
   $('#env-role-pnl').hidden = E.roles.length < 2;
   $('#env-role').innerHTML = selOpts(E.roles.map(r => [r.id, r.name]), role.id);
   const P = E.params || [];
@@ -17991,8 +18236,7 @@ function renderEnvPanel() {
   const C = E.checks || {};
   $('#env-checks').innerHTML = `<p class="help">Assessed now: ${esc((C.now || []).join(', ').toLowerCase() || 'none')}.</p>` +
     (C.planned && C.planned.length ? `<p class="help" style="margin-bottom:0">Planned for this environment:</p>${list(C.planned)}` : '');
-  $('#env-sources').innerHTML = list(E.sources) + (E.reqs ? `<p class="help">Requirements: ${esc(E.reqs.join(', '))}.</p>` : '') +
-    (E.status === 'preview' ? '<p class="help">Preview: the geometry is generic and illustrative, built from public dimensions only, and the environment-specific checks are still to come.</p>' : '');
+
 }
 // The library: a list down the left (picture, name, one line), the selected environment large on the right with its
 // description and seats, and the planned ones folded into one line. Click selects, double-click or Enter loads.
@@ -18164,7 +18408,6 @@ function buildEnv(G, W) {
 
 /* ---------------- theme ---------------- */
 if (RAW.extra && Object.keys(RAW.extra).some(k => k.startsWith('uk'))) $('#uk-note').hidden = false;
-$('#data-credit').textContent = 'Data: ' + (RAW.credit ? RAW.credit + ' ' : '') + 'ANSUR II public working databases (2012 US Army survey, released 2017).';
 function syncThemeButtons() { const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; $('#th-light').setAttribute('aria-pressed', t === 'light'); $('#th-dark').setAttribute('aria-pressed', t === 'dark'); }
 function setTheme(t) { try { localStorage.setItem('swf-theme', t); } catch {} document.documentElement.setAttribute('data-theme', t); }
 function onTheme() { syncThemeButtons(); makeMats(); makeCube(); update(); }
@@ -18433,6 +18676,7 @@ function shellAct(act) {
   else if (act === 'fs') { if (document.fullscreenElement || document.webkitFullscreenElement) FS.exit(); else goFullScreen(); }
   else if (act === 'hmi-clear') HMI3D.clear();
   else if (act === 'hmi-builder') { const u = /(^|\.)hfe-lab\.dev$|\.github\.io$/.test(location.hostname) ? '/hmi/' : 'https://hfe-lab.dev/hmi/'; window.open(u, 'hfe-hmi'); }
+  else if (act === 'sources') openSources();
   else if (act === 'about' || act === 'keys') { $('#about').hidden = false; if (act === 'keys') $('#keys-list').scrollIntoView({ block: 'nearest' }); $('#about-close').focus(); }
 }
 // the checks live in the Analysis pop-out pane, launched from the ribbon (or the status bar summary)
@@ -18546,6 +18790,8 @@ function bindShell() {
   try { const v = JSON.parse(localStorage.getItem('swf-split') || 'null'); if (v && v.w) document.documentElement.style.setProperty('--props-w', v.w); } catch { /* storage blocked */ }
   // about
   $('#about-close').onclick = () => { $('#about').hidden = true; };
+  $('#srcs-close').onclick = () => { $('#srcs').hidden = true; };
+  $('#srcs').addEventListener('click', e => { if (e.target.id === 'srcs') $('#srcs').hidden = true; });
   $('#about').addEventListener('click', e => { if (e.target.id === 'about') $('#about').hidden = true; });
   // full screen
   $('#fs-btn').onclick = () => { if (FS.api()) FS.exit(); else goFullScreen(); };
@@ -18559,6 +18805,7 @@ function bindShell() {
     if (!$('#ana').hidden && !$('.modal:not([hidden])') && !$('.menu-pop:not([hidden])')) showAnalysis(false);   // Esc closes the pane when nothing else is open
     closeMenus();
     if (!$('#about').hidden) $('#about').hidden = true;
+    if (!$('#srcs').hidden) $('#srcs').hidden = true;
     if (!$('#envlib').hidden && !envBootPending) closeEnvLib();
     if (!$('#fs-gate').hidden) $('#fs-skip').click();
   });

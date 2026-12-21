@@ -28,7 +28,7 @@
 #hfe-splash.hs-out{opacity:0;pointer-events:none}
 #hfe-splash .hs-card{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:24px;max-width:420px}
 #hfe-splash svg{width:76px;height:76px;border-radius:17px;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 8px 28px rgba(0,0,0,.5)}
-#hfe-splash .hs-cog{transform-origin:16px 16px;animation:hs-spin 6s linear infinite}
+#hfe-splash .hs-liq{transform-origin:16px 25.2px;animation:hs-fill 2.4s ease-in-out infinite alternate}  /* the beaker fills and empties a little */
 #hfe-splash .hs-lab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin-top:6px}
 #hfe-splash .hs-tool{font-size:24px;font-weight:600;letter-spacing:-.01em}
 #hfe-splash .hs-bar{position:relative;width:220px;height:3px;border-radius:2px;background:rgba(233,236,239,.16);overflow:hidden;margin-top:8px}
@@ -38,14 +38,14 @@
 #hfe-splash .hs-err{display:none;font-size:13px;color:#ff7a98;max-width:380px}
 #hfe-splash.hs-failed .hs-err{display:block}#hfe-splash.hs-failed .hs-bar{display:none}
 #hfe-splash .hs-err button{margin-top:10px;font:inherit;padding:5px 12px;border-radius:4px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
-@media (prefers-reduced-motion:reduce){#hfe-splash .hs-cog,#hfe-splash .hs-bar i{animation-duration:0s;animation-iteration-count:0}#hfe-splash .hs-bar i{left:30%}}
+@media (prefers-reduced-motion:reduce){#hfe-splash .hs-liq,#hfe-splash .hs-bar i{animation-duration:0s;animation-iteration-count:0}#hfe-splash .hs-bar i{left:30%}}
 </style>
 <div class="hs-card">
 <svg viewBox="0 0 32 32" aria-hidden="true">
   <rect width="32" height="32" rx="7" fill="#2b3440"/>
-  <path class="hs-cog" d="M14.19 4.54L14.59 2.07L17.41 2.07L17.81 4.54L21.27 5.66L23.05 3.91L25.32 5.56L24.20 7.80L26.34 10.73L28.81 10.36L29.68 13.03L27.46 14.19L27.46 17.81L29.68 18.97L28.81 21.64L26.34 21.27L24.20 24.20L25.32 26.44L23.05 28.09L21.27 26.34L17.81 27.46L17.41 29.93L14.59 29.93L14.19 27.46L10.73 26.34L8.95 28.09L6.68 26.44L7.80 24.20L5.66 21.27L3.19 21.64L2.32 18.97L4.54 17.81L4.54 14.19L2.32 13.03L3.19 10.36L5.66 10.73L7.80 7.80L6.68 5.56L8.95 3.91L10.73 5.66ZM25.40 16.00a9.4 9.4 0 1 0 -18.80 0a9.4 9.4 0 1 0 18.80 0Z" fill="#fff" fill-rule="evenodd" opacity=".85"/>
-  <circle cx="16" cy="12.6" r="3.1" fill="#fff"/>
-  <path d="M10.4 23.2a5.6 5.6 0 0 1 11.2 0Z" fill="#fff"/>
+  <path d="M8.2 6.2h15.6M10 6.6v17a2.6 2.6 0 0 0 2.6 2.6h6.8a2.6 2.6 0 0 0 2.6-2.6v-17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11.6 10h3M11.6 13h2" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>
+  <path class="hs-liq" d="M11 16h10v7.6a1.6 1.6 0 0 1-1.6 1.6h-6.8a1.6 1.6 0 0 1-1.6-1.6Z" fill="#ffa94d"/>
 </svg>
 <div class="hs-lab">HFE Lab</div>
 <div class="hs-tool">Bowtie</div>
@@ -58,6 +58,7 @@
 /* kept when the splash goes: the busy indicator and the animations both use */
 @keyframes hs-slide{0%{left:-40%}100%{left:100%}}
 @keyframes hs-spin{to{transform:rotate(360deg)}}
+@keyframes hs-fill{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
 /* above the status bar and the Workspace display bar (PR #72) */
 #hfe-busy{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;
   border-radius:16px;background:rgba(28,37,48,.92);color:#fff;font:12.5px "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);pointer-events:none}
@@ -525,7 +526,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.bowtie.json</span><span id="sb-p"></span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build e7a3b1a0c545</span></footer>
+  <footer class="status"><span id="sb-file">untitled.bowtie.json</span><span id="sb-p"></span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build e63984e7c794</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -727,7 +728,8 @@ const HFE_EVIDENCE = (() => {
 
   /* The stamp every output carries, as [label, value] rows. `info` fields: tool, build, title, inputsHash, dataset,
      datasetHash, subject, kit, solver, standard (the standards profile and how much of it is confirmed; its short name in
-     standardShort, for the one-line stamp), validation, marking, when (Date or ISO string). */
+     standardShort, for the one-line stamp), validation, sources (how far the sources behind the output were checked,
+     core/sources.js), marking, when (Date or ISO string). */
   function stamp(info) {
     const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
     const rows = [
@@ -739,6 +741,7 @@ const HFE_EVIDENCE = (() => {
       ['Posture solver', info.solver || 'Not recorded'],
       ...(info.standard ? [['Checked against', info.standard]] : []),
       ['Validation status', info.validation || 'Not validated'],
+      ...(info.sources ? [['Sources', info.sources]] : []),
       ['Protective marking', info.marking || 'Not set'],
       ['Generated', when]];
     return rows;
@@ -3302,7 +3305,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'e7a3b1a0c545';
+const BUILD = 'e63984e7c794';
 const B = HFE_BOWTIE, HT = HFE_HTA, HQ = HFE_HEART;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

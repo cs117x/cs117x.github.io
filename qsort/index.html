@@ -28,7 +28,7 @@
 #hfe-splash.hs-out{opacity:0;pointer-events:none}
 #hfe-splash .hs-card{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:24px;max-width:420px}
 #hfe-splash svg{width:76px;height:76px;border-radius:17px;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 8px 28px rgba(0,0,0,.5)}
-#hfe-splash .hs-cog{transform-origin:16px 16px;animation:hs-spin 6s linear infinite}
+#hfe-splash .hs-liq{transform-origin:16px 25.2px;animation:hs-fill 2.4s ease-in-out infinite alternate}  /* the beaker fills and empties a little */
 #hfe-splash .hs-lab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin-top:6px}
 #hfe-splash .hs-tool{font-size:24px;font-weight:600;letter-spacing:-.01em}
 #hfe-splash .hs-bar{position:relative;width:220px;height:3px;border-radius:2px;background:rgba(233,236,239,.16);overflow:hidden;margin-top:8px}
@@ -38,14 +38,14 @@
 #hfe-splash .hs-err{display:none;font-size:13px;color:#ff7a98;max-width:380px}
 #hfe-splash.hs-failed .hs-err{display:block}#hfe-splash.hs-failed .hs-bar{display:none}
 #hfe-splash .hs-err button{margin-top:10px;font:inherit;padding:5px 12px;border-radius:4px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
-@media (prefers-reduced-motion:reduce){#hfe-splash .hs-cog,#hfe-splash .hs-bar i{animation-duration:0s;animation-iteration-count:0}#hfe-splash .hs-bar i{left:30%}}
+@media (prefers-reduced-motion:reduce){#hfe-splash .hs-liq,#hfe-splash .hs-bar i{animation-duration:0s;animation-iteration-count:0}#hfe-splash .hs-bar i{left:30%}}
 </style>
 <div class="hs-card">
 <svg viewBox="0 0 32 32" aria-hidden="true">
   <rect width="32" height="32" rx="7" fill="#2b3440"/>
-  <path class="hs-cog" d="M14.19 4.54L14.59 2.07L17.41 2.07L17.81 4.54L21.27 5.66L23.05 3.91L25.32 5.56L24.20 7.80L26.34 10.73L28.81 10.36L29.68 13.03L27.46 14.19L27.46 17.81L29.68 18.97L28.81 21.64L26.34 21.27L24.20 24.20L25.32 26.44L23.05 28.09L21.27 26.34L17.81 27.46L17.41 29.93L14.59 29.93L14.19 27.46L10.73 26.34L8.95 28.09L6.68 26.44L7.80 24.20L5.66 21.27L3.19 21.64L2.32 18.97L4.54 17.81L4.54 14.19L2.32 13.03L3.19 10.36L5.66 10.73L7.80 7.80L6.68 5.56L8.95 3.91L10.73 5.66ZM25.40 16.00a9.4 9.4 0 1 0 -18.80 0a9.4 9.4 0 1 0 18.80 0Z" fill="#fff" fill-rule="evenodd" opacity=".85"/>
-  <circle cx="16" cy="12.6" r="3.1" fill="#fff"/>
-  <path d="M10.4 23.2a5.6 5.6 0 0 1 11.2 0Z" fill="#fff"/>
+  <path d="M8.2 6.2h15.6M10 6.6v17a2.6 2.6 0 0 0 2.6 2.6h6.8a2.6 2.6 0 0 0 2.6-2.6v-17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11.6 10h3M11.6 13h2" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>
+  <path class="hs-liq" d="M11 16h10v7.6a1.6 1.6 0 0 1-1.6 1.6h-6.8a1.6 1.6 0 0 1-1.6-1.6Z" fill="#ffa94d"/>
 </svg>
 <div class="hs-lab">HFE Lab</div>
 <div class="hs-tool">Q-Sort</div>
@@ -58,6 +58,7 @@
 /* kept when the splash goes: the busy indicator and the animations both use */
 @keyframes hs-slide{0%{left:-40%}100%{left:100%}}
 @keyframes hs-spin{to{transform:rotate(360deg)}}
+@keyframes hs-fill{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
 /* above the status bar and the Workspace display bar (PR #72) */
 #hfe-busy{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;
   border-radius:16px;background:rgba(28,37,48,.92);color:#fff;font:12.5px "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);pointer-events:none}
@@ -603,7 +604,7 @@ body.kiosk .main{grid-template-columns:1fr}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.qsort.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 015429836b9e</span></footer>
+  <footer class="status"><span id="sb-file">untitled.qsort.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 7a977f1cf7d5</span></footer>
 </div>
 <div class="take" id="take" hidden></div>
 <button class="btn kexit" id="kexit" hidden title="Facilitator: leave the hand-over screen">Exit hand-over</button>
@@ -813,7 +814,8 @@ const HFE_EVIDENCE = (() => {
 
   /* The stamp every output carries, as [label, value] rows. `info` fields: tool, build, title, inputsHash, dataset,
      datasetHash, subject, kit, solver, standard (the standards profile and how much of it is confirmed; its short name in
-     standardShort, for the one-line stamp), validation, marking, when (Date or ISO string). */
+     standardShort, for the one-line stamp), validation, sources (how far the sources behind the output were checked,
+     core/sources.js), marking, when (Date or ISO string). */
   function stamp(info) {
     const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
     const rows = [
@@ -825,6 +827,7 @@ const HFE_EVIDENCE = (() => {
       ['Posture solver', info.solver || 'Not recorded'],
       ...(info.standard ? [['Checked against', info.standard]] : []),
       ['Validation status', info.validation || 'Not validated'],
+      ...(info.sources ? [['Sources', info.sources]] : []),
       ['Protective marking', info.marking || 'Not set'],
       ['Generated', when]];
     return rows;
@@ -3551,7 +3554,7 @@ const HFE_GUIDE = (() => {
 })();
 
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
-const BUILD = '015429836b9e', Q = HFE_QSORT;
+const BUILD = '7a977f1cf7d5', Q = HFE_QSORT;
 const WS_URL = (document.querySelector('meta[name="hfe-workspace"]') || {}).content || 'https://hfe-lab.dev/workspace/';
 const SYSML_URL = (document.querySelector('meta[name="hfe-sysml"]') || {}).content || 'https://hfe-lab.dev/sysml/';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
