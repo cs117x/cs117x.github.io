@@ -3726,6 +3726,241 @@ const HFE_SOURCES = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SOURCES;
 
+/* ---------------- checks as data (CHK-02) ----------------
+   Workspace Visualiser's checks: what each one measures, its default limits, the sources behind it and why it matters, and
+   the rules that rate a measured value and decide which checks apply. Shared by applications: no DOM, no three.js,
+   unit-tested in Node by tests/checks.test.js. Inlined into the tool by tools/build.py (`__CHECKS__`); the SysML v2 Editor
+   gets the id, group, name and unit of each (its own `__CHECKS__`).
+
+   A check: { id, group, name, unit, g, a, arm?, measure, explain, src }
+     g, a     the tool's guidance limits, green and amber, [low, high] with null for an open end (the Tool guidance
+              standards profile; core/standards.js gives a standard's limits instead)
+     arm      measured for each arm; rated by the worse side
+     measure  how the value is worked out, in a sentence
+     explain  why it matters, in a sentence: the fixed part of each row's note (the page adds what this posture shows)
+     src      source register ids (core/sources.js) behind the measure and the limits; tests/checks.test.js fails if one is
+              not in the register
+
+   The measured values come from the page's posture solve (`R`), until that moves into a core module of its own (PLT-04).
+   `rows(R, ctx, lim)` turns them into the rows every output shows; `rerate(rows, lim)` rates saved values again against
+   other limits, headless. */
+const HFE_CHECKS = (() => {
+  const LIM = 'tool.LIMITS', GEO = 'tool.GEOMETRY';
+  const CHECKS = [
+    { id: 'viewDist', group: 'Vision', name: 'Viewing distance, eye to screen centre', unit: 'mm', g: [500, 800], a: [400, 1000],
+      measure: 'Straight-line distance from the midpoint between the eyes to the centre of the screen.',
+      explain: 'Too near tires the eyes in focusing and turning in; too far makes text small.', src: [GEO, LIM] },
+    { id: 'losCentre', group: 'Vision', name: 'Line of sight to screen centre, below horizontal', unit: '°', g: [5, 25], a: [0, 35],
+      measure: 'Angle of the line from the eyes to the screen centre below the horizontal.',
+      explain: 'The eyes rest looking somewhat down; a screen above eye level tips the head back.', src: [GEO, LIM, 'vision.EYE'] },
+    { id: 'gazeH', group: 'Vision', name: 'Horizontal gaze angle to screen centre (+ right)', unit: '°', g: [-20, 20], a: [-35, 35],
+      measure: 'Angle in plan between straight ahead and the line from the eyes to the screen centre, positive to the right.',
+      explain: 'Beyond easy eye rotation the head and neck turn for every look at the screen.', src: [GEO, LIM, 'vision.EYE'] },
+    { id: 'topVsEye', group: 'Vision', name: 'Top of screen relative to eye height', unit: 'mm', g: [-150, 0], a: [-250, 50],
+      measure: 'Height of the top edge of the screen less the seated eye height.',
+      explain: 'A screen top above the eyes makes the user tilt the head back to read its upper part.', src: [GEO, LIM] },
+    { id: 'losNormal', group: 'Vision', name: 'Line of sight off the screen normal', unit: '°', g: [0, 15], a: [0, 30],
+      measure: 'Angle between the line of sight to the screen centre and the line square to the screen face.',
+      explain: 'Viewed obliquely a screen loses contrast and its image is foreshortened.', src: [GEO, LIM] },
+    { id: 'arrayEdge', group: 'Vision', name: 'Outermost screen edge, horizontal angle', unit: '°', g: [0, 35], a: [0, 60],
+      measure: 'Largest angle in plan from straight ahead to the outer edge of any screen.',
+      explain: 'Screens beyond comfortable eye-and-head rotation are read with the trunk turned.', src: [GEO, LIM, 'vision.EYE'] },
+    { id: 'headIncl', group: 'Head and neck', name: 'Head inclination, forward of upright', unit: '°', g: [-5, 20], a: [-10, 30],
+      measure: 'Angle of the head forward of upright, set by the gaze to the main screen or by hand.',
+      explain: 'A head held well forward loads the neck muscles for as long as the posture lasts.', src: [GEO, LIM] },
+    { id: 'neckFlex', group: 'Head and neck', name: 'Neck flexion relative to trunk', unit: '°', g: [0, 25], a: [-5, 40],
+      measure: 'Angle of the head and neck forward of the trunk.',
+      explain: 'Sustained neck flexion is linked with neck pain in screen work.', src: [GEO, LIM] },
+    { id: 'elbow', group: 'Upper limb', name: 'Elbow angle, included', unit: '°', g: [90, 110], a: [80, 125], arm: true,
+      measure: 'Included angle between the upper arm and the forearm, each arm.',
+      explain: 'Near a right angle the forearm lies level with the upper arm hanging relaxed.', src: [GEO, LIM] },
+    { id: 'shFlex', group: 'Upper limb', name: 'Shoulder flexion', unit: '°', g: [-5, 20], a: [-15, 40], arm: true,
+      measure: 'Angle of the upper arm forward of the trunk line, each arm.',
+      explain: 'An arm held forward is held up by the shoulder muscles.', src: [GEO, LIM] },
+    { id: 'shAbd', group: 'Upper limb', name: 'Shoulder abduction', unit: '°', g: [-10, 20], a: [-15, 30], arm: true,
+      measure: 'Angle of the upper arm out to the side of the trunk line, each arm.',
+      explain: 'An arm held out to the side is held up by the shoulder muscles.', src: [GEO, LIM] },
+    { id: 'wrist', group: 'Upper limb', name: 'Wrist extension, implied (− is flexion)', unit: '°', g: [-10, 15], a: [-20, 25], arm: true,
+      measure: 'Bend of the hand on the forearm needed to meet the device, positive for extension, each arm.',
+      explain: 'A bent wrist under load is a risk factor for wrist and forearm disorders.', src: [GEO, LIM] },
+    { id: 'homeVsElbow', group: 'Upper limb', name: 'Home row relative to seated elbow height', unit: 'mm', g: [-50, 10], a: [-100, 40],
+      measure: 'Height of the keyboard home row less the seated elbow height.',
+      explain: 'A keyboard above the elbow lifts the shoulders and bends the wrists back.', src: [GEO, LIM] },
+    { id: 'reach', group: 'Upper limb', name: 'Reach shortfall to the hand’s device', unit: 'mm', g: [null, 0], a: [null, 25], arm: true,
+      measure: 'How far each hand falls short of its device with the arm as extended as the solve allows.',
+      explain: 'A device out of reach makes the user lean or stretch for every use.', src: [GEO, LIM] },
+    // one row per control of the panel from the Panel Builder (PNL-09): pnlReach#<control id>
+    { id: 'pnlReach', group: 'Upper limb', name: 'Reach shortfall to a panel control', unit: 'mm', g: [null, 0], a: [null, 25],
+      measure: 'Distance from the nearer shoulder to the point the hand touches, less the straight-arm reach to it.',
+      explain: 'A control out of straight-arm reach makes the user lean, unstrap or stand.', src: [GEO, LIM] },
+    { id: 'recline', group: 'Trunk and seat', name: 'Trunk recline, hip–shoulder line from vertical', unit: '°', g: [0, 20], a: [-10, 30],
+      measure: 'Angle of the line from the hip joint to the shoulder joint behind vertical.',
+      explain: 'A trunk leaning forward of the backrest is unsupported and held by the back muscles.', src: [GEO, LIM] },
+    { id: 'hip', group: 'Trunk and seat', name: 'Trunk–thigh angle', unit: '°', g: [95, 125], a: [85, 135],
+      measure: 'Included angle between the trunk line and the thigh.',
+      explain: 'A closed trunk–thigh angle flattens the lower back.', src: [GEO, LIM] },
+    { id: 'seatDepth', group: 'Trunk and seat', name: 'Clearance between seat front and back of knee', unit: 'mm', g: [50, null], a: [0, null],
+      measure: 'Buttock–popliteal length less the seat depth, from where the pelvis sits against the backrest.',
+      explain: 'A seat deeper than the thigh presses behind the knee or stops the user sitting back.', src: [GEO, LIM, 'data.ANSUR2'] },
+    { id: 'seatWidth', group: 'Trunk and seat', name: 'Seat width minus hip breadth', unit: 'mm', g: [25, null], a: [0, null],
+      measure: 'Seat width less the seated hip breadth.',
+      explain: 'Hips wider than the seat are pinched by its edges or armrests.', src: [GEO, LIM, 'data.ANSUR2'] },
+    { id: 'abdomen', group: 'Trunk and seat', name: 'Abdomen to desk edge', unit: 'mm', g: [50, 300], a: [0, 400],
+      measure: 'Horizontal gap from the front of the abdomen to the desk edge.',
+      explain: 'Too close and the body meets the desk; too far and the user leans to work.', src: [GEO, LIM] },
+    { id: 'armrest', group: 'Trunk and seat', name: 'Armrest height relative to elbow rest height', unit: 'mm', g: [-40, 0], a: [-80, 30],
+      measure: 'Armrest height above the seat less the seated elbow rest height.',
+      explain: 'Armrests above the elbows push the shoulders up.', src: [GEO, LIM, 'data.ANSUR2'] },
+    { id: 'knee', group: 'Lower limb', name: 'Knee angle, included', unit: '°', g: [90, 120], a: [75, 135],
+      measure: 'Included angle between the thigh and the lower leg.',
+      explain: 'Knees bent tight or held straight are hard to keep for long.', src: [GEO, LIM] },
+    { id: 'seatPop', group: 'Lower limb', name: 'Seat height relative to popliteal height + shoe + footrest', unit: 'mm', g: [-50, 0], a: [-90, 20],
+      measure: 'Seat height less the popliteal height plus shoe and footrest heights.',
+      explain: 'A seat too high leaves the feet hanging; too low raises the knees and takes support from the thighs.', src: [GEO, LIM, 'data.ANSUR2'] },
+    { id: 'thigh', group: 'Lower limb', name: 'Thigh clearance under desk', unit: 'mm', g: [25, null], a: [0, null],
+      measure: 'Height of the desk underside less the top of the thighs and the clothing over them.',
+      explain: 'Thighs that meet the desk underside stop the user drawing in to the desk.', src: [GEO, LIM] },
+    { id: 'legroom', group: 'Lower limb', name: 'Knee clearance to legroom limit', unit: 'mm', g: [50, null], a: [0, null],
+      measure: 'Depth of the legroom less the forward reach of the knees.',
+      explain: 'Knees that meet the modesty panel or leg frame push the user back from the desk.', src: [GEO, LIM] },
+    { id: 'seatRange', group: 'Furniture', name: 'Seat height outside the chair\u2019s adjustment range', unit: 'mm', g: [null, 0], a: [null, 0],
+      measure: 'How far the seat height this person needs lies outside the chair’s adjustment range.',
+      explain: 'A setting the chair cannot reach cannot be used.', src: [GEO, LIM] },
+    { id: 'deskRange', group: 'Furniture', name: 'Desk height outside its adjustment range', unit: 'mm', g: [null, 0], a: [null, 0],
+      measure: 'How far the desk height this person needs lies outside the desk’s adjustment range.',
+      explain: 'A setting the desk cannot reach cannot be used.', src: [GEO, LIM] },
+    { id: 'headrest', group: 'Furniture', name: 'Headrest centre relative to the back of the head', unit: 'mm', g: [-40, 40], a: [-80, 80],
+      measure: 'Height of the headrest centre less the height of the back of the head.',
+      explain: 'A headrest off the back of the head does not support it.', src: [GEO, LIM] },
+    { id: 'depthRange', group: 'Furniture', name: 'Seat depth outside the chair\u2019s adjustment range', unit: 'mm', g: [null, 0], a: [null, 0],
+      measure: 'How far the seat depth this person needs lies outside the chair’s adjustment range.',
+      explain: 'A setting the chair cannot reach cannot be used.', src: [GEO, LIM] },
+    { id: 'lumbarRange', group: 'Furniture', name: 'Backrest lumbar support height outside the chair\u2019s range', unit: 'mm', g: [null, 0], a: [null, 0],
+      measure: 'How far the lumbar support height this person needs lies outside the chair’s range.',
+      explain: 'Lumbar support off the small of the back does not support it.', src: [GEO, LIM] },
+    { id: 'armRange', group: 'Furniture', name: 'Armrest height outside the chair\u2019s adjustment range', unit: 'mm', g: [null, 0], a: [null, 0],
+      measure: 'How far the armrest height this person needs lies outside the chair’s adjustment range.',
+      explain: 'A setting the chair cannot reach cannot be used.', src: [GEO, LIM] },
+    { id: 'rom', group: 'Joint range of motion', name: 'Smallest margin to a joint\u2019s range-of-motion limit', unit: '°', g: [5, null], a: [0, null],
+      measure: 'Smallest margin, over every body joint, between its angle and its range-of-motion limit.',
+      explain: 'A joint at its limit is at the end of its range and cannot be held there for long.', src: [GEO, LIM, 'solver.AAOS', 'solver.VA', 'solver.NASA'] },
+    { id: 'rula', group: 'Posture scores', name: 'RULA grand score (action level 1 at 1–2, 2 at 3–4)', unit: '', g: [1, 2], a: [1, 4], arm: true,
+      measure: 'RULA grand score from the solved posture, each side, static posture and no load.',
+      explain: 'A screening score for upper limb disorders: the action level says how soon to investigate.', src: ['ergonomics.RULA', 'ergonomics.TOOL'] },
+    { id: 'reba', group: 'Posture scores', name: 'REBA score (negligible or low risk at 1–3, medium at 4–7)', unit: '', g: [1, 3], a: [1, 7], arm: true,
+      measure: 'REBA score from the solved posture, each side, static posture and no load.',
+      explain: 'A whole-body screening score: the risk level says how soon to act.', src: ['ergonomics.REBA', 'ergonomics.TOOL'] },
+    { id: 'shStrength', group: 'Strength', name: 'Shoulder: share of the manikin\u2019s sex strong enough to hold the arm', unit: '%', g: [95, 100], a: [25, 100], arm: true,
+      measure: 'Share of the manikin’s sex whose shoulder strength exceeds the moment needed to hold the arm, each arm.',
+      explain: 'A posture fewer people can hold is one they tire in sooner.', src: ['ergonomics.NICOLOZAKES21', 'ergonomics.ARONIS26', 'ergonomics.SSPP', 'ergonomics.HFDS14', 'ergonomics.DELEVA'] },
+    { id: 'elStrength', group: 'Strength', name: 'Elbow: share of the manikin\u2019s sex strong enough to hold the forearm', unit: '%', g: [95, 100], a: [25, 100], arm: true,
+      measure: 'Share of the manikin’s sex whose elbow strength exceeds the moment needed to hold the forearm, each arm.',
+      explain: 'A posture fewer people can hold is one they tire in sooner.', src: ['ergonomics.FREYLAW12', 'ergonomics.SSPP', 'ergonomics.HFDS14', 'ergonomics.DELEVA'] },
+    { id: 'clearDesk', group: 'Clearance', name: 'Clearance, body to desk', unit: 'mm', g: [25, null], a: [0, null],
+      measure: 'Smallest gap between the body, as tapered capsules thickened by the kit, and the desk; negative is a clash.',
+      explain: 'Body parts that meet the desk are pressed or must move out of the way.', src: [GEO, LIM, 'kit.VALUES'] },
+    { id: 'clearScreens', group: 'Clearance', name: 'Clearance, body to screens', unit: 'mm', g: [25, null], a: [0, null],
+      measure: 'Smallest gap between the body capsules and the screens; negative is a clash.',
+      explain: 'A screen the body meets is in the way of the posture.', src: [GEO, LIM, 'kit.VALUES'] },
+    { id: 'clearObjects', group: 'Clearance', name: 'Clearance, body to desk objects', unit: 'mm', g: [25, null], a: [0, null],
+      measure: 'Smallest gap between the body capsules and the desk objects, less the hand on the object it holds; negative is a clash.',
+      explain: 'An object the body meets is in the way of the posture.', src: [GEO, LIM, 'kit.VALUES'] },
+    { id: 'clearChair', group: 'Clearance', name: 'Clearance, body to armrests', unit: 'mm', g: [0, null], a: [-10, null],
+      measure: 'Smallest gap between the body capsules and the armrests; negative is a clash.',
+      explain: 'Armrests that press into the body are uncomfortable and push the arms out.', src: [GEO, LIM, 'kit.VALUES'] },
+    { id: 'clearEnv', group: 'Clearance', name: 'Clearance, body to environment', unit: 'mm', g: [25, null], a: [0, null],
+      measure: 'Smallest gap between the body capsules and the walls and fittings of the environment; negative is a clash.',
+      explain: 'Walls and fittings the body meets constrain the posture.', src: [GEO, LIM, 'kit.VALUES', 'env.GEOMETRY'] },
+    { id: 'clearSelf', group: 'Clearance', name: 'Self-contact, body to body', unit: 'mm', g: [-5, null], a: [-15, null],
+      measure: 'Smallest gap between body parts that do not meet at a joint; negative is overlap.',
+      explain: 'Overlap beyond soft-tissue compression means the posture is not physically possible.', src: [GEO, LIM] },
+    { id: 'clearExact', group: 'Clearance', name: 'Clearance, body surface to geometry (exact)', unit: 'mm', g: [25, null], a: [0, null],
+      measure: 'Smallest gap between the manikin’s body surface mesh and the geometry chosen, found exactly.',
+      explain: 'The exact gap confirms or corrects the capsule clearance where it is tight.', src: [GEO, LIM] },
+  ];
+  const CHECK = Object.fromEntries(CHECKS.map(c => [c.id, c]));
+  const STATUS = {
+    ok: { word: 'Within limits', glyph: '✓' }, warn: { word: 'Marginal', glyph: '!' },
+    bad: { word: 'Outside limits', glyph: '✕' }, info: { word: 'Not assessed', glyph: '–' }
+  };
+  const RANK = { info: 0, ok: 1, warn: 2, bad: 3 };
+
+  const fmt = (v, d = 0) => (v == null || !isFinite(v)) ? '—' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('-', '−');
+  const unitTxt = (v, u) => fmt(v) + (u === '°' ? '°' : u ? ` ${u}` : '');
+  function inR(v, r) { return (r[0] == null || v >= r[0] - 1e-9) && (r[1] == null || v <= r[1] + 1e-9); }
+  function rate(v, lim) { if (v == null || !isFinite(v)) return 'info'; if (inR(v, lim.g)) return 'ok'; if (inR(v, lim.a)) return 'warn'; return 'bad'; }
+  const worst = arr => arr.reduce((a, b) => RANK[b] > RANK[a] ? b : a, 'info');
+  // one value (or { L, R } for an arm check) against one check's limits: { status, text }
+  function rateValue(c, v, lim) {
+    if (c.arm) {
+      const sL = rate(v && v.L, lim), sR = rate(v && v.R, lim);
+      return { status: worst([sL, sR]), text: `L ${fmt(v && v.L)} · R ${fmt(v && v.R)}${c.unit === '°' ? '°' : c.unit ? ' ' + c.unit : ''}` };
+    }
+    return { status: rate(v, lim), text: unitTxt(v, c.unit) };
+  }
+  // the tool's guidance limits, { id: { g, a } }
+  const defaults = () => Object.fromEntries(CHECKS.map(c => [c.id, { g: [...c.g], a: [...c.a] }]));
+
+  // which checks apply: off the seat (standing, kneeling, prone) the seat, chair and seated-comfort checks do not; prone, the
+  // hands are not on the controls, so the arm and reach checks do not either; with no desk the desk checks do not
+  const OFF_SEAT_NA = new Set(['homeVsElbow', 'seatDepth', 'seatWidth', 'armrest', 'seatPop', 'thigh', 'legroom', 'seatRange', 'headrest', 'depthRange', 'lumbarRange', 'armRange', 'recline', 'hip', 'knee']);
+  const NO_DESK_NA = new Set(['abdomen', 'thigh', 'legroom', 'deskRange', 'clearDesk']);
+  const PRONE_NA = new Set(['elbow', 'shFlex', 'shAbd', 'wrist', 'reach', 'rula', 'reba', 'shStrength', 'elStrength']);
+  const SCREEN_CHECKS = ['viewDist', 'losCentre', 'gazeH', 'topVsEye', 'losNormal'];
+  // R: the measured values; ctx: { screens (count), primary (index), armrests, noDesk, offSeat (null or the stance) }
+  function applies(c, R, ctx) {
+    if (c.group === 'Vision' || c.id === 'pnlReach') return false;   // per screen and per control: rows() adds them
+    if (c.id === 'armrest' && !ctx.armrests) return false;
+    if (['deskRange', 'headrest', 'depthRange', 'armRange', 'lumbarRange', 'homeVsElbow', 'rom'].includes(c.id) && R[c.id] == null) return false;
+    if (c.group === 'Clearance' && R[c.id] == null) return false;
+    if (ctx.noDesk && NO_DESK_NA.has(c.id)) return false;
+    if (ctx.offSeat && (OFF_SEAT_NA.has(c.id) || ctx.offSeat === 'prone' && PRONE_NA.has(c.id))) return false;
+    return true;
+  }
+  /* The rows for the measured values: one per screen and screen check, the array edge, then every check that applies, in
+     CHECKS order. { key, base, group, name, status, text, note: '', v }. The page adds desk objects, panel controls, exact
+     clearance and each row's note. */
+  function rows(R, ctx, lim) {
+    const out = [], nS = ctx.screens;
+    const push = (c, key, name, v) => { const r = rateValue(c, v, lim[c.id]); out.push({ key, base: c.id, group: c.group, name, status: r.status, text: r.text, note: '', v }); };
+    for (let i = 0; i < nS; i++) {
+      const pre = nS > 1 ? `Screen ${i + 1}${i === ctx.primary ? ' (main)' : ''}: ` : '';
+      for (const id of SCREEN_CHECKS) push(CHECK[id], `${id}#${i}`, pre + CHECK[id].name.charAt(0).toLowerCase() + CHECK[id].name.slice(1), R.screens[i][id]);
+    }
+    out.forEach(r => { if (nS === 1) r.name = r.name.charAt(0).toUpperCase() + r.name.slice(1); });
+    push(CHECK.arrayEdge, 'arrayEdge', CHECK.arrayEdge.name, R.arrayEdge);
+    for (const c of CHECKS) if (applies(c, R, ctx)) push(c, c.id, c.name, R[c.id]);
+    out.forEach(r => { if (r.key === 'thigh' && R.thigh == null) { r.status = 'info'; r.text = 'n/a'; r.note = 'Thighs do not reach under the desk.'; } });
+    return out;
+  }
+  /* Saved rows rated again against other limits (another standards profile, or the user's), headless: rows with a check
+     (`base`) and a measured value (`v`) get a new status and text; others are kept. Returns { rows, changed }. */
+  function rerate(saved, lim) {
+    const changed = [];
+    const out = saved.map(r => {
+      const c = r.base && CHECK[r.base];
+      if (!c || r.v === undefined || !lim[c.id] || r.text === 'n/a') return { ...r };
+      const n = rateValue(c, r.v, lim[c.id]); let text = n.text;
+      if (c.id === 'pnlReach') text = r.v > 0 ? `${fmt(r.v)} mm short` : `In reach, ${fmt(-r.v)} mm to spare`;
+      if (n.status !== r.status) changed.push({ key: r.key, name: r.name, from: r.status, to: n.status });
+      return { ...r, status: n.status, text };
+    });
+    return { rows: out, changed };
+  }
+  // counts by status, and the worst
+  function summary(list) {
+    const n = { ok: 0, warn: 0, bad: 0, info: 0 };
+    for (const r of list) n[r.status] = (n[r.status] || 0) + 1;
+    return { ...n, total: list.length, worst: worst(list.map(r => r.status)) };
+  }
+  // the id, group, name and unit of each check (the SysML v2 Editor's list)
+  const brief = () => CHECKS.map(c => ({ id: c.id, group: c.group, name: c.name, unit: c.unit }));
+
+  return { CHECKS, CHECK, STATUS, RANK, OFF_SEAT_NA, NO_DESK_NA, PRONE_NA, SCREEN_CHECKS, fmt, unitTxt, inR, rate, worst, rateValue, defaults,
+    applies, rows, rerate, summary, brief };
+})();
+if (typeof module !== 'undefined') module.exports = HFE_CHECKS;
+
 /* ---------------- HMI prototypes: model, logic, drawing and measurement (HMI-01 to HMI-05) ----------------
    An HMI prototype is plain JSON (format 'hfe-lab/hmi'): screens made of widgets, variables, simple logic, and the
    displays in Workspace Visualiser each screen is shown on. The same code draws a screen in the HMI Builder and on a
@@ -5950,54 +6185,10 @@ const WS_DEFAULT = {
   ],
   hands: { L: 'o1', R: 'o1' }
 };
-const CHECKS = [
-  { id: 'viewDist', group: 'Vision', name: 'Viewing distance, eye to screen centre', unit: 'mm', g: [500, 800], a: [400, 1000] },
-  { id: 'losCentre', group: 'Vision', name: 'Line of sight to screen centre, below horizontal', unit: '°', g: [5, 25], a: [0, 35] },
-  { id: 'gazeH', group: 'Vision', name: 'Horizontal gaze angle to screen centre (+ right)', unit: '°', g: [-20, 20], a: [-35, 35] },
-  { id: 'topVsEye', group: 'Vision', name: 'Top of screen relative to eye height', unit: 'mm', g: [-150, 0], a: [-250, 50] },
-  { id: 'losNormal', group: 'Vision', name: 'Line of sight off the screen normal', unit: '°', g: [0, 15], a: [0, 30] },
-  { id: 'arrayEdge', group: 'Vision', name: 'Outermost screen edge, horizontal angle', unit: '°', g: [0, 35], a: [0, 60] },
-  { id: 'headIncl', group: 'Head and neck', name: 'Head inclination, forward of upright', unit: '°', g: [-5, 20], a: [-10, 30] },
-  { id: 'neckFlex', group: 'Head and neck', name: 'Neck flexion relative to trunk', unit: '°', g: [0, 25], a: [-5, 40] },
-  { id: 'elbow', group: 'Upper limb', name: 'Elbow angle, included', unit: '°', g: [90, 110], a: [80, 125], arm: true },
-  { id: 'shFlex', group: 'Upper limb', name: 'Shoulder flexion', unit: '°', g: [-5, 20], a: [-15, 40], arm: true },
-  { id: 'shAbd', group: 'Upper limb', name: 'Shoulder abduction', unit: '°', g: [-10, 20], a: [-15, 30], arm: true },
-  { id: 'wrist', group: 'Upper limb', name: 'Wrist extension, implied (− is flexion)', unit: '°', g: [-10, 15], a: [-20, 25], arm: true },
-  { id: 'homeVsElbow', group: 'Upper limb', name: 'Home row relative to seated elbow height', unit: 'mm', g: [-50, 10], a: [-100, 40] },
-  { id: 'reach', group: 'Upper limb', name: 'Reach shortfall to the hand’s device', unit: 'mm', g: [null, 0], a: [null, 25], arm: true },
-  // one row per control of the panel from the Panel Builder (PNL-09): pnlReach#<control id>
-  { id: 'pnlReach', group: 'Upper limb', name: 'Reach shortfall to a panel control', unit: 'mm', g: [null, 0], a: [null, 25] },
-  { id: 'recline', group: 'Trunk and seat', name: 'Trunk recline, hip–shoulder line from vertical', unit: '°', g: [0, 20], a: [-10, 30] },
-  { id: 'hip', group: 'Trunk and seat', name: 'Trunk–thigh angle', unit: '°', g: [95, 125], a: [85, 135] },
-  { id: 'seatDepth', group: 'Trunk and seat', name: 'Clearance between seat front and back of knee', unit: 'mm', g: [50, null], a: [0, null] },
-  { id: 'seatWidth', group: 'Trunk and seat', name: 'Seat width minus hip breadth', unit: 'mm', g: [25, null], a: [0, null] },
-  { id: 'abdomen', group: 'Trunk and seat', name: 'Abdomen to desk edge', unit: 'mm', g: [50, 300], a: [0, 400] },
-  { id: 'armrest', group: 'Trunk and seat', name: 'Armrest height relative to elbow rest height', unit: 'mm', g: [-40, 0], a: [-80, 30] },
-  { id: 'knee', group: 'Lower limb', name: 'Knee angle, included', unit: '°', g: [90, 120], a: [75, 135] },
-  { id: 'seatPop', group: 'Lower limb', name: 'Seat height relative to popliteal height + shoe + footrest', unit: 'mm', g: [-50, 0], a: [-90, 20] },
-  { id: 'thigh', group: 'Lower limb', name: 'Thigh clearance under desk', unit: 'mm', g: [25, null], a: [0, null] },
-  { id: 'legroom', group: 'Lower limb', name: 'Knee clearance to legroom limit', unit: 'mm', g: [50, null], a: [0, null] },
-  { id: 'seatRange', group: 'Furniture', name: 'Seat height outside the chair\u2019s adjustment range', unit: 'mm', g: [null, 0], a: [null, 0] },
-  { id: 'deskRange', group: 'Furniture', name: 'Desk height outside its adjustment range', unit: 'mm', g: [null, 0], a: [null, 0] },
-  { id: 'headrest', group: 'Furniture', name: 'Headrest centre relative to the back of the head', unit: 'mm', g: [-40, 40], a: [-80, 80] },
-  { id: 'depthRange', group: 'Furniture', name: 'Seat depth outside the chair\u2019s adjustment range', unit: 'mm', g: [null, 0], a: [null, 0] },
-  { id: 'lumbarRange', group: 'Furniture', name: 'Backrest lumbar support height outside the chair\u2019s range', unit: 'mm', g: [null, 0], a: [null, 0] },
-  { id: 'armRange', group: 'Furniture', name: 'Armrest height outside the chair\u2019s adjustment range', unit: 'mm', g: [null, 0], a: [null, 0] },
-  { id: 'rom', group: 'Joint range of motion', name: 'Smallest margin to a joint\u2019s range-of-motion limit', unit: '°', g: [5, null], a: [0, null] },
-  { id: 'rula', group: 'Posture scores', name: 'RULA grand score (action level 1 at 1–2, 2 at 3–4)', unit: '', g: [1, 2], a: [1, 4], arm: true },
-  { id: 'reba', group: 'Posture scores', name: 'REBA score (negligible or low risk at 1–3, medium at 4–7)', unit: '', g: [1, 3], a: [1, 7], arm: true },
-  { id: 'shStrength', group: 'Strength', name: 'Shoulder: share of the manikin\u2019s sex strong enough to hold the arm', unit: '%', g: [95, 100], a: [25, 100], arm: true },
-  { id: 'elStrength', group: 'Strength', name: 'Elbow: share of the manikin\u2019s sex strong enough to hold the forearm', unit: '%', g: [95, 100], a: [25, 100], arm: true },
-  { id: 'clearDesk', group: 'Clearance', name: 'Clearance, body to desk', unit: 'mm', g: [25, null], a: [0, null] },
-  { id: 'clearScreens', group: 'Clearance', name: 'Clearance, body to screens', unit: 'mm', g: [25, null], a: [0, null] },
-  { id: 'clearObjects', group: 'Clearance', name: 'Clearance, body to desk objects', unit: 'mm', g: [25, null], a: [0, null] },
-  { id: 'clearChair', group: 'Clearance', name: 'Clearance, body to armrests', unit: 'mm', g: [0, null], a: [-10, null] },
-  { id: 'clearEnv', group: 'Clearance', name: 'Clearance, body to environment', unit: 'mm', g: [25, null], a: [0, null] },
-  { id: 'clearSelf', group: 'Clearance', name: 'Self-contact, body to body', unit: 'mm', g: [-5, null], a: [-15, null] },
-  { id: 'clearExact', group: 'Clearance', name: 'Clearance, body surface to geometry (exact)', unit: 'mm', g: [25, null], a: [0, null] },
-];
+// the checks as data (core/checks.js, CHK-02): what each measures, its limits, its sources and why it matters
+const CHECKS = HFE_CHECKS.CHECKS;
 const CHECK = Object.fromEntries(CHECKS.map(c => [c.id, c]));
-const LIM_DEFAULT = Object.fromEntries(CHECKS.map(c => [c.id, { g: [...c.g], a: [...c.a] }]));
+const LIM_DEFAULT = HFE_CHECKS.defaults();
 // the standards profile the checks are worked to (core/standards.js): its limits, and where each one comes from
 const profileLim = (id = S.standard) => HFE_STANDARDS.limits(id, CHECKS);
 const limSource = id => HFE_STANDARDS.source(S.standard, id);
@@ -6011,10 +6202,7 @@ const S = {
   env: { id: HFE_ENV.DEFAULT, role: 'user', params: {} },
   project: { title: '', marking: '' }   // shown on every output; the user sets the protective marking (VAL-07)
 };
-const STATUS = {
-  ok: { word: 'Within limits', glyph: '✓' }, warn: { word: 'Marginal', glyph: '!' },
-  bad: { word: 'Outside limits', glyph: '✕' }, info: { word: 'Not assessed', glyph: '–' }
-};
+const STATUS = HFE_CHECKS.STATUS;
 
 /* ---------------- manikin construction ---------------- */
 function pctRank(P, k, v) {
@@ -9042,47 +9230,11 @@ function solvePosture(M, W) {
 }
 
 /* ---------------- rating ---------------- */
-function inR(v, r) { return (r[0] == null || v >= r[0] - 1e-9) && (r[1] == null || v <= r[1] + 1e-9); }
-function rate(v, lim) { if (v == null || !isFinite(v)) return 'info'; if (inR(v, lim.g)) return 'ok'; if (inR(v, lim.a)) return 'warn'; return 'bad'; }
-const RANK = { info: 0, ok: 1, warn: 2, bad: 3 };
-const worst = arr => arr.reduce((a, b) => RANK[b] > RANK[a] ? b : a, 'info');
-const unitTxt = (v, u) => fmt(v) + (u === '°' ? '°' : u ? ` ${u}` : '');
-// checks about the seat, the chair and seated legroom, and the seated comfort ranges for the trunk, hip and knee, do not
-// apply when the stance takes the person off the seat (the joint range-of-motion check still covers every joint); prone,
-// the hands are not on the controls, so the arm and reach checks do not apply either
-const OFF_SEAT_NA = new Set(['homeVsElbow', 'seatDepth', 'seatWidth', 'armrest', 'seatPop', 'thigh', 'legroom', 'seatRange', 'headrest', 'depthRange', 'lumbarRange', 'armRange', 'recline', 'hip', 'knee']);
-const NO_DESK_NA = new Set(['abdomen', 'thigh', 'legroom', 'deskRange', 'clearDesk']);
-const PRONE_NA = new Set(['elbow', 'shFlex', 'shAbd', 'wrist', 'reach', 'rula', 'reba', 'shStrength', 'elStrength']);
+const { inR, rate, RANK, worst, unitTxt } = HFE_CHECKS;   // rating (core/checks.js)
 function evaluate(R, W, G, M) {
-  const rows = [], nS = G.scr.list.length;
-  const push = (c, key, name, v, extra = {}) => {
-    const lim = S.lim[c.id]; let status, text;
-    if (c.arm) {
-      const sL = rate(v.L, lim), sR = rate(v.R, lim);
-      status = worst([sL, sR]); text = `L ${fmt(v.L)} · R ${fmt(v.R)}${c.unit === '°' ? '°' : c.unit ? ' ' + c.unit : ''}`;
-    } else { status = rate(v, lim); text = unitTxt(v, c.unit); }
-    rows.push({ key, base: c.id, group: c.group, name, status, text, note: '', v, ...extra });
-  };
-  for (let i = 0; i < nS; i++) {
-    const pre = nS > 1 ? `Screen ${i + 1}${i === G.scr.primary ? ' (main)' : ''}: ` : '';
-    for (const id of ['viewDist', 'losCentre', 'gazeH', 'topVsEye', 'losNormal']) push(CHECK[id], `${id}#${i}`, pre + CHECK[id].name.charAt(0).toLowerCase() + CHECK[id].name.slice(1), R.screens[i][id]);
-  }
-  rows.forEach(r => { if (nS === 1) r.name = r.name.charAt(0).toUpperCase() + r.name.slice(1); });
-  push(CHECK.arrayEdge, 'arrayEdge', CHECK.arrayEdge.name, R.arrayEdge);
-  for (const c of CHECKS) {
-    if (c.group === 'Vision' || c.id === 'pnlReach') continue;
-    if (c.id === 'armrest' && !W.armrests) continue;
-    if (c.id === 'deskRange' && R.deskRange == null) continue;
-    if (c.id === 'headrest' && R.headrest == null) continue;
-    if ((c.id === 'depthRange' || c.id === 'armRange' || c.id === 'lumbarRange') && R[c.id] == null) continue;
-    if (c.id === 'homeVsElbow' && R.homeVsElbow == null) continue;
-    // with no desk (a laptop on a mount, a vehicle display) the desk checks do not apply
-    if (W.deskStyle === 'none' && NO_DESK_NA.has(c.id)) continue;
-    if ((c.id === 'rom' || c.group === 'Clearance') && R[c.id] == null) continue;
-    if (offSeat(W) && (OFF_SEAT_NA.has(c.id) || offSeat(W) === 'prone' && PRONE_NA.has(c.id))) continue;
-    push(c, c.id, c.name, R[c.id]);
-  }
-  rows.forEach(r => { if (r.key === 'thigh' && R.thigh == null) { r.status = 'info'; r.text = 'n/a'; r.note = 'Thighs do not reach under the desk.'; } });
+  // the rows for the measured values, and which checks apply (core/checks.js); then desk objects, panel controls and notes
+  const rows = HFE_CHECKS.rows(R, { screens: G.scr.list.length, primary: G.scr.primary, armrests: !!W.armrests, noDesk: W.deskStyle === 'none', offSeat: offSeat(W) }, S.lim);
+  const push = (c, key, name, v, extra = {}) => { const r = HFE_CHECKS.rateValue(c, v, S.lim[c.id]); rows.push({ key, base: c.id, group: c.group, name, status: r.status, text: r.text, note: '', v, ...extra }); };
   // desk objects (not reached for when prone)
   if (offSeat(W) !== 'prone') for (const ob of R.objects) {
     const o = W.objects.find(x => x.id === ob.id), name = objName(o, W.objects);
@@ -13222,7 +13374,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '5b23587e387d' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '4498feeb02b5' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 /* ---------------- sources and credits (VAL-01, VAL-06) ----------------
    core/sources.js is the register: how far each source was checked, validation per method, and every credit. The panels
@@ -19292,7 +19444,7 @@ const SYSLINK = (() => {
     const E = envNow(), role = envRole(E), info = stampInfo();
     return { tool: TOOL.name, build: TOOL.build, env: E.id, envName: E.name, role: role.id, subject: info.subject, at: new Date().toISOString(),
       stamp: HFE_EVIDENCE.stampLine(info), inputsHash: info.inputsHash,
-      rows: (lastRows || []).map(r => ({ key: r.key, base: r.base, group: r.group, name: r.name, status: r.status, text: r.text })),
+      rows: (lastRows || []).map(r => ({ key: r.key, base: r.base, group: r.group, name: r.name, status: r.status, text: r.text, v: r.v })),   // v: the measured value, so the file can be rated again headless (tools/hfe.js)
       nodes: treeNodes().map(n => ({ id: n.id, label: n.label })), population: popSummary() };
   }
   // the last population run, per group and check key, for SysML evidence worded for a population (SYS-10); `current`
@@ -19734,6 +19886,128 @@ bindEnv(); const envBoot = initEnv();
 resize(); setProj('ortho'); update();
 if (envBoot.ask) openEnvLib(true); else startFullScreenPrompt();
 SYSLINK.boot(); HMI3D.boot(); window.__hmi3d = HMI3D; PNL3D.boot(); window.__pnl3d = PNL3D;
+/* ---------------- scripting interface: window.HFE (PLT-04) ----------------
+   One documented way to drive Workspace Visualiser from a script, a test or a headless browser, in place of the page's
+   debug hooks. Inlined at the end of the tool's module by tools/build.py (`__API__`), so it reaches the page's own state
+   and functions; docs/API.md documents every call. Version 1. Additions keep the version; a change to what a call takes
+   or returns raises it.
+
+   Everything a call changes is what the user could change in the page, and it goes through the same functions, so a
+   scripted result is the result the page shows: the same rows, the same inputs hash, the same files. */
+const HFE_API = (() => {
+  const clone = v => v == null ? v : structuredClone(v);
+  const PEOPLE_KEYS = ['pop', 'pct', 'method', 'wpct'];
+  // a deep merge of plain objects; arrays and values replace
+  const merge = (a, b) => {
+    for (const [k, v] of Object.entries(b || {})) {
+      if (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) merge(a[k], v);
+      else a[k] = clone(v);
+    }
+    return a;
+  };
+  function state() {
+    return { env: { ...S.env }, pop: S.pop, pct: S.pct, method: S.method, wpct: S.wpct, custom: clone(S.custom), kit: S.kit, standard: S.standard,
+      title: S.project.title, marking: S.project.marking, ws: clone(S.ws), lim: clone(S.lim) };
+  }
+  // the rows of the last solve: { key, base, group, name, status, text, v, note }
+  const rowsNow = () => (lastRows || []).map(r => ({ key: r.key, base: r.base || null, group: r.group, name: r.name, status: r.status, text: r.text, v: clone(r.v), note: r.note || '' }));
+  function results() {
+    const rows = rowsNow(), info = stampInfo();
+    return { rows, summary: HFE_CHECKS.summary(rows), subject: info.subject, stature: lastM ? lastM.stature : null, inputsHash: info.inputsHash,
+      stamp: HFE_EVIDENCE.stampLine(info), env: S.env.id, role: S.env.role, standard: S.standard };
+  }
+  /* Change any of: env ({ id, role } or an id; loads the template's workstation unless ws is given too), pop, pct, method,
+     wpct, custom (body dimensions in mm, or null), kit, standard, lim (limits by check id, merged), ws (merged into the
+     workstation), title, marking. Solves once and returns results(). Unknown keys and values throw, so a typo is not silent. */
+  function set(p = {}) {
+    const known = new Set(['env', 'pop', 'pct', 'method', 'wpct', 'custom', 'kit', 'standard', 'lim', 'ws', 'title', 'marking']);
+    for (const k of Object.keys(p)) if (!known.has(k)) throw new Error(`HFE.set: unknown setting '${k}'`);
+    if (p.env != null) {
+      const e = typeof p.env === 'string' ? { id: p.env } : p.env;
+      if (!loadEnv(e.id, { role: e.role, params: e.params, keepWs: p.ws != null && !e.reset, silent: true, noUrl: true })) throw new Error(`HFE.set: no loadable environment '${e.id}'`);
+    }
+    if (p.pop != null) { if (!POPS[p.pop]) throw new Error(`HFE.set: no population '${p.pop}' (${Object.keys(POPS).join(', ')})`); S.pop = p.pop; S.custom = null; }
+    if (p.pct != null) { S.pct = clamp(Math.round(+p.pct), 1, 99); S.custom = null; }
+    if (p.wpct != null) { S.wpct = clamp(Math.round(+p.wpct), 1, 99); S.custom = null; }
+    if (p.method != null) { if (![...$('#method').options].some(o => o.value === p.method)) throw new Error(`HFE.set: no build method '${p.method}'`); S.method = p.method; S.custom = null; }
+    if (p.custom !== undefined) S.custom = p.custom ? { ...currentManikin().vals, ...p.custom } : null;
+    if (p.kit != null) {
+      const k = BODY.kit.resolve(p.kit); if (!k) throw new Error(`HFE.set: no loadout '${p.kit}'`);
+      S.kit = k; $('#kit').value = k; const fx = kitFx(); if (fx.shoe != null) S.ws.shoe = fx.shoe;   // as the Kit list does
+    }
+    if (p.standard != null) { if (!HFE_STANDARDS.PROFILES[p.standard]) throw new Error(`HFE.set: no standards profile '${p.standard}'`); S.standard = p.standard; S.lim = profileLim(); syncStandard(); }
+    if (p.lim) for (const [id, L] of Object.entries(p.lim)) { if (!CHECK[id]) throw new Error(`HFE.set: no check '${id}'`); S.lim[id] = { g: [...(L.g || S.lim[id].g)], a: [...(L.a || S.lim[id].a)] }; }
+    if (p.ws) S.ws = mergeWs(merge(clone(S.ws), p.ws));
+    if (p.title != null) S.project.title = String(p.title);
+    if (p.marking != null) S.project.marking = String(p.marking);
+    syncWsControls(); renderLimits(); update();
+    return results();
+  }
+  // run fn with the state as it is, then put the state back (people, sweeps)
+  function keep(fn) {
+    const s0 = state(), was = { env: S.env };
+    try { return fn(); }
+    finally {
+      loadEnv(was.env.id, { role: was.env.role, params: was.env.params, keepWs: true, silent: true, noUrl: true });
+      Object.assign(S, { pop: s0.pop, pct: s0.pct, method: s0.method, wpct: s0.wpct, custom: s0.custom, kit: s0.kit, standard: s0.standard, ws: s0.ws, lim: s0.lim });
+      $('#kit').value = S.kit; syncStandard(); syncWsControls(); renderLimits(); update();
+    }
+  }
+  /* The same workstation for each person in the list ({ pop, pct, method?, wpct?, label? }), one solve each; the page's own
+     person is put back afterwards. Returns [{ person, results }]. */
+  function people(list) {
+    return keep(() => list.map(q => {
+      const o = {}; for (const k of PEOPLE_KEYS) if (q[k] != null) o[k] = q[k];
+      return { person: { ...q }, results: set(o) };
+    }));
+  }
+  /* A design sweep: each setting in `variants` (as set() takes) applied to the state as it is, one solve each, for every
+     person given (or the page's own person). The state is put back afterwards. Returns [{ variant, person, results }]. */
+  function sweep(variants, who) {
+    return keep(() => {
+      const s0 = state(), out = [];
+      for (const v of variants) for (const q of who || [null]) {
+        Object.assign(S, { pop: s0.pop, pct: s0.pct, method: s0.method, wpct: s0.wpct, custom: clone(s0.custom), ws: clone(s0.ws), lim: clone(s0.lim) });
+        const o = { ...v }; if (q) for (const k of PEOPLE_KEYS) if (q[k] != null) o[k] = q[k];
+        out.push({ variant: clone(v), person: q ? { ...q } : null, results: set(o) });
+      }
+      return out;
+    });
+  }
+  /* The project file (.hfe.json) as the page would save it, with its inputs hash and results. */
+  const project = () => projectNow();
+  /* Open a project file's contents (an object or JSON text): as File > Open, it migrates older files and re-runs. Returns
+     { results, compare } where compare is null for a setup without results, else what differs from the saved results. */
+  function load(json) {
+    const { project: p } = HFE_EVIDENCE.migrate(typeof json === 'string' ? JSON.parse(json) : clone(json));
+    applyProject(p);
+    return { results: results(), compare: p.results ? HFE_EVIDENCE.compare(p.results, lastRows) : null };
+  }
+  // the CSV the Results panel saves
+  const csv = () => csvText();
+  return {
+    version: 1, checks: HFE_CHECKS, state, set, results, people, sweep, project, load, csv,
+    environments: () => HFE_ENV.list.filter(t => HFE_ENV.loadable(t)).map(t => ({ id: t.id, name: t.name, roles: t.roles.map(r => ({ id: r.id, name: r.name })) })),
+    populations: () => Object.entries(POPS).map(([id, P]) => ({ id, label: P.label, n: P.n, sex: P.sex || null })),
+    loadouts: () => Object.entries(BODY.kit.loadouts).map(([id, l]) => ({ id, name: l.name, group: l.group || null })),
+    standards: () => Object.values(HFE_STANDARDS.PROFILES).map(P => ({ id: P.id, name: P.name, short: P.short })),
+    // population accommodation (the Population accommodation dialog): run(policy?) resolves to the run, csv(run) its table
+    population: { run: (pol = POPA.pol) => popaRun(pol), csv: R => popaCsv(R || POPA.last), get last() { return POPA.last; }, get policy() { return clone(POPA.pol); } },
+    // the placement map (the Placement map dialog)
+    placement: { run: (opt = PMAP.opt) => pmapRun(opt), csv: R => pmapCsv(R || PMAP.last), get last() { return PMAP.last; }, get options() { return clone(PMAP.opt); } },
+    // the vision plot (Vision dialog), desk setup guidance (Setup guide) and heat strain (Heat strain dialog), as their dialogs run them
+    vision: { run: () => { window.__vision.run(); return window.__vision.last; }, get last() { return window.__vision.last; } },
+    setup: { run: () => window.__setup.run(), get last() { return window.__setup.last; } },
+    thermal: { run: (...a) => window.__thermal.run(...a), csv: (...a) => window.__thermal.csv(...a) },
+    // design options kept in the project (PRJ-04)
+    options: { save: name => saveOption(name), open: name => openOption(name, true), remove: name => removeOption(name), compare: () => compareOptions(), list: () => clone(optList()) },
+    // the HMI prototype on the displays and the panel from the Panel Builder: set(doc) or clear()
+    hmi: { set: doc => { HMI3D.set(doc, null, 'file'); update(); return results(); }, clear: () => { if (HMI3D.doc) HMI3D.clear(true); update(); return results(); }, get doc() { return clone(HMI3D.doc); } },
+    panel: { set: doc => { PNL3D.set(doc, 'file'); update(); return results(); }, measurements: () => PNL3D.measurements(), clear: () => { if (PNL3D.doc) PNL3D.clear(true); update(); return results(); }, get doc() { return clone(PNL3D.doc); } },
+  };
+})();
+window.HFE = HFE_API;
+
 if (window.HFE_SPLASH) HFE_SPLASH.done();   // started: hide the splash screen (apps/common/splash.html)
 </script>
 </body></html>
