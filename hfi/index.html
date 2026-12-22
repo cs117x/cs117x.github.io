@@ -313,6 +313,13 @@ svg.opt .dsp{fill:var(--c1)} svg.opt .int{fill:var(--c3)} svg.opt .new{fill:var(
 svg.opt .pilot{fill:var(--accent-soft);stroke:var(--accent)} svg.opt .stick{fill:var(--ink)}
 svg.opt .reach{fill:none;stroke:var(--c3);stroke-dasharray:4 3}
 svg.opt text.bad{fill:var(--bad)} svg.opt text.okt{fill:var(--ok)}
+svg.dg text.kh{font-weight:700;fill:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+svg.am .ac-i{fill:var(--panel);stroke:var(--c1);stroke-width:2.5} svg.am .ac-u{fill:var(--c1)} svg.am .ac-f{fill:var(--c3)}
+svg.dp .dstep.d0{fill:var(--c1);fill-opacity:.25} svg.dp .dstep.d1{fill:var(--c1);fill-opacity:.45} svg.dp .dstep.d2{fill:var(--c3);fill-opacity:.5} svg.dp .dstep.d3{fill:var(--c3);fill-opacity:.8}
+svg.dp .dpah{fill:var(--muted)} svg.dp text.sm2{font-size:10.5px}
+svg.of .obar.g0{fill:var(--c1)} svg.of .obar.g1{fill:var(--c3)} svg.of .obar.g2{fill:var(--c4)} svg.of .obar.g3{fill:var(--c2)} svg.of .obar.g4{fill:var(--c5)} svg.of .obar.g5{fill:var(--muted)}
+svg.of .obar{fill-opacity:.8}
+table.r tr.sh td{background:var(--panel-2);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .chip.f-p{border-color:var(--c2);color:var(--c2)} .chip.f-c{border-color:var(--c4);color:var(--c4)} .chip.f-o{border-color:var(--c1);color:var(--c1)}
 .three-f{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .three-f .card{margin-bottom:0}
@@ -469,7 +476,7 @@ body.mode-brief .side{display:none}
     <aside class="side" id="side" aria-label="Chapters"><nav class="mlist" id="mlist"></nav></aside>
     <section class="centre" id="centre"><div class="page" id="page"></div></section>
   </div>
-  <footer class="status"><span id="sb-where"></span><span class="sp"></span><span>Public sources only: JSP 912, Def Stan 00-251, published reports</span><span id="sb-build">Build dc5f7d2adb4d</span></footer>
+  <footer class="status"><span id="sb-where"></span><span class="sp"></span><span>Public sources only: JSP 912, Def Stan 00-251, published reports</span><span id="sb-build">Build 35ed70341f49</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -481,14 +488,15 @@ body.mode-brief .side{display:none}
 
    No dependencies. Exposes HFE_HFI: { META, REFS, PHASES, MILESTONES, GATES, STAGES, DS251, HRL_LEVELS, FACTORS, LEVELS,
    DOMAINS, DOMAIN_NOTE, TRADEOFFS, INTERFACES, CELL, COST, COMMIT, FIXES, REASONS, OBJECTIONS, COMPARE, SYSTEM, CASES,
-   EXAMPLE, AREAS, ROLES, CHECK, ANSWERS, BANDS, GLOSSARY, BRIEF, escalate, scoreCheck, checkText, checks }. */
+   EXAMPLE, AREAS, ARTEFACTS, ART_COLS, ART_CELL, ART_KINDS, DEPTHS, OFFER_GROUPS, OFFERS, PARTNERS, SQEP, ROLES, CHECK, ANSWERS,
+   BANDS, GLOSSARY, BRIEF, escalate, scoreCheck, checkText, checks }. */
 const HFE_HFI = (() => {
   const META = {
     name: 'HFI Guide',
     title: 'The MOD HFI lifecycle, and the cost of doing only the minimum',
     audience: 'Engineers and programme managers on defence programmes',
     disclaimer: 'An explanatory guide written from public sources. It is not MOD policy and does not replace it: for the authoritative text read JSP 912 Parts 1 and 2 and Def Stan 00-251, and consult your HFI Focus.',
-    updated: '2026-12-17',
+    updated: '2026-12-22',
   };
 
   // ---- references: public sources only ----
@@ -530,6 +538,9 @@ const HFE_HFI = (() => {
     euroNcap: { text: 'Euro NCAP (2026) Buttons are back for basic functions, Euro NCAP confirms in testing. Press release, 12 October 2026.', url: 'https://www.euroncap.com/en/press-media/buttons-are-back-for-basic-functions-euro-ncap-confirms-in-testing/' },
     dodHsi: { text: 'US Department of Defense (2022) DoDI 5000.95 Human Systems Integration in Defense Acquisition.', url: 'https://www.esd.whs.mil/Directives/issuances/dodi/' },
     hsw: { text: 'Health and Safety at Work etc. Act 1974.', url: 'https://www.legislation.gov.uk/ukpga/1974/37' },
+    ds250: { text: 'UK Defence Standardization. Def Stan 00-250 Human Factors for Designers of Systems.', url: 'https://www.dstan.mod.uk/' },
+    mil1472: { text: 'US Department of Defense (2020) MIL-STD-1472H Design Criteria Standard: Human Engineering.', url: 'https://quicksearch.dla.mil/' },
+    ciehf: { text: 'Chartered Institute of Ergonomics & Human Factors. Chartership: the Chartered Ergonomist and Human Factors Specialist (C.ErgHF) designation.', url: 'https://ergonomics.org.uk/professional-development/chartership.html' },
     example: { text: 'Worked example prepared for this guide: integrating a new datalink display at an RPAS ground control station pilot position. Built from public dimensions and ANSUR II anthropometry; trial data illustrative.', url: '' },
   };
 
@@ -1081,6 +1092,212 @@ const HFE_HFI = (() => {
       cases: ['tornado', 'uber'] },
   ];
 
+  // ---- what an MOD delivery must produce: the HF artefacts, when they are due, and how to health-check them (HFL-11) ----
+  // Columns are the points at which the artefacts are normally reviewed. Cells: i first issue, u updated or reviewed,
+  // f final, accepted or baselined. Indicative only: the contract and the accepted HFI Plan set the dates.
+  const ART_COLS = [
+    { id: 'obc', name: 'Outline Business Case', short: 'OBC' }, { id: 'fbc', name: 'Full Business Case', short: 'FBC' },
+    { id: 'ca', name: 'Contract award', short: 'Contract' }, { id: 'pdr', name: 'Preliminary Design Review', short: 'PDR' },
+    { id: 'cdr', name: 'Critical Design Review', short: 'CDR' }, { id: 'ioc', name: 'Initial Operating Capability', short: 'IOC' },
+    { id: 'ins', name: 'In service', short: 'In service' },
+  ];
+  const ART_CELL = { i: 'First issue', u: 'Updated and reviewed', f: 'Final, accepted or baselined' };
+  const ART_KINDS = [
+    { id: 'core', name: 'Mandatory HFI artefacts', note: 'The four artefacts the Issue 3 draft of Def Stan 00-251 requires on every project, scaled by tier.' },
+    { id: 'acq', name: 'Acquirer inputs', note: 'What the MOD provides. Under the Issue 3 draft these are written obligations on the acquirer.' },
+    { id: 'evid', name: 'Analysis and design evidence', note: 'The work that the mandatory artefacts summarise and cite. Called up through the process requirements and the HFI Plan.' },
+  ];
+  const ARTEFACTS = [
+    { id: 'plan', short: 'HFI Plan', kind: 'core', name: 'HFI Plan', owner: 'Supplier (acquirer\'s own plan before contract)', refs: ['jsp912b', 'ds251i3'], stages: ['hfi1', 'hfi2', 'hfi4'],
+      cells: { obc: 'i', fbc: 'u', ca: 'f', pdr: 'u', cdr: 'u', ioc: 'u', ins: 'u' },
+      what: 'How HFI will be managed on the project: scope, tier, organisation, activities, methods, deliverables, schedule, resources and the competence of the people doing it.',
+      contains: ['Tailoring tier and the reason for it', 'Named HFI Focus and HF staff, with their competence', 'HF activities tied to the project schedule and milestones', 'User involvement: who, how many, when', 'How the RAIDO register, the HFI Log and the VVRM will be kept'],
+      good: ['Activities are tied to dated milestones in the integrated master schedule', 'It says which user evaluations produce the evidence for each milestone\'s HRL', 'Resourced in named people and hours, not "as required"'],
+      weak: ['Generic text that would fit any project', 'No link to the schedule or the risk register', 'Not updated since contract award'],
+      missing: 'Treat as a governance finding: without an accepted plan there is no agreed basis for HFI work. Under the Issue 3 draft the acquirer must accept it before the first milestone. Agree a short interim plan covering the next milestone, then a full issue.',
+      check: ['When was it last updated, and does it match the current schedule?', 'Has the acquirer accepted it?', 'Which user evaluations does it commit to before design freeze?'],
+      enables: 'A document review: whether HFI is planned, resourced and governed.' },
+    { id: 'raido', short: 'RAIDO register', kind: 'core', name: 'HFI RAIDO register', owner: 'Joint: opened by the acquirer from the EHFA, maintained with the supplier', refs: ['jsp912b', 'ds251i3'], stages: ['hfi2', 'hfi4', 'hfi5', 'hfi6'],
+      cells: { obc: 'i', fbc: 'u', ca: 'u', pdr: 'u', cdr: 'u', ioc: 'u', ins: 'u' },
+      what: 'The register of human factors risks, assumptions, issues, dependencies and opportunities, each with an owner, a mitigation, a review date and the evidence that closes it.',
+      contains: ['Entries traced to the EHFA and to requirements', 'Owner, mitigation, due date and status for each', 'Closure evidence and the HFI working group\'s agreement', 'Items transferred into service, and to whom'],
+      good: ['Reviewed at the programme risk board beside other risks', 'Entries close with evidence attached', 'HRL shortfalls appear with a remediation plan'],
+      weak: ['Few entries, all low', 'No movement for several months', 'Items closed with no evidence, or closed by the supplier alone'],
+      missing: 'Open one from the EHFA (or a short facilitated workshop if there is none), and link the high entries into the programme risk register so they are visible at the risk board.',
+      check: ['How many entries are open, and when were the highest last reviewed?', 'What evidence closed the last five items?', 'Do the high HF risks also appear in the programme risk register?'],
+      enables: 'A document review of risk management, and the starting list for any deeper review.' },
+    { id: 'case', short: 'HFI Case Report', kind: 'core', name: 'HFI Case Report and HFI Log', owner: 'Supplier, assured by the acquirer', refs: ['jsp912b', 'ds251i3'], stages: ['hfi4', 'hfi5'],
+      cells: { pdr: 'i', cdr: 'u', ioc: 'f', ins: 'u' },
+      what: 'The structured argument, with evidence, that the HFI requirements have been met and the residual human risks are acceptable. The HFI Log is the running record of HF activities, decisions and their evidence that the Case Report draws on.',
+      contains: ['A claim for each HF requirement or risk, with the argument and the evidence', 'The current HRL with the evidence for each element', 'Residual risks and who has accepted them', 'The Log: dated activities, decisions and reports'],
+      good: ['Each claim cites specific trial, analysis or model results', 'Limitations are stated, including who was not represented in trials', 'Built up from PDR, not written at the end'],
+      weak: ['Claims backed only by "design reviewed" or "complies"', 'First draft appears just before acceptance', 'No Log, so decisions cannot be traced'],
+      missing: 'Start the Log now from existing reports and minutes, and draft the Case Report structure against the requirements and RAIDO entries; the gaps it shows become the evidence plan.',
+      check: ['Which claims rest on user evaluation, and which only on review?', 'Is the HRL claimed backed by evidence for every element?', 'Who has accepted the residual risks?'],
+      enables: 'An evidence audit: whether the claims made are supported.' },
+    { id: 'vvrm', short: 'VVRM', kind: 'core', name: 'HFI section of the VVRM', owner: 'Supplier, accepted by the acquirer', refs: ['ds251i3'], stages: ['hfi2', 'hfi4', 'hfi5'],
+      cells: { ca: 'i', pdr: 'u', cdr: 'u', ioc: 'f' },
+      what: 'The rows of the verification and validation requirements matrix that link each HF requirement to its verification method, its evidence and its status. Under the Issue 3 draft it prevails where evidence documents disagree.',
+      contains: ['Every HFSR, with its verification method (analysis, inspection, demonstration, test)', 'The test conditions and participants', 'The evidence reference and status for each'],
+      good: ['Held in the requirements tool, linked from day one', 'Methods match the requirement (a workload requirement verified by trial, not inspection)', 'Status is current at every milestone'],
+      weak: ['HF rows missing or lumped into one line', '"Inspection" used for requirements that need users', 'Evidence references that do not resolve'],
+      missing: 'Add HF rows for every HFSR, with a method and a planned evidence source. A requirement with no row will show as unverified at the milestone.',
+      check: ['Does every HFSR have a row, a method and a planned evidence source?', 'How many HF rows are verified now, and how many are due by the next milestone?'],
+      enables: 'An evidence audit: what has been verified, how, and what is outstanding.' },
+    { id: 'tad', short: 'TAD', kind: 'acq', name: 'Target Audience Description and context of use', owner: 'Acquirer', refs: ['jsp912b', 'ds251i3'], stages: ['hfi1', 'hfi2'],
+      cells: { obc: 'i', fbc: 'f', ca: 'u', ins: 'u' },
+      what: 'Who the users are (operators, maintainers, trainers and others), how many, their trades, skills, experience, body sizes, clothing and kit, and the environments and conditions in which they will use the system.',
+      contains: ['User groups and numbers', 'Anthropometric range and the population it is drawn from', 'Clothing, personal equipment and protective kit', 'Skills, training and experience on arrival', 'Context of use: environment, duty cycle, operating conditions'],
+      good: ['Names the extremes to design for, in full kit', 'Baselined and under change control by FBC', 'Includes maintainers and trainers, not only operators'],
+      weak: ['"Male and female service personnel, 5th to 95th percentile" and nothing else', 'No kit, no environment', 'Different versions in use by the acquirer and the supplier'],
+      missing: 'Raise it as an acquirer dependency in the RAIDO register: every HF requirement and trial depends on it. Draft one jointly from the CONEMP and the predecessor system if needed.',
+      check: ['Which issue is baselined, and does the supplier hold it?', 'Does it cover maintainers and the full kit?'],
+      enables: 'Analytical assessment: reach, vision and clearance for the right people in the right kit.' },
+    { id: 'ehfa', short: 'EHFA', kind: 'acq', name: 'Early Human Factors Analysis', owner: 'Acquirer', refs: ['jsp912b'], stages: ['hfi2'],
+      cells: { obc: 'i', fbc: 'f', ca: 'u' },
+      what: 'An early scoping of the main human issues, risks and opportunities across the domains, from the concept, the predecessor system and the users. JSP 912 describes it as central to the HFI process.',
+      contains: ['Issues by domain, ranked', 'Lessons from the predecessor system', 'Initial RAIDO entries', 'Recommended tier and HF activities'],
+      good: ['Draws on users and in-service data, not only documents', 'Each high issue becomes a requirement or an activity'],
+      weak: ['Written after the requirements', 'Lists topics without ranking them'],
+      missing: 'Run a short EHFA before anything else: a few days of structured review with users and engineers gives the reason for the rest of the HFI work and the first RAIDO entries.',
+      check: ['Was it done before the SRD was written?', 'Can each high RAIDO entry be traced to it?'],
+      enables: 'The scope for every deeper review.' },
+    { id: 'reqs', short: 'HF requirements', kind: 'acq', name: 'HF requirements (HFURs, HFSRs, HFPRs)', owner: 'Acquirer, often with supplier support', refs: ['jsp912b', 'ds251', 'ds251i3'], stages: ['hfi1', 'hfi2'],
+      cells: { obc: 'i', fbc: 'u', ca: 'f' },
+      what: 'User requirements in the URD, system requirements with measures in the SRD, and process requirements in the statement of work.',
+      contains: ['HFURs tailored to the capability', 'HFSRs with a measure, a test condition and the target audience', 'HFPRs: the work, competence and deliverables required of the supplier'],
+      good: ['Each HFSR is testable: who, in what kit, doing which task, to what measure', 'Derived from the EHFA, not copied unchanged from the standard'],
+      weak: ['"Intuitive", "easy to use", "in accordance with best practice"', 'Generic HFSRs pasted from Def Stan 00-251 without down-selection'],
+      missing: 'Before contract award, rewrite them. After award, a requirement gap needs a contract change, so record it in the RAIDO register and agree measures with the supplier through the HFI working group.',
+      check: ['Pick five HFSRs at random: could each be tested?', 'Which HFPRs call for user involvement?'],
+      enables: 'An evidence audit: requirements are what evidence is judged against.' },
+    { id: 'task', short: 'Task analyses', kind: 'evid', name: 'Task, workload and function allocation analyses', owner: 'Supplier, with acquirer review', refs: ['jsp912b', 'ds251i3'], stages: ['hfi2', 'hfi4'],
+      cells: { fbc: 'i', pdr: 'u', cdr: 'f', ins: 'u' },
+      what: 'What each person does, in what order, with what information and under what time pressure; how functions are shared between people and automation; and whether the workload is sustainable across the mission.',
+      contains: ['Hierarchical or cognitive task analysis of the key scenarios', 'Allocation of function, including human-autonomy teaming', 'Workload and timeline estimates for peak and degraded scenarios', 'The basis for crew size and training'],
+      good: ['Covers degraded modes and emergencies, not just normal operation', 'Used to set crew size, display content and training'],
+      weak: ['Normal operation only', 'Done after the HMI was designed, to justify it'],
+      missing: 'Commission a task analysis of the highest-risk scenarios first. Without it, crew size, display content and the error analysis rest on assumptions.',
+      check: ['Which scenarios were analysed, and do they include degraded modes?', 'What decision did the analysis change?'],
+      enables: 'Analytical assessment of workload, error and crew size.' },
+    { id: 'hra', short: 'Error analysis', kind: 'evid', name: 'Human error and reliability analysis', owner: 'Supplier, with the safety team', refs: ['ds251i3', 'hsg48'], stages: ['hfi4'],
+      cells: { pdr: 'i', cdr: 'u', ioc: 'f' },
+      what: 'Identification of credible human errors in safety-critical tasks, their consequences and recovery, and, where the safety case needs numbers, their probability. Feeds the hazard log and the safety case.',
+      contains: ['Error identification on the task analysis (for example SHERPA)', 'Quantification where needed (for example HEART or THERP)', 'Design changes and error-tolerant features that follow', 'The human contribution in the hazard log'],
+      good: ['Changes the design, not only the procedures', 'Assumptions about human response times and reliability are stated and checked'],
+      weak: ['Human error assumed away, or assigned a single generic probability', 'Mitigations are all training and procedures'],
+      missing: 'Where there are safety-critical human tasks, ask the safety team which assumptions about operators the safety case makes, and test those first. The Issue 3 draft expects a decision on human reliability analysis for such tasks.',
+      check: ['Which hazards depend on an operator action, and what reliability is assumed?', 'Which design changes came from the error analysis?'],
+      enables: 'Analytical assessment of the human contribution to safety.' },
+    { id: 'workspace', short: 'Workspace assessment', kind: 'evid', name: 'Workspace and equipment design assessment', owner: 'Supplier', refs: ['ds251i3'], stages: ['hfi4', 'hfi5'],
+      cells: { pdr: 'i', cdr: 'u', ioc: 'f' },
+      what: 'Reach, vision, clearance, posture, access for maintenance, controls and displays, labelling, and the environment (noise, vibration, thermal, lighting), checked against the TAD and the applicable standards.',
+      contains: ['Digital human modelling for the extremes of the TAD, in kit', 'Checks against Def Stan 00-250 or MIL-STD-1472H', 'Maintainer access and handling', 'Predicted and later measured environmental exposure'],
+      good: ['Extremes in full kit, not the 50th percentile', 'Done on the CAD before design freeze, then confirmed on hardware'],
+      weak: ['Standards checklist ticked without measurements', 'Average user only', 'Exposure estimated, never measured'],
+      missing: 'An independent check can be made from the CAD and the TAD alone: model the extremes in kit for reach, vision and clearance, and check the controls and displays against the standard.',
+      check: ['Which body sizes and which kit were modelled?', 'Has exposure been measured on hardware?'],
+      enables: 'Analytical assessment from CAD, and empirical assessment on hardware.' },
+    { id: 'hmi', short: 'HMI style guide', kind: 'evid', name: 'HMI style guide and design specification', owner: 'Supplier', refs: ['ds251i3'], stages: ['hfi4'],
+      cells: { pdr: 'i', cdr: 'f', ins: 'u' },
+      what: 'The rules for every screen and control (layout, colour, symbols, alerting, interaction) and the specification of the interface itself, so that new functions added later stay consistent.',
+      contains: ['Alerting philosophy and priorities', 'Colour, symbol and terminology rules', 'Interaction and mode conventions', 'Screen designs traced to the task analysis'],
+      good: ['Exists before the screens are built', 'Kept current, and used to assess every later modification'],
+      weak: ['Written after the screens, describing them', 'Each subsystem has its own conventions'],
+      missing: 'Agree an alerting philosophy and a short style guide before more screens are built; inconsistent alerting and modes are a common source of error.',
+      check: ['Do all subsystems follow one alerting philosophy?', 'Was the last added function assessed against the style guide?'],
+      enables: 'Analytical assessment of the interface by expert review.' },
+    { id: 'trials', short: 'Trial reports', kind: 'evid', name: 'HF evaluation and trial reports', owner: 'Supplier, witnessed by the acquirer', refs: ['ds251i3', 'hrl'], stages: ['hfi4', 'hfi5'],
+      cells: { pdr: 'i', cdr: 'u', ioc: 'f', ins: 'u' },
+      what: 'Evaluations with representative users, from early mock-ups and part-task simulations to acceptance trials, with the test specification, participants, conditions, measures and results.',
+      contains: ['Test specification per HFSR', 'Participants and how they match the TAD', 'Conditions and kit', 'Results against the measure, and the design changes that followed'],
+      good: ['Started before design freeze, with design changes recorded', 'Participants span the TAD, in kit', 'Provide the evidence for HRL 4 to 7'],
+      weak: ['First user trial is the acceptance trial', 'Participants are the supplier\'s own engineers', 'Results with no measure, only opinions'],
+      missing: 'Plan a small, early evaluation with representative users on whatever exists (a model, a mock-up, a part-task simulation). Without user evaluation during design, the Issue 3 HRL targets for PDR and CDR cannot be met.',
+      check: ['When did representative users last try the design, and what changed?', 'Do the participants span the TAD?'],
+      enables: 'Empirical assessment: the only direct evidence of user performance.' },
+    { id: 'tna', short: 'TNA input', kind: 'evid', name: 'Training needs analysis input', owner: 'Training authority, with HF', refs: ['jsp912b'], stages: ['hfi4', 'hfi5'],
+      cells: { fbc: 'i', cdr: 'u', ioc: 'f' },
+      what: 'The tasks, skills, knowledge and difficulty data from the task analysis that the training needs analysis uses, and the design decisions that reduce training burden.',
+      contains: ['Task lists with difficulty, importance and frequency', 'Skill fade risks, including after automation', 'Training burden of design options'],
+      good: ['Task data come from the same task analysis as the design', 'Training burden is a factor in design trades'],
+      weak: ['Training used to cover design problems', 'TNA starts after design freeze'],
+      missing: 'Share the task analysis with the training authority and agree which design issues training is being asked to absorb; record those as RAIDO entries.',
+      check: ['Which design issues is training compensating for?', 'Is skill fade assessed for automated tasks?'],
+      enables: 'Analytical assessment of the training and personnel burden.' },
+    { id: 'mods', short: 'Lessons and mods', kind: 'evid', name: 'Lessons and modification impact assessments', owner: 'In-service owner, with the front line command', refs: ['jsp912b'], stages: ['hfi6'],
+      cells: { ioc: 'i', ins: 'u' },
+      what: 'HFI lessons captured before the project team disperses, user feedback from service, and an assessment of the human impact of each modification across the domains.',
+      contains: ['Lessons recorded for later projects', 'Feedback from operators, maintainers and trainers', 'A short impact assessment for every significant change'],
+      good: ['Every modification is assessed for workload, layout and training', 'User reports reach the people who can change the design'],
+      weak: ['Displays and controls added one at a time with no layout review', 'Repeated incident reports with no design response'],
+      missing: 'Name an in-service HFI owner, keep the RAIDO register open, and assess the next modification as a small HFI cycle.',
+      check: ['Who owns HFI now?', 'Was the last modification assessed for its effect on users?'],
+      enables: 'Analytical and empirical assessment of the system in use.' },
+  ];
+
+  // ---- how deep an HFI health check can go, given what exists ----
+  const DEPTHS = [
+    { id: 'd1', n: 1, name: 'Document review', effort: 'Days', needs: ['plan', 'raido', 'reqs'],
+      does: 'Read the HFI Plan, the RAIDO register and the contracted process requirements against JSP 912, Def Stan 00-251 and the health check questions.',
+      can: ['Whether HFI is planned, resourced and governed', 'Whether the mandatory artefacts exist and are current', 'Readiness for the next compliance determination'],
+      cannot: 'Whether the design works for its users: documents can be complete for a system that does not.' },
+    { id: 'd2', n: 2, name: 'Evidence and traceability audit', effort: 'One to two weeks', needs: ['plan', 'raido', 'reqs', 'vvrm', 'case'],
+      does: 'Trace each HF requirement and RAIDO entry to its evidence in the VVRM and the HFI Case Report, and test whether the evidence supports the claim and the HRL.',
+      can: ['Which requirements are unverified, or verified by an unsuitable method', 'Whether the claimed HRL is supported', 'Risks closed without evidence'],
+      cannot: 'Whether the evidence itself is sound, or what has not been looked at.' },
+    { id: 'd3', n: 3, name: 'Independent analytical assessment', effort: 'Weeks', needs: ['tad', 'task', 'workspace', 'hmi', 'hra'],
+      does: 'Repeat or extend the analyses from design data: model the TAD extremes in kit on the CAD, check controls and displays against the standard, analyse tasks, workload and credible errors, and review the interface.',
+      can: ['Predicted problems with reach, vision, clearance, workload, error and alerting, with their severity', 'Whether safety case assumptions about operators are credible', 'Design options and their HF consequences'],
+      cannot: 'How real users will perform: predictions need confirming with users.' },
+    { id: 'd4', n: 4, name: 'Empirical evaluation with users', effort: 'Weeks to months', needs: ['tad', 'trials'],
+      does: 'Evaluate with representative users on mock-ups, simulators or hardware, and measure the environment: task performance, errors, workload, situation awareness, usability, posture, noise, vibration and heat.',
+      can: ['Measured performance against the HFSRs', 'Evidence for HRL 4 to 7', 'Problems analysis did not predict'],
+      cannot: 'Conditions outside those trialled: results hold for the participants, scenarios and kit used.' },
+  ];
+
+  // ---- what HF SQEPs offer a programme (HFL-12): generic services, phases they apply in, depth, artefacts they feed ----
+  const OFFER_GROUPS = [
+    { id: 'assure', name: 'Plan and assure' }, { id: 'req', name: 'Define the need' }, { id: 'analyse', name: 'Analyse' },
+    { id: 'design', name: 'Design' }, { id: 'eval', name: 'Evaluate' }, { id: 'life', name: 'Through life' },
+  ];
+  const OFFERS = [
+    { id: 'plan', group: 'assure', name: 'HFI planning and governance', from: 'C', to: 'I', feeds: ['plan', 'raido', 'case'], answers: 'Is HFI set up so that it will produce the evidence the milestones need?', what: 'Write and maintain the HFI Plan, run the RAIDO register and the HFI working group, and build the HFI Case Report as the work proceeds.' },
+    { id: 'health', group: 'assure', name: 'HFI health checks and milestone readiness', from: 'C', to: 'I', feeds: ['plan', 'raido', 'case', 'vvrm'], answers: 'Where does HFI stand, and will it pass the next compliance determination?', what: 'Review a programme at the depth its artefacts allow, run a mock compliance determination and HRL assessment before a milestone, and give a prioritised action list.' },
+    { id: 'bid', group: 'assure', name: 'Bid and contract support', from: 'C', to: 'A', feeds: ['plan', 'reqs'], answers: 'What HFI does this contract call for, and what will it cost?', what: 'Read the ITT against the acquirer obligations, set the tier, map the company HF process to the process requirements, write the HFI section of the bid and price it to the tier.' },
+    { id: 'ehfa', group: 'req', name: 'Early Human Factors Analysis', from: 'pre', to: 'A', feeds: ['ehfa', 'raido'], answers: 'What are the main human risks and opportunities, and how much HFI does this need?', what: 'Structured review of the concept, the predecessor system and user experience, ranking the human issues by domain and opening the RAIDO register.' },
+    { id: 'tad', group: 'req', name: 'Target audience and context of use', from: 'pre', to: 'A', feeds: ['tad'], answers: 'Who will use and maintain this, in what kit and conditions?', what: 'Describe the user groups, their numbers, skills, anthropometry, clothing and kit, and the environments of use.' },
+    { id: 'reqs', group: 'req', name: 'HF requirements with measures', from: 'C', to: 'A', feeds: ['reqs', 'vvrm'], answers: 'Can each human factors requirement be tested?', what: 'Tailor user requirements, down-select and write system requirements with measures, conditions and the target audience, and define how each will be verified.' },
+    { id: 'task', group: 'analyse', name: 'Task and workload analysis', from: 'C', to: 'I', feeds: ['task', 'tna'], answers: 'What does each person do, and can they sustain it in peak and degraded conditions?', what: 'Hierarchical and cognitive task analysis, timeline and workload analysis, and the basis for crew size and training.' },
+    { id: 'alloc', group: 'analyse', name: 'Function allocation and human-autonomy teaming', from: 'C', to: 'D', feeds: ['task', 'raido'], answers: 'What should the automation do, and how do people stay in control of it?', what: 'Allocate functions between people and automation, and analyse authority, mode awareness, handover and skill fade for automated and AI-enabled functions.' },
+    { id: 'error', group: 'analyse', name: 'Human error and reliability for the safety case', from: 'A', to: 'I', feeds: ['hra', 'case'], answers: 'Which operator errors matter, how likely are they, and what design prevents them?', what: 'Error identification on the task analysis, quantification where the safety case needs it, and error-tolerant design measures, fed into the hazard log.' },
+    { id: 'links', group: 'analyse', name: 'Link analysis and layout', from: 'A', to: 'D', feeds: ['workspace'], answers: 'Are the people, displays and controls that work together placed together?', what: 'Analyse visual, communication and movement links between operators and equipment, and propose layouts that shorten the most frequent and critical ones.' },
+    { id: 'dhm', group: 'design', name: 'Workspace design and digital human modelling', from: 'A', to: 'M', feeds: ['workspace', 'case'], answers: 'Can the smallest and largest users, in kit, reach, see and fit?', what: 'Model the target audience extremes in kit on the CAD for reach, vision, clearance and posture, and check against Def Stan 00-250 or MIL-STD-1472H.' },
+    { id: 'hmi', group: 'design', name: 'HMI design, alerting and style guides', from: 'A', to: 'I', feeds: ['hmi'], answers: 'Will the interface support the task, and stay consistent as functions are added?', what: 'Alerting philosophy, HMI style guide, screen design from the task analysis, and prototypes for early evaluation.' },
+    { id: 'controls', group: 'design', name: 'Controls, displays, labelling and maintainability', from: 'D', to: 'M', feeds: ['workspace'], answers: 'Can the equipment be operated and maintained correctly, in kit, first time?', what: 'Specify and review controls, displays, labels and maintenance access against the standards and the TAD.' },
+    { id: 'env', group: 'design', name: 'Habitability and environment criteria', from: 'A', to: 'M', feeds: ['workspace', 'reqs'], answers: 'Are noise, vibration, heat and lighting within limits for the people exposed?', what: 'Set exposure criteria, predict exposure from design data, specify measurement on hardware and interpret the results for users.' },
+    { id: 'expert', group: 'eval', name: 'Expert review', from: 'A', to: 'I', feeds: ['hmi', 'workspace'], answers: 'What problems can be found quickly, before users are involved?', what: 'Structured review of designs, prototypes or equipment against standards, heuristics and the task analysis, with prioritised findings.' },
+    { id: 'trials', group: 'eval', name: 'User evaluation and trials', from: 'D', to: 'I', feeds: ['trials', 'case', 'vvrm'], answers: 'How do representative users actually perform?', what: 'Design and run evaluations from mock-ups to acceptance trials: performance, errors, workload, situation awareness and usability, with representative participants.' },
+    { id: 'tests', group: 'eval', name: 'HF test specifications and acceptance', from: 'A', to: 'M', feeds: ['vvrm', 'trials'], answers: 'Will acceptance test what matters, with the right people and conditions?', what: 'Write test specifications for the HF requirements, define participants and conditions, and witness and report the trials.' },
+    { id: 'mods', group: 'life', name: 'Modification impact assessment', from: 'M', to: 'I', feeds: ['mods', 'raido'], answers: 'What does this change do to workload, layout and training?', what: 'A short HFI cycle for each significant change: who uses it, which tasks change, where it goes, what it displaces and what training it needs.' },
+    { id: 'events', group: 'life', name: 'Occurrence and incident analysis', from: 'M', to: 'I', feeds: ['mods', 'raido'], answers: 'Why did people act as they did, and what in the system would prevent it recurring?', what: 'Analyse the human factors of occurrences and near misses at the individual, team, equipment and organisational levels, and recommend design and organisational changes.' },
+    { id: 'tna', group: 'life', name: 'Training and procedures support', from: 'D', to: 'I', feeds: ['tna'], answers: 'Is training covering real tasks, rather than design shortfalls?', what: 'Provide task data to the training needs analysis, review procedures and documentation for usability, and flag where design changes would reduce training burden.' },
+  ];
+  // neighbouring specialisms: who owns what, and what HF brings
+  const PARTNERS = [
+    { name: 'Safety engineering', owns: 'The safety case and hazard log', hf: 'The human contribution to hazards, error analysis, human reliability data and error-tolerant design.' },
+    { name: 'Systems and design engineering', owns: 'The architecture, the design and its trades', hf: 'Requirements for the people in the system, task-based layouts, and evaluation of options with users.' },
+    { name: 'Software and interface developers', owns: 'Building the interface', hf: 'The task analysis, alerting philosophy, style guide and user evaluation of prototypes.' },
+    { name: 'Integrated logistic support', owns: 'Support and maintenance analysis', hf: 'Maintainer tasks, access, handling, and the workload and skill of maintenance.' },
+    { name: 'Training authority', owns: 'The training needs analysis and training design', hf: 'Task, skill and difficulty data, and design changes that reduce training burden.' },
+    { name: 'Test and evaluation', owns: 'The ITEA plan and trials', hf: 'HF test specifications, representative participants and human performance measures.' },
+    { name: 'Occupational health and environmental test', owns: 'Clinical assessment, health surveillance and measurement', hf: 'Exposure criteria in the requirements, design measures that reduce exposure, and interpretation for users.' },
+  ];
+  const SQEP = {
+    text: 'A suitably qualified and experienced person (SQEP) in human factors normally holds a degree or postgraduate qualification in ergonomics, human factors or a closely related discipline, has supervised experience of applying it to systems, and is registered with a professional body. In the UK the Chartered Institute of Ergonomics & Human Factors (CIEHF) registers members and awards the Chartered Ergonomist and Human Factors Specialist designation (C.ErgHF). Def Stan 00-251 expects the supplier\'s HFI Plan to name competent HF staff, and the acquirer to assess that competence at tender.',
+    refs: ['ciehf', 'ds251i3'],
+  };
+
   // ---- what to do in your role ----
   const ROLES = [
     { id: 'pm', name: 'Programme and project managers', points: ['Fund an HFI Focus from the start and maintain continuity in the post.', 'Review the Early Human Factors Analysis and the RAIDO register at every programme review, starting with the highest risks.', 'Manage an open HF risk as any other: an owner, a mitigation, a date and evidence for closure.', 'Budget for user evaluation during design, not only at acceptance.', 'Do not allow schedule pressure to move HF evaluation after design freeze.', 'For every proposed modification, ask who uses it, which tasks change and what it displaces.'] },
@@ -1090,26 +1307,26 @@ const HFE_HFI = (() => {
 
   // ---- programme health check: a quick self-assessment by stage ----
   const CHECK = [
-    { id: 'c1', stage: 'hfi1', q: 'There is a named HFI Focus, with funded time.', why: 'Without an owner, HFI happens only where someone volunteers.', fix: 'Appoint an HFI Focus (JSP 912 Part 1 names the roles).' },
-    { id: 'c2', stage: 'hfi1', q: 'There is a current HFI Plan that says who does what, when.', why: 'The plan is how HFI work gets into schedules and budgets.', fix: 'Draft or refresh the HFI Plan and tie it to the project schedule.' },
-    { id: 'c3', stage: 'hfi1', q: 'A Target Audience Description names the users, their numbers, skills, body sizes and kit.', why: 'Every HF requirement and test depends on who the users are.', fix: 'Write the TAD, including the smallest and largest users in full kit.' },
-    { id: 'c4', stage: 'hfi1', q: 'Lessons from the predecessor system are in the user requirements.', why: 'Users\' known problems are the cheapest requirements you will ever get.', fix: 'Review in-service feedback and lessons records for the system being replaced.' },
-    { id: 'c5', stage: 'hfi2', q: 'An Early Human Factors Analysis has been done.', why: 'JSP 912 calls the EHFA central: it gives the risk-based reason for the HFI work.', fix: 'Run an EHFA and open the RAIDO register from it.' },
-    { id: 'c6', stage: 'hfi2', q: 'The HFI RAIDO register is live: entries have owners, mitigations and review dates.', why: 'A register nobody reviews is a document, not a risk process.', fix: 'Review the register at the programme risk board, alongside other risks.' },
-    { id: 'c7', stage: 'hfi2', q: 'HF system requirements are measurable, with test conditions and the target audience.', why: 'Untestable requirements are met on paper and fought over at acceptance.', fix: 'Rewrite each HFSR with a measure, a condition and a user population.' },
-    { id: 'c8', stage: 'hfi2', q: 'HFI deliverables and competence are in the contract.', why: 'The contract buys only what is written into it.', fix: 'Specify HFPRs, deliverables and due dates (Def Stan 00-251 offers a starting set).' },
-    { id: 'c19', stage: 'hfi2', q: 'The HFI tailoring tier has been set from the EHFA, with a reason.', why: 'Under Def Stan 00-251 Issue 3 the tier decides how much HFI is required; with no tier stated, full HFI applies.', fix: 'Set the tier from novelty, design influence and safety-critical human tasks, not project size.' },
-    { id: 'c9', stage: 'hfi3', q: 'Tenders were scored on HFI evidence, not just "will comply".', why: 'The tender is the last cheap chance to choose a supplier for their HF capability.', fix: 'Ask for named HF staff, methods and evidence from similar systems.' },
-    { id: 'c20', stage: 'hfi4', q: 'There is a plan for the evidence to reach each milestone\'s Human Readiness Level.', why: 'Issue 3 sets minimum HRLs (5 by PDR, 6 by CDR) that need user evaluations during design.', fix: 'Plan user evaluations, their fidelity and their timing against the milestones.' },
-    { id: 'c10', stage: 'hfi4', q: 'An MOD and supplier HFI working group meets regularly.', why: 'HF issues need a forum where both sides can agree changes.', fix: 'Set one up with terms of reference and a standing RAIDO review.' },
-    { id: 'c11', stage: 'hfi4', q: 'Representative users have tried the design (model, mock-up or prototype) before design freeze.', why: 'Change is cheapest while the design is still a drawing.', fix: 'Plan early user trials with mock-ups or 3D models.' },
-    { id: 'c12', stage: 'hfi4', q: 'Reach, vision and clearance have been checked for the smallest and largest users in kit.', why: 'Average users hide the people the design fails.', fix: 'Model the workspace with the target audience\'s extremes.' },
-    { id: 'c13', stage: 'hfi4', q: 'Task, workload and error analyses inform the design and the safety case.', why: 'The safety case is only as good as its assumptions about people.', fix: 'Do an HTA, an error analysis and, where it matters, quantification; feed the hazard log.' },
-    { id: 'c14', stage: 'hfi4', q: 'Exposure to noise, vibration and heat is measured on hardware, not only estimated.', why: 'On Ajax, exposure was estimated rather than measured until crews reported symptoms.', fix: 'Instrument early prototypes and trials.' },
-    { id: 'c15', stage: 'hfi5', q: 'Acceptance trials use representative users, kit and conditions.', why: 'Trials with the wrong people pass faults into service.', fix: 'Write test specifications that name the participants and conditions.' },
-    { id: 'c16', stage: 'hfi5', q: 'RAIDO items are closed only with evidence and the HFI working group\'s agreement.', why: 'Closing risks on paper moves them into service, unseen.', fix: 'Attach evidence to every closure; transfer open items explicitly.' },
-    { id: 'c17', stage: 'hfi6', q: 'Someone owns HFI after the In-Service Date.', why: 'Most of the life, and the cost, is in service.', fix: 'Name an in-service HFI owner and keep the register open.' },
-    { id: 'c18', stage: 'hfi6', q: 'Modifications are assessed for their effect on users, layout and training.', why: 'Upgrades are where integration is most often skipped.', fix: 'Run a small HFI cycle for every significant modification.' },
+    { id: 'c1', art: 'plan', stage: 'hfi1', q: 'There is a named HFI Focus, with funded time.', why: 'Without an owner, HFI happens only where someone volunteers.', fix: 'Appoint an HFI Focus (JSP 912 Part 1 names the roles).' },
+    { id: 'c2', art: 'plan', stage: 'hfi1', q: 'There is a current HFI Plan that says who does what, when.', why: 'The plan is how HFI work gets into schedules and budgets.', fix: 'Draft or refresh the HFI Plan and tie it to the project schedule.' },
+    { id: 'c3', art: 'tad', stage: 'hfi1', q: 'A Target Audience Description names the users, their numbers, skills, body sizes and kit.', why: 'Every HF requirement and test depends on who the users are.', fix: 'Write the TAD, including the smallest and largest users in full kit.' },
+    { id: 'c4', art: 'ehfa', stage: 'hfi1', q: 'Lessons from the predecessor system are in the user requirements.', why: 'Users\' known problems are the cheapest requirements you will ever get.', fix: 'Review in-service feedback and lessons records for the system being replaced.' },
+    { id: 'c5', art: 'ehfa', stage: 'hfi2', q: 'An Early Human Factors Analysis has been done.', why: 'JSP 912 calls the EHFA central: it gives the risk-based reason for the HFI work.', fix: 'Run an EHFA and open the RAIDO register from it.' },
+    { id: 'c6', art: 'raido', stage: 'hfi2', q: 'The HFI RAIDO register is live: entries have owners, mitigations and review dates.', why: 'A register nobody reviews is a document, not a risk process.', fix: 'Review the register at the programme risk board, alongside other risks.' },
+    { id: 'c7', art: 'reqs', stage: 'hfi2', q: 'HF system requirements are measurable, with test conditions and the target audience.', why: 'Untestable requirements are met on paper and fought over at acceptance.', fix: 'Rewrite each HFSR with a measure, a condition and a user population.' },
+    { id: 'c8', art: 'reqs', stage: 'hfi2', q: 'HFI deliverables and competence are in the contract.', why: 'The contract buys only what is written into it.', fix: 'Specify HFPRs, deliverables and due dates (Def Stan 00-251 offers a starting set).' },
+    { id: 'c19', art: 'plan', stage: 'hfi2', q: 'The HFI tailoring tier has been set from the EHFA, with a reason.', why: 'Under Def Stan 00-251 Issue 3 the tier decides how much HFI is required; with no tier stated, full HFI applies.', fix: 'Set the tier from novelty, design influence and safety-critical human tasks, not project size.' },
+    { id: 'c9', art: 'plan', stage: 'hfi3', q: 'Tenders were scored on HFI evidence, not just "will comply".', why: 'The tender is the last cheap chance to choose a supplier for their HF capability.', fix: 'Ask for named HF staff, methods and evidence from similar systems.' },
+    { id: 'c20', art: 'trials', stage: 'hfi4', q: 'There is a plan for the evidence to reach each milestone\'s Human Readiness Level.', why: 'Issue 3 sets minimum HRLs (5 by PDR, 6 by CDR) that need user evaluations during design.', fix: 'Plan user evaluations, their fidelity and their timing against the milestones.' },
+    { id: 'c10', art: 'raido', stage: 'hfi4', q: 'An MOD and supplier HFI working group meets regularly.', why: 'HF issues need a forum where both sides can agree changes.', fix: 'Set one up with terms of reference and a standing RAIDO review.' },
+    { id: 'c11', art: 'trials', stage: 'hfi4', q: 'Representative users have tried the design (model, mock-up or prototype) before design freeze.', why: 'Change is cheapest while the design is still a drawing.', fix: 'Plan early user trials with mock-ups or 3D models.' },
+    { id: 'c12', art: 'workspace', stage: 'hfi4', q: 'Reach, vision and clearance have been checked for the smallest and largest users in kit.', why: 'Average users hide the people the design fails.', fix: 'Model the workspace with the target audience\'s extremes.' },
+    { id: 'c13', art: 'hra', stage: 'hfi4', q: 'Task, workload and error analyses inform the design and the safety case.', why: 'The safety case is only as good as its assumptions about people.', fix: 'Do an HTA, an error analysis and, where it matters, quantification; feed the hazard log.' },
+    { id: 'c14', art: 'workspace', stage: 'hfi4', q: 'Exposure to noise, vibration and heat is measured on hardware, not only estimated.', why: 'On Ajax, exposure was estimated rather than measured until crews reported symptoms.', fix: 'Instrument early prototypes and trials.' },
+    { id: 'c15', art: 'trials', stage: 'hfi5', q: 'Acceptance trials use representative users, kit and conditions.', why: 'Trials with the wrong people pass faults into service.', fix: 'Write test specifications that name the participants and conditions.' },
+    { id: 'c16', art: 'case', stage: 'hfi5', q: 'RAIDO items are closed only with evidence and the HFI working group\'s agreement.', why: 'Closing risks on paper moves them into service, unseen.', fix: 'Attach evidence to every closure; transfer open items explicitly.' },
+    { id: 'c17', art: 'mods', stage: 'hfi6', q: 'Someone owns HFI after the In-Service Date.', why: 'Most of the life, and the cost, is in service.', fix: 'Name an in-service HFI owner and keep the register open.' },
+    { id: 'c18', art: 'mods', stage: 'hfi6', q: 'Modifications are assessed for their effect on users, layout and training.', why: 'Upgrades are where integration is most often skipped.', fix: 'Run a small HFI cycle for every significant modification.' },
   ];
   const ANSWERS = [{ id: 'yes', label: 'Yes', score: 2 }, { id: 'part', label: 'Partly', score: 1 }, { id: 'no', label: 'No', score: 0 }, { id: 'dk', label: 'Don\'t know', score: 0 }];
   // answers: { c1: 'yes' | 'part' | 'no' | 'dk' }; only the stages in `stages` count (default: all)
@@ -1136,6 +1353,7 @@ const HFE_HFI = (() => {
     some: 'Parts of HFI are in place. The gaps below are where late, expensive surprises usually come from.',
     weak: 'HFI is mostly missing. Expect the human issues to surface at trials or in service, when they cost most to fix.',
   };
+  const artName = id => (ARTEFACTS.find(a => a.id === id) || {}).name || '';
   function checkText(answers, project) {
     const r = scoreCheck(answers), lab = Object.fromEntries(ANSWERS.map(x => [x.id, x.label]));
     const st = Object.fromEntries(STAGES.map(s => [s.id, s.code + ' ' + s.name]));
@@ -1146,7 +1364,7 @@ const HFE_HFI = (() => {
       if (c.stage !== cur) { cur = c.stage; lines.push('', st[cur]); }
       lines.push(`  [${answers && answers[c.id] ? lab[answers[c.id]] : 'not answered'}] ${c.q}`);
     }
-    if (r.gaps.length) { lines.push('', 'Gaps, most important first:'); r.gaps.forEach((g, i) => lines.push(`${i + 1}. ${g.q} (${lab[g.answer]})`, `   Why it matters: ${g.why}`, `   Next step: ${g.fix}`)); }
+    if (r.gaps.length) { lines.push('', 'Gaps, most important first:'); r.gaps.forEach((g, i) => lines.push(`${i + 1}. ${g.q} (${lab[g.answer]})`, `   Why it matters: ${g.why}`, `   Next step: ${g.fix}`, `   Evidence to ask for: ${artName(g.art)}`)); }
     lines.push('', META.disclaimer);
     return lines.join('\n');
   }
@@ -1164,6 +1382,8 @@ const HFE_HFI = (() => {
     ['HuFIMS', 'The Human Factors Integration Management System: MOD guidance on how to do HFI, on the Knowledge in Defence portal.'],
     ['HFI', 'Human Factors Integration: the process that brings the human component of capability together with the equipment through the lifecycle. Called HSI (human systems integration) in the US and NATO, where it grew from the US Army\'s MANPRINT programme.'],
     ['HFI Case', 'The argument and evidence that the HFI requirements have been met.'],
+    ['HFI Log', 'The running record of HF activities, decisions and evidence that the HFI Case Report draws on.'],
+    ['C.ErgHF', 'Chartered Ergonomist and Human Factors Specialist: the CIEHF\'s chartered designation.'],
     ['HFI Focus', 'The person responsible for managing HFI on a capability or project.'],
     ['HFPR', 'Human factors process requirement: HFI work the supplier must do.'],
     ['HFSR', 'Human factors system requirement: what the system must achieve for its users, with a measure.'],
@@ -1217,18 +1437,27 @@ const HFE_HFI = (() => {
     FIXES.forEach(f => need(ph.has(f.until) && (!f.from || ph.has(f.from)), f.id + ': bad phase'));
     COMMIT.points.forEach(p => need(ph.has(p.ph), 'commit: bad phase')); refsOk(COMMIT.refs, 'commit: bad ref');
     refsOk(SYSTEM.refs, 'system: bad ref');
-    CHECK.forEach(c => need(st.has(c.stage), c.id + ': bad stage'));
+    CHECK.forEach(c => { need(st.has(c.stage), c.id + ': bad stage'); need(ARTEFACTS.some(a => a.id === c.art), c.id + ': bad artefact'); });
+    const ac = new Set(ART_COLS.map(c => c.id)), ak = new Set(ART_KINDS.map(k => k.id)), ai = new Set(ARTEFACTS.map(a => a.id));
+    ARTEFACTS.forEach(a => { need(ak.has(a.kind), a.id + ': bad kind'); need(Object.keys(a.cells).length && Object.entries(a.cells).every(([k, v]) => ac.has(k) && v in ART_CELL), a.id + ': bad cells'); refsOk(a.refs, a.id + ': bad ref'); need(a.stages.every(x => st.has(x)), a.id + ': bad stage'); ['what', 'missing', 'enables'].forEach(k => need(a[k], a.id + ': no ' + k)); ['contains', 'good', 'weak', 'check'].forEach(k => need(a[k].length >= 2, a.id + ': too few ' + k)); });
+    need(ARTEFACTS.filter(a => a.kind === 'core').length === 4, 'artefacts: Issue 3 names four mandatory artefacts');
+    DEPTHS.forEach((d, i) => { need(d.n === i + 1, d.id + ': out of order'); need(d.needs.every(x => ai.has(x)), d.id + ': bad artefact'); need(d.can.length && d.cannot, d.id + ': incomplete'); });
+    const og = new Set(OFFER_GROUPS.map(g => g.id)), phi = id => PHASES.findIndex(p => p.id === id);
+    OFFERS.forEach(o => { need(og.has(o.group), o.id + ': bad group'); need(phi(o.from) >= 0 && phi(o.to) >= phi(o.from), o.id + ': bad phases'); need(o.feeds.length && o.feeds.every(x => ai.has(x)), o.id + ': bad artefact'); need(o.answers && o.what, o.id + ': incomplete'); });
+    OFFER_GROUPS.forEach(g => need(OFFERS.some(o => o.group === g.id), g.id + ': empty group'));
+    ARTEFACTS.forEach(a => need(OFFERS.some(o => o.feeds.includes(a.id)), a.id + ': no offer produces it'));
+    refsOk(SQEP.refs, 'sqep: bad ref');
     EXAMPLE.steps.forEach(s => need(st.has(s.stage), 'example: bad stage')); refsOk(EXAMPLE.refs, 'example: bad ref');
     BRIEF.cases.forEach(c => need(cs.has(c), 'brief: bad case ' + c)); BRIEF.refs.forEach(r => need(refIds.has(r), 'brief: bad ref ' + r));
     refsOk(COST.comanche.refs, 'cost: bad ref');
     // every reference is cited somewhere
-    const all = JSON.stringify({ STAGES, DS251, CASES, REASONS, OBJECTIONS, COMMIT, SYSTEM, EXAMPLE, BRIEF, COST });
-    const extra = ['jsp912a', 'jsp912b', 'ds251', 'hrl', 'ipm', 'iea', 'rasmussen', 'bruseberg', 'dodHsi'];   // cited from the page itself
+    const all = JSON.stringify({ STAGES, DS251, ARTEFACTS, SQEP, CASES, REASONS, OBJECTIONS, COMMIT, SYSTEM, EXAMPLE, BRIEF, COST });
+    const extra = ['jsp912a', 'jsp912b', 'ds251', 'hrl', 'ipm', 'iea', 'rasmussen', 'bruseberg', 'dodHsi', 'ds250', 'mil1472'];   // cited from the page itself
     Object.keys(REFS).forEach(r => need(all.includes('"' + r + '"') || extra.includes(r), 'uncited ref ' + r));
     return out;
   }
 
-  return { META, REFS, PHASES, MILESTONES, GATES, STAGES, DS251, HRL_LEVELS, FACTORS, LEVELS, DOMAINS, DOMAIN_NOTE, TRADEOFFS, INTERFACES, CELL, COST, COMMIT, FIXES, REASONS, OBJECTIONS, COMPARE, SYSTEM, CASES, EXAMPLE, AREAS, ROLES, CHECK, ANSWERS, BANDS, GLOSSARY, BRIEF, escalate, scoreCheck, checkText, checks };
+  return { META, REFS, PHASES, MILESTONES, GATES, STAGES, DS251, HRL_LEVELS, FACTORS, LEVELS, DOMAINS, DOMAIN_NOTE, TRADEOFFS, INTERFACES, CELL, COST, COMMIT, FIXES, REASONS, OBJECTIONS, COMPARE, SYSTEM, CASES, EXAMPLE, AREAS, ARTEFACTS, ART_COLS, ART_CELL, ART_KINDS, DEPTHS, OFFER_GROUPS, OFFERS, PARTNERS, SQEP, ROLES, CHECK, ANSWERS, BANDS, GLOSSARY, BRIEF, escalate, scoreCheck, checkText, checks };
 })();
 if (typeof module !== 'undefined') module.exports = HFE_HFI;
 
@@ -1340,6 +1569,9 @@ const REF_IDS = Object.keys(H.REFS), refNo = id => REF_IDS.indexOf(id) + 1;
 const cite = ids => (ids && ids.length ? `<sup class="r">${ids.map(id => `<a href="#/refs" data-ref="${id}" title="${esc(H.REFS[id].text)}">[${refNo(id)}]</a>`).join('')}</sup>` : '');
 const stageOf = id => H.STAGES.find(s => s.id === id), domOf = id => H.DOMAINS.find(d => d.id === id), caseOf = id => H.CASES.find(c => c.id === id), facOf = id => H.FACTORS.find(f => f.id === id);
 const phOf = id => H.PHASES.find(p => p.id === id);
+const artOf = id => H.ARTEFACTS.find(a => a.id === id), offOf = id => H.OFFERS.find(o => o.id === id);
+const artLinks = ids => ids.map(a => `<a class="lk" href="#/deliverables" data-art="${a}">${esc(artOf(a).name)}</a>`).join(', ');
+const offLinks = ids => ids.map(o => `<a class="lk" href="#/offer" data-offer="${o}">${esc(offOf(o).name)}</a>`).join(', ');
 const ul = xs => `<ul class="b">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 const money = v => '£' + (v >= 1e6 ? (v / 1e6).toLocaleString('en-GB', { maximumFractionDigits: v >= 1e7 ? 0 : 1 }) + ' million' : Math.round(v).toLocaleString('en-GB'));
 const fchips = fs => fs.map(f => `<span class="chip f-${f}" title="${esc(facOf(f).name)}">${esc(facOf(f).name)}</span>`).join('');
@@ -1357,6 +1589,7 @@ const CHAPTERS = [
   { id: 'domains', name: 'The five domains', group: 'The process' },
   { id: 'factors', name: 'Physical, cognitive and organisational', group: 'The process' },
   { id: 'ds251', name: 'Def Stan 00-251 Issue 3', group: 'The process' },
+  { id: 'deliverables', name: 'What a delivery must produce', group: 'The process' },
   { id: 'cost', name: 'Cost and timing', group: 'The argument' },
   { id: 'minimum', name: 'Compliance-only versus integrated', group: 'The argument' },
   { id: 'objections', name: 'Common objections', group: 'The argument' },
@@ -1365,12 +1598,13 @@ const CHAPTERS = [
   { id: 'example', name: 'Worked example: GCS display', group: 'The argument' },
   { id: 'areas', name: 'By product area', group: 'Application' },
   { id: 'roles', name: 'What to do in your role', group: 'Application' },
+  { id: 'offer', name: 'What HF SQEPs offer', group: 'Application' },
   { id: 'check', name: 'Programme health check', group: 'Application' },
   { id: 'brief', name: 'One-page briefing', group: 'Share' },
   { id: 'glossary', name: 'Glossary', group: 'Reference' },
   { id: 'refs', name: 'References', group: 'Reference' },
 ];
-let current = 'start', selStage = 'hfi2', selIf = 'mech', ifView = 'both', selArea = 'rotary', caseFilter = { f: '', kind: '' };
+let current = 'start', selArt = 'plan', selOff = 'health', selStage = 'hfi2', selIf = 'mech', ifView = 'both', selArea = 'rotary', caseFilter = { f: '', kind: '' };
 const state = { check: {}, project: '' };
 try { Object.assign(state, JSON.parse(store.get('hfe-hfi.state') || '{}')); } catch { /* bad state */ }
 const saveState = () => store.set('hfe-hfi.state', JSON.stringify({ check: state.check, project: state.project }));
@@ -1449,6 +1683,36 @@ const VIEWS = {
       <div class="card"><h2>Significance</h2><p>${esc(D.value)}</p></div>${next('ds251')}`;
   },
 
+  deliverables() {
+    const a = artOf(selArt), kind = H.ART_KINDS.find(k => k.id === a.kind), by = H.OFFERS.filter(o => o.feeds.includes(a.id)).map(o => o.id);
+    return `<div class="card"><h1>What an MOD delivery requires from human factors</h1><p class="lead">An MOD acquisition is expected to produce a defined set of human factors outputs. The Issue 3 draft of Def Stan 00-251 makes four of them mandatory on every project; the rest are the inputs and evidence those four depend on.${cite(['jsp912b', 'ds251i3'])} For each output this chapter sets out what it is, when it is due, what a sound one contains, and what someone carrying out a health check should ask for, do about a gap, and be able to conclude from it.</p></div>
+      <div class="card"><h2>The outputs across the milestones</h2><div class="lcwrap">${artMatrixSvg()}</div><p class="sub" style="margin-top:6px">Open circle: first issue. Small dot: updated and reviewed. Filled circle: final, accepted or baselined. Indicative: the contract and the accepted HFI Plan set the actual dates, and the tier scales the content. Select an output for detail.</p></div>
+      <div class="card" id="artsel"><span class="kicker">${esc(kind.name)}</span><h2 style="margin-top:2px">${esc(a.name)}</h2><p class="sub">Owner: ${esc(a.owner)} · Stages: ${a.stages.map(x => esc(stageOf(x).code)).join(', ')}</p>
+        <p>${esc(a.what)}${cite(a.refs)}</p>
+        <div class="grid2"><div><h3>Contents</h3>${ul(a.contains)}<h3>What a sound one looks like</h3>${ul(a.good)}</div><div><h3>Warning signs</h3>${ul(a.weak)}<h3>Questions for a health check</h3><ol class="s">${a.check.map(q => `<li>${esc(q)}</li>`).join('')}</ol></div></div>
+        <div class="vs"><div class="min"><b>If it is missing</b>${esc(a.missing)}</div><div class="good"><b>What it allows a reviewer to do</b>${esc(a.enables)}</div></div>
+        <p class="sub" style="margin-top:8px">Produced or fed by: ${offLinks(by)}</p></div>
+      <div class="card"><h2>How deep a health check can go</h2><p>The depth of an independent review is limited by what the programme can provide. A review of documents alone can show whether HFI is planned and governed; only analysis of the design, or evaluation with users, can show whether the system works for the people who will use it. State the level reached in every health check report, so that its conclusions are not read as stronger than they are.</p>
+        ${fig(depthSvg(), 'Each level needs the outputs listed beneath it, as well as those of the levels below, and can support stronger conclusions about the users.')}
+        <table class="r"><thead><tr><th>Level</th><th>What it involves</th><th>What it can establish</th><th>What it cannot</th><th>Typical effort</th></tr></thead><tbody>${H.DEPTHS.map(d => `<tr><td><b>${d.n}. ${esc(d.name)}</b><br><small class="muted">Needs: ${artLinks(d.needs)}</small></td><td>${esc(d.does)}</td><td>${ul(d.can)}</td><td>${esc(d.cannot)}</td><td>${esc(d.effort)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="card"><h2>Acting on what you find</h2><p>Record each gap as an entry in the HFI RAIDO register, with an owner, an action and a date, and raise the most serious at the programme risk board. Under the Issue 3 draft, a missing or deficient mandatory output before a milestone can lead to a determination of compliant with conditions or not compliant, so a gap found early is cheaper to close.${cite(['ds251i3'])}</p>
+        <table class="r"><thead><tr><th>Output</th><th>If it is missing</th><th>First warning sign</th></tr></thead><tbody>${H.ART_KINDS.map(k => `<tr class="sh"><td colspan="3">${esc(k.name)}</td></tr>` + H.ARTEFACTS.filter(x => x.kind === k.id).map(x => `<tr><td><a class="lk" href="#/deliverables" data-art="${x.id}"><b>${esc(x.name)}</b></a></td><td>${esc(x.missing)}</td><td>${esc(x.weak[0])}</td></tr>`).join('')).join('')}</tbody></table>
+        <p class="sub" style="margin-top:6px">To score a programme question by question, use the <a class="lk" href="#/check">Programme health check</a>; each gap there names the output to ask for.</p></div>${next('deliverables')}`;
+  },
+
+  offer() {
+    const o = offOf(selOff), g = H.OFFER_GROUPS.find(x => x.id === o.group), span = o.from === o.to ? phOf(o.from).name : phOf(o.from).name + ' to ' + phOf(o.to).name;
+    return `<div class="card"><h1>What HF SQEPs offer</h1><p class="lead">Suitably qualified and experienced human factors specialists provide engineering services across the lifecycle. Each service below answers a question the programme has to answer in any case, about its users, and produces or feeds one of the outputs an MOD delivery requires (see <a class="lk" href="#/deliverables">What a delivery must produce</a>). The earlier a service is used, the more of the design it can still influence.</p></div>
+      <div class="card"><h2>Services across the lifecycle</h2><div class="lcwrap">${offerSvg()}</div><p class="sub" style="margin-top:6px">Each bar spans the phases in which the service is normally used. Select a service for detail.</p></div>
+      <div class="card" id="offsel"><span class="kicker">${esc(g.name)}</span><h2 style="margin-top:2px">${esc(o.name)}</h2><p class="sub">${esc(span)}</p>
+        <div class="vs" style="grid-template-columns:1fr"><div class="good"><b>The question it answers</b>${esc(o.answers)}</div></div>
+        <p style="margin-top:8px">${esc(o.what)}</p><p class="sub">Produces or feeds: ${artLinks(o.feeds)}</p></div>
+      <div class="card"><h2>All services</h2><table class="r"><thead><tr><th>Service</th><th>The question it answers</th><th>Produces or feeds</th></tr></thead><tbody>${H.OFFER_GROUPS.map(gr => `<tr class="sh"><td colspan="3">${esc(gr.name)}</td></tr>` + H.OFFERS.filter(x => x.group === gr.id).map(x => `<tr><td><a class="lk" href="#/offer" data-offer="${x.id}"><b>${esc(x.name)}</b></a></td><td>${esc(x.answers)}</td><td>${x.feeds.map(f => esc(artOf(f).short)).join(', ')}</td></tr>`).join('')).join('')}</tbody></table></div>
+      <div class="card"><h2>Working with other specialisms</h2><p>Several neighbouring disciplines own outputs that depend on human factors input. The division below is typical; the HFI Plan should confirm it for each project.</p><table class="r"><thead><tr><th>Specialism</th><th>Owns</th><th>What HF brings to it</th></tr></thead><tbody>${H.PARTNERS.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.owns)}</td><td>${esc(p.hf)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="card"><h2>Competence</h2><p>${esc(H.SQEP.text)}${cite(H.SQEP.refs)}</p></div>
+      <div class="card"><h2>Where to start</h2>${ul(['Early in a programme, an Early Human Factors Analysis or a document-level health check gives the most information for the least effort, and sets the scope of everything after it.', 'Once there is design data, digital human modelling, task analysis and expert review find most problems while they are still inexpensive to change.', 'Before each milestone, a mock compliance determination and HRL assessment shows whether the evidence will be ready, with time to act.'])}</div>${next('offer')}`;
+  },
+
   cost() {
     const base = Number(store.get('hfe-hfi.base')) || 10000;
     return `<div class="card"><h1>Cost and timing</h1><p class="lead">Most of a system's through-life cost is committed by early decisions: how many people it needs, with what skills, and how much training. HF deficiencies are seldom revealed by engineering tests; they appear when representative users operate the real system. The later that happens, the higher the cost of correction.</p></div>
@@ -1523,9 +1787,9 @@ const VIEWS = {
     const rows = H.CHECK.map(c => {
       let h = '';
       if (c.stage !== cur) { cur = c.stage; const s = stageOf(cur); h = `<tr class="sh"><td colspan="2">${esc(s.code)} ${esc(s.name)}</td></tr>`; }
-      return h + `<tr><td class="q">${esc(c.q)}<br><small class="muted">${esc(c.why)}</small></td><td><div class="opts" role="radiogroup" aria-label="${esc(c.q)}">${H.ANSWERS.map(a => `<label><input type="radio" name="${c.id}" value="${a.id}"${state.check[c.id] === a.id ? ' checked' : ''}>${esc(a.label)}</label>`).join('')}</div></td></tr>`;
+      return h + `<tr><td class="q">${esc(c.q)}<br><small class="muted">${esc(c.why)} Evidence: ${artLinks([c.art])}.</small></td><td><div class="opts" role="radiogroup" aria-label="${esc(c.q)}">${H.ANSWERS.map(a => `<label><input type="radio" name="${c.id}" value="${a.id}"${state.check[c.id] === a.id ? ' checked' : ''}>${esc(a.label)}</label>`).join('')}</div></td></tr>`;
     }).join('');
-    return `<div class="card"><h1>Programme health check</h1><p class="lead">Twenty questions, by stage, to assess where a programme's HFI stands. Answer for the stages the programme has reached; the answers are kept in this browser only.</p>
+    return `<div class="card"><h1>Programme health check</h1><p class="lead">Twenty questions, by stage, to assess where a programme's HFI stands. Answer for the stages the programme has reached; the answers are kept in this browser only. Each question names the output that would show the answer; <a class="lk" href="#/deliverables">What a delivery must produce</a> explains each output and how far a review can go with what exists.</p>
       <div class="row noprint" style="margin-top:8px"><label class="muted" for="proj">Programme</label><input id="proj" class="find" style="margin:0;min-width:240px" value="${esc(state.project)}" placeholder="Name (optional)"><button class="btn" id="hc-export">Export as text</button><button class="btn" id="hc-clear">Clear answers</button></div></div>
       <div class="card" id="hc-result">${checkResult(r)}</div>
       <div class="card"><table class="hc" id="hc">${rows}</table></div>${next('check')}`;
@@ -1730,11 +1994,60 @@ function optionsSvg() {
         <path class="reach" d="M45 170 A60 60 0 0 1 165 170"/></g>`; }).join('')}</svg>`;
 }
 
+/* ---------------- deliverables and offerings ---------------- */
+function artMatrixSvg() {
+  const C = H.ART_COLS, W = 900, L = 250, T = 40, rh = 24, hh = 22, cw = (W - L - 10) / C.length;
+  const rows = []; H.ART_KINDS.forEach(k => { rows.push({ head: k }); H.ARTEFACTS.filter(a => a.kind === k.id).forEach(a => rows.push({ a })); });
+  const Hh = T + rows.reduce((n, r) => n + (r.head ? hh : rh), 0) + 8;
+  let s = `<svg class="dg am" viewBox="0 0 ${W} ${Hh}" role="group" aria-label="When each human factors output is issued, updated and finalised">`;
+  C.forEach((c, i) => { s += `<rect class="phh" x="${L + i * cw + 1}" y="4" width="${cw - 2}" height="26" rx="4"/><text class="b" x="${L + i * cw + cw / 2}" y="21" text-anchor="middle"><title>${esc(c.name)}</title>${esc(c.short)}</text>`; });
+  let y = T;
+  rows.forEach(r => {
+    if (r.head) { s += `<text class="kh" x="4" y="${y + 15}">${esc(r.head.name)}</text><line class="grid" x1="4" x2="${W}" y1="${y + hh - 2}" y2="${y + hh - 2}"/>`; y += hh; return; }
+    const a = r.a, idx = C.map((c, i) => a.cells[c.id] ? i : -1).filter(i => i >= 0), cy = y + rh / 2;
+    s += `<g class="row${a.id === selArt ? ' on' : ''}" data-art="${a.id}" tabindex="0" role="button" aria-label="${esc(a.name)}"><rect class="rb" x="0" y="${y}" width="${W}" height="${rh}"/><text x="14" y="${y + 16}">${esc(a.name)}</text>`;
+    if (idx.length > 1) s += `<line class="lnk" x1="${L + idx[0] * cw + cw / 2}" x2="${L + idx[idx.length - 1] * cw + cw / 2}" y1="${cy}" y2="${cy}"/>`;
+    idx.forEach(i => { const v = a.cells[C[i].id], x = L + i * cw + cw / 2;
+      s += `<circle class="ac-${v}" cx="${x}" cy="${cy}" r="${v === 'u' ? 4 : 7}"><title>${esc(C[i].name)}: ${esc(H.ART_CELL[v])}</title></circle>`; });
+    s += '</g>'; y += rh;
+  });
+  return s + '</svg>';
+}
+function depthSvg() {
+  const D = H.DEPTHS, W = 900, base = 230, sw = 205, gap = 10, x0 = 40;
+  const lines = D.map(d => wrap(d.needs.filter((n, i, arr) => arr.indexOf(n) === i).map(n => H.ARTEFACTS.find(a => a.id === n).short).join(', '), 30));
+  const Hh = base + 30 + Math.max(...lines.map(l => l.length)) * 14 + 10;
+  let s = `<svg class="dg dp" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Four levels of health check, from document review to evaluation with users">`;
+  s += `<line class="lead" x1="22" y1="${base}" x2="22" y2="20" marker-end="url(#dpa)"/><defs><marker id="dpa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="dpah"/></marker></defs>`;
+  s += `<text class="sm" transform="translate(14 ${base - 4}) rotate(-90)">Strength of conclusions about users</text>`;
+  D.forEach((d, k) => { const x = x0 + k * (sw + gap), h = 80 + k * 42, y = base - h;
+    s += `<rect class="dstep d${k}" x="${x}" y="${y}" width="${sw}" height="${h}" rx="5"/><text class="big dn" x="${x + 10}" y="${y + 24}">${d.n}</text><text class="b dn" x="${x + 32}" y="${y + 22}">${tspans(wrap(d.name, 24), x + 32, 14)}</text><text class="dn sm2" x="${x + 10}" y="${y + h - 10}">${esc(d.effort)}</text>`;
+    s += `<text class="sm" x="${x + 2}" y="${base + 18}"><tspan class="b">Needs</tspan></text><text class="sm" x="${x + 2}" y="${base + 33}">${tspans(lines[k], x + 2, 14)}</text>`; });
+  s += `<line class="grid" x1="${x0}" x2="${W - 10}" y1="${base}" y2="${base}"/>`;
+  return s + '</svg>';
+}
+function offerSvg() {
+  const P = H.PHASES, W = 900, L = 290, T = 40, rh = 22, hh = 22, cw = (W - L - 10) / P.length;
+  const rows = []; H.OFFER_GROUPS.forEach(g => { rows.push({ head: g }); H.OFFERS.filter(o => o.group === g.id).forEach(o => rows.push({ o, gi: H.OFFER_GROUPS.indexOf(g) })); });
+  const Hh = T + rows.reduce((n, r) => n + (r.head ? hh : rh), 0) + 8, pi = id => P.findIndex(p => p.id === id);
+  let s = `<svg class="dg of" viewBox="0 0 ${W} ${Hh}" role="group" aria-label="Human factors services and the phases in which each is used">`;
+  P.forEach((p, i) => { s += `<rect class="phh" x="${L + i * cw + 1}" y="4" width="${cw - 2}" height="26" rx="4"/><text class="b" x="${L + i * cw + cw / 2}" y="21" text-anchor="middle"><title>${esc(p.name)}</title>${esc(cw < 95 ? p.short : p.name)}</text>`; });
+  let y = T;
+  rows.forEach(r => {
+    if (r.head) { s += `<text class="kh" x="4" y="${y + 15}">${esc(r.head.name)}</text><line class="grid" x1="4" x2="${W}" y1="${y + hh - 2}" y2="${y + hh - 2}"/>`; y += hh; return; }
+    const o = r.o, a = pi(o.from), b = pi(o.to);
+    s += `<g class="row${o.id === selOff ? ' on' : ''}" data-offer="${o.id}" tabindex="0" role="button" aria-label="${esc(o.name)}"><rect class="rb" x="0" y="${y}" width="${W}" height="${rh}"/><text x="14" y="${y + 15}">${esc(o.name)}</text>`;
+    s += `<rect class="obar g${r.gi % 6}" x="${L + a * cw + 6}" y="${y + 5}" width="${(b - a + 1) * cw - 12}" height="${rh - 10}" rx="5"><title>${esc(phOf(o.from).name)} to ${esc(phOf(o.to).name)}</title></rect></g>`;
+    y += rh;
+  });
+  return s + '</svg>';
+}
+
 /* ---------------- the health check ---------------- */
 function checkResult(r) {
   const lab = Object.fromEntries(H.ANSWERS.map(a => [a.id, a.label]));
   return `<div class="score"><span class="big band-${r.band}" id="hc-score">${r.pct}%</span><div><b>${r.got} of ${r.max}</b> · ${r.answered} of ${r.total} answered<br><span class="band-${r.band}" id="hc-band">${esc(H.BANDS[r.band])}</span></div></div>`
-    + (r.gaps.length ? `<h3>Gaps, most important first</h3>${r.gaps.slice(0, 8).map(g => `<div class="gap ${g.answer === 'part' ? '' : 'no'}"><b>${esc(g.q)}</b> <span class="chip">${esc(lab[g.answer])}</span><small>Why it matters: ${esc(g.why)}</small><small>Next step: ${esc(g.fix)}</small></div>`).join('')}${r.gaps.length > 8 ? `<p class="sub">and ${r.gaps.length - 8} more in the text export.</p>` : ''}` : '');
+    + (r.gaps.length ? `<h3>Gaps, most important first</h3>${r.gaps.slice(0, 8).map(g => `<div class="gap ${g.answer === 'part' ? '' : 'no'}"><b>${esc(g.q)}</b> <span class="chip">${esc(lab[g.answer])}</span><small>Why it matters: ${esc(g.why)}</small><small>Next step: ${esc(g.fix)}</small><small>Evidence to ask for: ${artLinks([g.art])}</small></div>`).join('')}${r.gaps.length > 8 ? `<p class="sub">and ${r.gaps.length - 8} more in the text export.</p>` : ''}` : '');
 }
 
 /* ---------------- the briefing ---------------- */
@@ -1787,6 +2100,11 @@ function wire(id) {
   }
   if ($('#br-print')) $('#br-print').onclick = printPage;
 }
+const goArt = id => { selArt = id; if (current !== 'deliverables') location.hash = '#/deliverables'; else keepScroll(() => show('deliverables')); setTimeout(() => { const el = $('#artsel'); if (el) el.scrollIntoView({ block: 'nearest' }); }, 60); };
+const goOff = id => { selOff = id; if (current !== 'offer') location.hash = '#/offer'; else keepScroll(() => show('offer')); setTimeout(() => { const el = $('#offsel'); if (el) el.scrollIntoView({ block: 'nearest' }); }, 60); };
+const navPick = e => { const a = e.target.closest('#page [data-art]'), o = e.target.closest('#page [data-offer]'); if (!a && !o) return false; e.preventDefault(); if (a) goArt(a.dataset.art); else goOff(o.dataset.offer); return true; };
+document.addEventListener('click', navPick);
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('svg [data-art], svg [data-offer]')) navPick(e); });
 function printPage() { try { window.print(); } catch { toast('Printing is blocked here: open the guide on hfe-lab.dev and print from there.'); } }
 
 /* ---------------- routing, theme, help, boot ---------------- */
@@ -1807,13 +2125,14 @@ if (/(^|\.)hfe-lab\.dev$|\.github\.io$/.test(location.hostname)) { const m = $('
 if (MODE === 'brief') { document.body.classList.add('mode-brief'); $$('.noguide').forEach(b => { b.hidden = true; }); $('.app').textContent = 'HFI briefing'; }
 const GUIDE = HFE_GUIDE.mount({ tool: 'hfi', button: '#help', guide: {
   name: 'the HFI Guide',
-  what: 'An explanatory guide to the MOD Human Factors Integration lifecycle for engineers and programme managers: the six HFI stages across CADMID, where human factors meets the other functions, the five domains, physical, cognitive and organisational factors, what changes in Def Stan 00-251 Issue 3, the case against a compliance-only approach, common objections, published cases, application by product area, and a programme health check.',
+  what: 'An explanatory guide to the MOD Human Factors Integration lifecycle for engineers and programme managers: the six HFI stages across CADMID, where human factors meets the other functions, the five domains, physical, cognitive and organisational factors, what changes in Def Stan 00-251 Issue 3, the outputs an MOD delivery requires and how to health-check them, the services HF specialists provide, the case against a compliance-only approach, common objections, published cases, application by product area, and a programme health check.',
   when: 'Use it to brief a team or a customer on HFI, to prepare for a milestone review, or to check where a programme\'s HFI stands.',
   teaser: 'A two-minute tour of the HFI Guide.',
   steps: [
     { title: 'Start with the lifecycle', text: 'The diagram shows the six HFI stages against CADMID, the approval points and the Human Readiness Level each milestone needs. Click a stage for its goal, activities, outputs, the minimum against doing it properly, and the questions to ask.', where: 'Lifecycle.', target: '#b-life' },
     { title: 'See where HF connects', text: 'A hub diagram and a function-by-phase map show where human factors meets concept, engineering, software, safety, test, manufacture, support and training, and which inputs the standards expect against those that go beyond the minimum.', where: 'Interfaces.', target: '#b-if' },
     { title: 'Set out the argument', text: 'Cost and timing, the compliance-only argument, common objections (including "HF is gold-plating"), systems thinking, and cases from defence, automotive and medical devices, each mapped to where it could have been caught.', where: 'The chapters on the left; Cases.', target: '#b-cases' },
+    { title: 'Know what to ask for', text: 'The outputs an MOD delivery requires (the four mandatory artefacts, the acquirer\'s inputs and the evidence behind them) on a milestone chart, each with what a sound one contains, what to do if it is missing, and how deep a health check can go with what exists. A companion chapter sets out the services HF specialists provide and the outputs each feeds.', where: 'What a delivery must produce; What HF SQEPs offer.', target: '#b-check' },
     { title: 'Check your programme', text: 'Answer twenty questions by stage. The score and the gaps update as you go, most important first, each with why it matters and a next step. Export the result as text.', where: 'Health check.', target: '#b-check' },
     { title: 'Share the briefing', text: 'A one-page summary for a manager or a customer, ready to print or save as PDF.', where: 'Briefing; Report prints any chapter.', target: '#b-brief' },
   ],
@@ -1822,7 +2141,7 @@ const GUIDE = HFE_GUIDE.mount({ tool: 'hfi', button: '#help', guide: {
   references: ['JSP 912 Human Factors Integration in Defence Systems, Parts 1 and 2 (v3.0, 2024).', 'Def Stan 00-251 Human Factors Integration for Defence Systems (Issue 2, 2021; Issue 3 consultation draft, 2026).', 'Every chapter cites its sources; References lists them all.'] },
   actions: [{ label: 'Open the lifecycle', run: () => { location.hash = '#/lifecycle'; } }] });
 route();
-window.__hfiApp = { H, show, state, get current() { return current; }, selectStage(id) { selStage = id; show('lifecycle'); }, selectInterface(id) { selIf = id; show('interfaces'); }, GUIDE, MODE };
+window.__hfiApp = { H, show, state, get current() { return current; }, selectStage(id) { selStage = id; show('lifecycle'); }, selectInterface(id) { selIf = id; show('interfaces'); }, selectArtefact(id) { selArt = id; show('deliverables'); }, selectOffer(id) { selOff = id; show('offer'); }, GUIDE, MODE };
 if (window.HFE_SPLASH) HFE_SPLASH.done();   // started: hide the splash screen (apps/common/splash.html)
 </script>
 </body></html>

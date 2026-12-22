@@ -303,6 +303,8 @@ h4:first-child{margin-top:0}
 .pseg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .rem{display:grid;grid-template-columns:112px minmax(0,1fr) 20px;gap:4px;margin-bottom:4px;align-items:start}
 .rem textarea{min-height:26px!important;resize:none;overflow:hidden}
+.rem-st{grid-column:2 / 4;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px}
+.rem-st select{width:auto}.rem-st input{flex:1;min-width:160px}
 .x{border:0;background:none;cursor:pointer;color:var(--faint);font-size:15px;line-height:1}
 .x:hover{color:var(--bad)}
 .lcard{border:1px solid var(--rule-strong);border-radius:5px;padding:8px;margin-bottom:10px;background:var(--panel-2)}
@@ -338,6 +340,397 @@ h4:first-child{margin-top:0}
   .insp{min-height:60vh;border-left:0;border-top:1px solid var(--rule-strong)}
 }
 </style>
+<script id="hfe-project">/* ---------------- shared project: one project across the suite (PRJ-05 to PRJ-08) ----------------
+   No DOM; uses core/evidence.js for the tag on tool files; unit-tested in Node by tests/project.test.js. Inlined into every tool page by tools/build.py
+   (with the project button, apps/common/project_ui.js).
+
+   A project is what the tools' files have in common: its name and protective marking, the design options being compared,
+   and one list of the people and systems in the work (actors), so that "Pilot" is the same item in the HTA, STPA, the
+   Distributed Systems Modeller and SysML. It also keeps a log of the files saved in it (tool, title, option, inputs hash),
+   so the project can say what it holds and which files were built on an older version of another.
+
+     { format: 'hfe-lab/project', version: 1, id, name, marking, created,
+       options: [{ id, name, note }], option: <id of the option being worked on, or ''>,
+       actors: [{ id, name, kind, aliases: [..], note }],
+       files: [{ tool, title, file, option, inputsHash, at }] }
+
+   Each tool file that belongs to the project carries a tag, `project: { id, name, option: { id, name } }`, written on save.
+   The tag is not an input: tools leave it out of their inputs hash, so moving a file to another option does not change
+   what was analysed. Ids are never reused within a project.
+
+   On hfe-lab.dev every tool is on one origin, so the project being worked on is kept in localStorage ('hfe-lab.project')
+   and seen by every tab; offline and claude.ai copies save and open it as a `.project.json` file. */
+const HFE_PROJECT = (() => {
+  // looked up when used: in a tool page core/evidence.js is defined after this module (with the tool's own scripts)
+  // (Workspace Visualiser keeps it in a module and puts it on window for this)
+  const EV = () => (typeof HFE_EVIDENCE !== 'undefined' ? HFE_EVIDENCE : globalThis.HFE_EVIDENCE || require('./evidence.js'));
+  const FORMAT = 'hfe-lab/project', VERSION = 1, KEY = 'hfe-lab.project';
+  const KINDS = {
+    person: { name: 'Person or role', hint: 'An operator, maintainer, commander or other role, e.g. Pilot, Sensor operator.' },
+    team: { name: 'Team or crew', hint: 'A group that acts as one, e.g. Mission crew, Ground crew.' },
+    system: { name: 'System or equipment', hint: 'A technical system, sub-system or piece of equipment, e.g. Autopilot, Datalink.' },
+    organisation: { name: 'Organisation', hint: 'An organisation or authority, e.g. Air traffic control, Operating authority.' }
+  };
+  const KIND_ORDER = ['person', 'team', 'system', 'organisation'];
+  const MAX_FILES = 200;
+  const str = v => (v == null ? '' : String(v));
+  const norm = s => str(s).trim().replace(/\s+/g, ' ').toLowerCase();
+  const nowIso = () => new Date().toISOString();
+  function newId(prefix) {
+    let r = '';
+    try { const a = new Uint8Array(6); (globalThis.crypto || require('crypto').webcrypto).getRandomValues(a); r = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
+    catch { r = Math.random().toString(16).slice(2, 14).padEnd(12, '0'); }
+    return prefix + r;
+  }
+  const nextId = (list, base) => { let n = list.length + 1; const have = new Set(list.map(x => x.id)); while (have.has(base + n)) n++; return base + n; };
+
+  function newProject(name) {
+    return { format: FORMAT, version: VERSION, id: newId('p-'), name: str(name).trim() || 'Untitled project', marking: '', created: nowIso(),
+      options: [], option: '', actors: [], files: [] };
+  }
+
+  function normalise(j) {
+    if (typeof j === 'string') { try { j = JSON.parse(j); } catch { throw new Error('That file is not JSON.'); } }
+    if (!j || j.format !== FORMAT) throw new Error('That file is not an HFE Lab project.');
+    if (j.version > VERSION) throw new Error(`The project was saved by a newer version of the tools (version ${j.version}; these read up to ${VERSION}).`);
+    const p = newProject(j.name);
+    p.id = /^[\w-]{3,64}$/.test(str(j.id)) ? str(j.id) : p.id;
+    p.marking = str(j.marking); p.created = str(j.created) || p.created;
+    const seen = new Set();
+    const uid = (want, base, list) => { let id = /^[\w-]{1,40}$/.test(str(want)) && !seen.has(base + ':' + want) ? str(want) : nextId(list, base); seen.add(base + ':' + id); return id; };
+    for (const o of Array.isArray(j.options) ? j.options : []) {
+      if (!o || !str(o.name).trim()) continue;
+      p.options.push({ id: uid(o.id, 'o', p.options), name: str(o.name).trim(), note: str(o.note) });
+    }
+    p.option = p.options.some(o => o.id === j.option) ? j.option : '';
+    for (const a of Array.isArray(j.actors) ? j.actors : []) {
+      if (!a || !str(a.name).trim()) continue;
+      p.actors.push({ id: uid(a.id, 'a', p.actors), name: str(a.name).trim(), kind: KINDS[a.kind] ? a.kind : 'person',
+        aliases: (Array.isArray(a.aliases) ? a.aliases : []).map(x => str(x).trim()).filter(Boolean), note: str(a.note) });
+    }
+    for (const f of Array.isArray(j.files) ? j.files.slice(-MAX_FILES) : []) {
+      if (!f || !f.tool) continue;
+      p.files.push({ tool: str(f.tool), title: str(f.title), file: str(f.file), option: str(f.option), inputsHash: str(f.inputsHash), at: str(f.at) });
+    }
+    return p;
+  }
+  const toJSON = p => JSON.stringify(normalise(p), null, 2);
+
+  /* ---------------- options ---------------- */
+  function addOption(p, name, note) {
+    const n = str(name).trim(); if (!n) throw new Error('Give the option a name.');
+    if (p.options.some(o => norm(o.name) === norm(n))) throw new Error(`There is already an option called ${n}.`);
+    const o = { id: nextId(p.options, 'o'), name: n, note: str(note) }; p.options.push(o); return o;
+  }
+  function renameOption(p, id, name) {
+    const o = p.options.find(x => x.id === id), n = str(name).trim(); if (!o || !n) return null;
+    if (p.options.some(x => x.id !== id && norm(x.name) === norm(n))) throw new Error(`There is already an option called ${n}.`);
+    o.name = n; return o;
+  }
+  // an option's id stays reserved (files may carry it); it is only taken off the list
+  function removeOption(p, id) { p.options = p.options.filter(o => o.id !== id); if (p.option === id) p.option = ''; }
+  const optionOf = (p, id) => (p && p.options.find(o => o.id === id)) || null;
+
+  /* ---------------- people and systems ---------------- */
+  function addActor(p, { name, kind = 'person', aliases = [], note = '' } = {}) {
+    const n = str(name).trim(); if (!n) throw new Error('Give the person or system a name.');
+    const clash = findActor(p, n); if (clash) throw new Error(`${n} is already in the list${clash.name !== n ? ` (as ${clash.name})` : ''}.`);
+    const a = { id: nextId(p.actors, 'a'), name: n, kind: KINDS[kind] ? kind : 'person', aliases: aliases.map(x => str(x).trim()).filter(Boolean), note: str(note) };
+    p.actors.push(a); return a;
+  }
+  function updateActor(p, id, patch) {
+    const a = p.actors.find(x => x.id === id); if (!a) return null;
+    if (patch.name != null) {
+      const n = str(patch.name).trim(), c = n && findActor(p, n);
+      if (!n) throw new Error('Give the person or system a name.');
+      if (c && c.id !== id) throw new Error(`${n} is already in the list.`);
+      a.name = n;
+    }
+    if (patch.kind && KINDS[patch.kind]) a.kind = patch.kind;
+    if (patch.aliases) a.aliases = patch.aliases.map(x => str(x).trim()).filter(Boolean);
+    if (patch.note != null) a.note = str(patch.note);
+    return a;
+  }
+  function removeActor(p, id) { p.actors = p.actors.filter(a => a.id !== id); }
+  // by name or alias, ignoring case and spacing
+  function findActor(p, name) {
+    const n = norm(name); if (!p || !n) return null;
+    return p.actors.find(a => norm(a.name) === n || a.aliases.some(x => norm(x) === n)) || null;
+  }
+  // the names a tool has used that are not in the project's list (empty when the list is empty: nothing to check against)
+  function unknownActors(p, names) {
+    if (!p || !p.actors.length) return [];
+    const out = [], seen = new Set();
+    for (const raw of names) {
+      const n = str(raw).trim(); if (!n || seen.has(norm(n))) continue; seen.add(norm(n));
+      if (!findActor(p, n)) out.push(n);
+    }
+    return out;
+  }
+  // a name as the project spells it (an alias gives the actor's own name)
+  const canonicalName = (p, name) => { const a = findActor(p, name); return a ? a.name : str(name).trim(); };
+  // names a tool has used, added to the list in one go (e.g. the actors of an HTA)
+  function addActors(p, names, kind = 'person') {
+    const added = [];
+    for (const n of names) { if (!str(n).trim() || findActor(p, n)) continue; added.push(addActor(p, { name: n, kind })); }
+    return added;
+  }
+
+  /* ---------------- tags on tool files ---------------- */
+  // the tag a tool writes into its file on save; null when no project is open
+  function tag(p) {
+    if (!p) return null;
+    const o = optionOf(p, p.option);
+    return { id: p.id, name: p.name, option: o ? { id: o.id, name: o.name } : null };
+  }
+  // a tag read from a file, cleaned (null if it is not one), its text and its stamp row: core/evidence.js owns these, so
+  // core modules can stamp a tag without loading this module
+  const readTag = t => EV().projectTag(t), tagText = t => EV().projectText(t), stampRows = t => EV().projectRows(t);
+  // how a file's tag relates to the open project: 'none' (file has no tag), 'same', 'other-option', 'other-project', 'no-project'
+  function relation(p, t) {
+    t = readTag(t);
+    if (!t) return 'none';
+    if (!p) return 'no-project';
+    if (t.id !== p.id) return 'other-project';
+    return (t.option ? t.option.id : '') === (p.option || '') ? 'same' : 'other-option';
+  }
+
+  /* ---------------- files saved in the project ---------------- */
+  // record a save; a newer save of the same tool, file and option replaces the older one
+  function logFile(p, { tool, title, file, inputsHash, at } = {}) {
+    if (!p || !tool) return null;
+    const e = { tool: str(tool), title: str(title), file: str(file), option: p.option || '', inputsHash: str(inputsHash), at: str(at) || nowIso() };
+    p.files = p.files.filter(f => !(f.tool === e.tool && f.file === e.file && f.option === e.option));
+    p.files.push(e); if (p.files.length > MAX_FILES) p.files = p.files.slice(-MAX_FILES);
+    return e;
+  }
+  // the latest saved file of each tool and title, per option
+  function filesByOption(p) {
+    const out = {};
+    for (const f of p.files) (out[f.option] || (out[f.option] = [])).push(f);
+    for (const k of Object.keys(out)) out[k].sort((a, b) => a.tool.localeCompare(b.tool) || b.at.localeCompare(a.at));
+    return out;
+  }
+  // has a file this one was built from been saved again since, with a different hash? (source: { tool, title, inputsHash })
+  function staleSource(p, src) {
+    if (!p || !src || !src.inputsHash) return null;
+    const later = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash && f.inputsHash !== src.inputsHash);
+    return later.length ? later.sort((a, b) => b.at.localeCompare(a.at))[0] : null;
+  }
+
+  /* ---------------- checks ---------------- */
+  function checks(p) {
+    const out = [];
+    if (!p) return out;
+    if (!p.options.length) out.push({ sev: 'info', msg: 'No design options yet. Add one for each alternative you are comparing, so files say which one they assessed.' });
+    if (!p.actors.length) out.push({ sev: 'info', msg: 'No people or systems yet. A shared list keeps names the same across the HTA, STPA and SysML.' });
+    const names = {};
+    for (const a of p.actors) for (const n of [a.name, ...a.aliases]) { const k = norm(n); (names[k] || (names[k] = [])).push(a.name); }
+    for (const [k, v] of Object.entries(names)) if (v.length > 1) out.push({ sev: 'warn', msg: `"${k}" names more than one item: ${[...new Set(v)].join(', ')}.` });
+    if (!p.marking) out.push({ sev: 'info', msg: 'No protective marking set for the project.' });
+    return out;
+  }
+
+  /* ---------------- storage (the page passes its own try/catch store) ---------------- */
+  function load(store) {
+    const raw = store && store.get(KEY);
+    if (!raw) return null;
+    try { return normalise(raw); } catch { return null; }
+  }
+  function save(store, p) { return !!(store && store.set(KEY, p ? JSON.stringify(p) : '')); }
+
+  return { FORMAT, VERSION, KEY, KINDS, KIND_ORDER, newProject, normalise, toJSON, addOption, renameOption, removeOption, optionOf,
+    addActor, updateActor, removeActor, findActor, unknownActors, canonicalName, addActors, tag, readTag, tagText, stampRows, relation,
+    logFile, filesByOption, staleSource, checks, load, save };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_PROJECT;
+
+/* ---------------- the Project button every method tool carries (PRJ-05 to PRJ-08) ----------------
+   Inlined by tools/build.py with core/project.js. It puts a "Project" button in the tool's menu bar, before the first
+   spacer (`.spacer`, or `.tb-spacer` in Workspace Visualiser), and a dialog to start, open or save a project, pick the design option being worked on, keep the list of people
+   and systems, and see the files saved in the project. The project lives in localStorage (HFE_PROJECT.KEY), so every tab
+   of the site sees the same one; other tabs follow a change at once (storage event).
+
+   A tool calls:
+     HFE_PROJECT_UI.init({ tool: 'hta', name: 'HTA Editor', onChange, btnClass })  once; onChange runs when the project changes
+     HFE_PROJECT_UI.tag()              the tag to write into a file on save (null with no project open)
+     HFE_PROJECT_UI.saved({ title, file, inputsHash })   after a save: logs the file in the project
+     HFE_PROJECT_UI.opened(tag)        after opening a file: says if it belongs to another project or option
+     HFE_PROJECT_UI.actorList(id)      a <datalist> of the project's people and systems, for name fields
+     HFE_PROJECT_UI.current()          the open project, or null */
+const HFE_PROJECT_UI = (() => {
+  const P = HFE_PROJECT;
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', links: 'Link Analysis',
+    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
+
+  const CSS = `
+#hfe-prj{display:inline-flex;align-items:center;gap:5px;max-width:230px;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hfe-prj b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#hfe-prj .o{color:var(--accent);overflow:hidden;text-overflow:ellipsis}
+#hfe-prj .k{color:var(--muted)}
+#hfe-prj-dlg{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:48px 16px;background:rgba(0,0,0,.45)}
+#hfe-prj-dlg[hidden]{display:none}
+#hfe-prj-dlg .card{background:var(--panel);color:var(--ink);border:1px solid var(--rule-strong);border-radius:6px;box-shadow:var(--shadow);width:min(760px,100%);max-height:calc(100vh - 96px);display:flex;flex-direction:column;font:13px/1.45 var(--f-sans)}
+#hfe-prj-dlg .hd{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--rule-strong)}
+#hfe-prj-dlg .hd h2{font-size:15px;margin:0;flex:1}
+#hfe-prj-dlg .bd{padding:12px 14px;overflow:auto}
+#hfe-prj-dlg h3{font-size:13px;margin:14px 0 6px}
+#hfe-prj-dlg p.help{color:var(--muted);margin:0 0 8px}
+#hfe-prj-dlg .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#hfe-prj-dlg input[type=text],#hfe-prj-dlg select{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--rule-strong);border-radius:3px;padding:4px 6px}
+#hfe-prj-dlg table{border-collapse:collapse;width:100%}
+#hfe-prj-dlg td,#hfe-prj-dlg th{border-bottom:1px solid var(--rule);padding:4px 6px;text-align:left;vertical-align:middle}
+#hfe-prj-dlg th{color:var(--muted);font-weight:500;font-size:12px}
+#hfe-prj-dlg td input[type=text]{width:100%;box-sizing:border-box}
+#hfe-prj-dlg button{font:inherit;cursor:pointer;color:var(--ink);background:var(--panel-2);border:1px solid var(--rule-strong);border-radius:3px;padding:4px 10px}
+#hfe-prj-dlg button.primary{background:var(--accent);color:var(--accent-ink,#111);border-color:var(--accent)}
+#hfe-prj-dlg button.x{padding:2px 7px}
+#hfe-prj-dlg .chk{margin:2px 0;color:var(--muted)} #hfe-prj-dlg .chk.warn{color:var(--warn)}
+#hfe-prj-dlg .note{background:var(--info-bg);border-left:3px solid var(--accent);padding:6px 8px;margin:0 0 10px}
+#hfe-prj-dlg code{font-size:12px}`;
+
+  function persist() { P.save(store, prj); render(); if (cfg.onChange) try { cfg.onChange(prj); } catch (e) { console.error(e); } }
+  function label() {
+    if (!prj) return '<span class="k">No project</span>';
+    const o = P.optionOf(prj, prj.option);
+    return `<span class="k">Project</span> <b>${esc(prj.name)}</b>${o ? ` <span class="o">· ${esc(o.name)}</span>` : ''}`;
+  }
+  function render() {
+    if (btn) { btn.innerHTML = label(); btn.title = prj ? `${P.tagText(P.tag(prj))}. Files saved here carry this project and option.` : 'Start or open a project shared by every tool'; }
+    if (dlg && !dlg.hidden) body();
+    refreshLists();
+  }
+  function refreshLists() {
+    for (const dl of document.querySelectorAll('datalist[data-hfe-actors]')) dl.innerHTML = (prj ? prj.actors : []).map(a => `<option value="${esc(a.name)}">${esc(P.KINDS[a.kind].name)}</option>`).join('');
+  }
+
+  function body() {
+    const b = dlg.querySelector('.bd');
+    if (!prj) {
+      b.innerHTML = `${note ? `<div class="note">${esc(note)}</div>` : ''}
+        <p class="help">A project ties the files of every tool together: which design option each one assessed, and one list of the people and systems in the work, so that a name means the same thing in the HTA, STPA, SysML and the other tools. On hfe-lab.dev every tool tab sees the project you open here.</p>
+        <div class="row"><input type="text" id="hp-new" placeholder="Project name, e.g. GCS display creep" style="flex:1"><button class="primary" data-a="new">Start project</button></div>
+        <div class="row"><button data-a="open">Open a project file…</button><span class="help">A <code>.project.json</code> saved from any tool.</span></div>`;
+      return;
+    }
+    const files = P.filesByOption(prj), optName = id => id ? ((P.optionOf(prj, id) || {}).name || `${id} (removed)`) : 'No option';
+    const kinds = k => P.KIND_ORDER.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${esc(P.KINDS[x].name)}</option>`).join('');
+    b.innerHTML = `${note ? `<div class="note">${esc(note)}</div>` : ''}
+      <div class="row"><label>Name <input type="text" id="hp-name" value="${esc(prj.name)}" style="width:260px"></label>
+        <label>Protective marking <input type="text" id="hp-mark" value="${esc(prj.marking)}" placeholder="e.g. OFFICIAL" style="width:160px"></label></div>
+      <p class="help">Project <code>${esc(prj.id)}</code>. Files saved from now on carry it${prj.option ? ' and the option ticked below' : ''}.</p>
+      <h3>Design options</h3>
+      <p class="help">One for each alternative being compared. Tick the one you are working on: files you save say they assessed it.</p>
+      <table><thead><tr><th style="width:60px">Working on</th><th>Option</th><th>Note</th><th></th></tr></thead><tbody>
+        <tr><td><input type="radio" name="hp-opt" value=""${prj.option ? '' : ' checked'} aria-label="No option"></td><td colspan="3" class="help">No option (the project as a whole)</td></tr>
+        ${prj.options.map(o => `<tr><td><input type="radio" name="hp-opt" value="${esc(o.id)}"${o.id === prj.option ? ' checked' : ''} aria-label="Work on ${esc(o.name)}"></td>
+          <td><input type="text" data-o="${esc(o.id)}" data-f="name" value="${esc(o.name)}"></td><td><input type="text" data-o="${esc(o.id)}" data-f="note" value="${esc(o.note)}"></td>
+          <td><button class="x" data-a="rmopt" data-id="${esc(o.id)}" title="Take ${esc(o.name)} off the list (files that carry it keep it)" aria-label="Remove ${esc(o.name)}">×</button></td></tr>`).join('')}
+      </tbody></table>
+      <div class="row"><input type="text" id="hp-opt" placeholder="New option, e.g. B: integrated displays" style="flex:1"><button data-a="addopt">Add option</button></div>
+      <h3>People and systems</h3>
+      <p class="help">One list for every tool. Name fields offer these names, and the tools flag a name that is not on the list. Other names a person uses for the same item go under "Also called".</p>
+      <table><thead><tr><th>Name</th><th style="width:170px">Kind</th><th>Also called (comma separated)</th><th></th></tr></thead><tbody>
+        ${prj.actors.map(a => `<tr><td><input type="text" data-a-id="${esc(a.id)}" data-f="name" value="${esc(a.name)}"></td><td><select data-a-id="${esc(a.id)}" data-f="kind">${kinds(a.kind)}</select></td>
+          <td><input type="text" data-a-id="${esc(a.id)}" data-f="aliases" value="${esc(a.aliases.join(', '))}"></td>
+          <td><button class="x" data-a="rmact" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">×</button></td></tr>`).join('') || '<tr><td colspan="4" class="help">None yet.</td></tr>'}
+      </tbody></table>
+      <div class="row"><input type="text" id="hp-act" placeholder="Name, e.g. Pilot" style="flex:1"><select id="hp-kind">${kinds('person')}</select><button data-a="addact">Add</button></div>
+      <h3>Files saved in this project</h3>
+      ${Object.keys(files).length ? Object.entries(files).map(([o, L]) => `<p style="margin:6px 0 2px"><b>${esc(optName(o))}</b></p><table><tbody>${L.map(f => `<tr><td style="width:150px">${esc(TOOLS[f.tool] || f.tool)}</td><td>${esc(f.title || f.file)}</td><td class="help"><code>${esc(f.file)}</code></td><td class="help"><code title="inputs sha256">${esc(f.inputsHash.slice(0, 12))}</code></td><td class="help">${esc(f.at.slice(0, 16).replace('T', ' '))}</td></tr>`).join('')}</tbody></table>`).join('') : '<p class="help">None yet. Files are listed here when a tool saves them while this project is open.</p>'}
+      ${P.checks(prj).map(c => `<p class="chk ${c.sev}">${c.sev === 'warn' ? '⚠ ' : ''}${esc(c.msg)}</p>`).join('')}
+      <div class="row" style="margin-top:14px;border-top:1px solid var(--rule);padding-top:10px">
+        <button class="primary" data-a="savefile">Save project file</button><button data-a="open">Open a project file…</button>
+        <span style="flex:1"></span><button data-a="close" title="Stop working in this project in every tab (save the file first to keep it)">Close project</button></div>`;
+  }
+
+  function download(name, text) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  const slug = s => (String(s || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project');
+  function openFile() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      try { prj = P.normalise(await f.text()); note = `Opened ${f.name}.`; persist(); } catch (e) { note = e.message; render(); }
+    });
+    inp.click();
+  }
+  function act(a, el) {
+    note = '';
+    try {
+      if (a === 'new') { prj = P.newProject(dlg.querySelector('#hp-new').value); }
+      else if (a === 'open') return openFile();
+      else if (a === 'addopt') { const o = P.addOption(prj, dlg.querySelector('#hp-opt').value); if (!prj.option) prj.option = o.id; }
+      else if (a === 'rmopt') P.removeOption(prj, el.dataset.id);
+      else if (a === 'addact') P.addActor(prj, { name: dlg.querySelector('#hp-act').value, kind: dlg.querySelector('#hp-kind').value });
+      else if (a === 'rmact') P.removeActor(prj, el.dataset.id);
+      else if (a === 'savefile') { download(slug(prj.name) + '.project.json', P.toJSON(prj)); note = 'Saved the project file.'; render(); return; }
+      else if (a === 'close') { prj = null; }
+      else if (a === 'dismiss') { dlg.hidden = true; return; }
+      persist();
+      const back = { new: '#hp-opt', addopt: '#hp-opt', addact: '#hp-act' }[a]; if (back && dlg.querySelector(back)) dlg.querySelector(back).focus();
+    } catch (e) { note = e.message; render(); }
+  }
+  function edit(el) {
+    note = '';
+    try {
+      if (el.name === 'hp-opt') prj.option = el.value;
+      else if (el.id === 'hp-name') prj.name = el.value.trim() || prj.name;
+      else if (el.id === 'hp-mark') prj.marking = el.value.trim();
+      else if (el.dataset.o) { if (el.dataset.f === 'name') P.renameOption(prj, el.dataset.o, el.value); else { const o = P.optionOf(prj, el.dataset.o); if (o) o.note = el.value; } }
+      else if (el.dataset.aId) P.updateActor(prj, el.dataset.aId, el.dataset.f === 'aliases' ? { aliases: el.value.split(',') } : { [el.dataset.f]: el.value });
+      else return;
+      persist();
+    } catch (e) { note = e.message; render(); }
+  }
+  function open() { if (!dlg) build(); dlg.hidden = false; body(); const f = dlg.querySelector('input[type=text]'); if (f) f.focus(); }
+  function build() {
+    const st = document.createElement('style'); st.id = 'hfe-prj-css'; st.textContent = CSS; document.head.appendChild(st);
+    dlg = document.createElement('div'); dlg.id = 'hfe-prj-dlg'; dlg.hidden = true;
+    dlg.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="hfe-prj-h"><div class="hd"><h2 id="hfe-prj-h">Project</h2><button class="x" data-a="dismiss" aria-label="Close">×</button></div><div class="bd"></div></div>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', e => { if (e.target === dlg) { dlg.hidden = true; return; } const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a, b); });
+    dlg.addEventListener('change', e => edit(e.target));
+    // Escape closes it wherever focus is (a re-render can leave focus on the page)
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) { e.stopPropagation(); e.preventDefault(); dlg.hidden = true; if (btn) btn.focus(); } }, true);
+    dlg.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.id && ({ 'hp-new': 'new', 'hp-opt': 'addopt', 'hp-act': 'addact' })[e.target.id]) { e.preventDefault(); act(({ 'hp-new': 'new', 'hp-opt': 'addopt', 'hp-act': 'addact' })[e.target.id]); }
+    });
+  }
+
+  function init(c) {
+    cfg = { ...cfg, ...c };
+    if (!document.getElementById('hfe-prj-css')) build();
+    const bar = document.querySelector('header.topbar'); if (!bar || document.getElementById('hfe-prj')) return;
+    btn = document.createElement('button'); btn.className = cfg.btnClass || 'tb'; btn.id = 'hfe-prj'; btn.setAttribute('aria-haspopup', 'dialog');
+    btn.addEventListener('click', open);
+    const sp = bar.querySelector('.spacer, .tb-spacer'); if (sp) sp.after(btn); else bar.appendChild(btn);
+    window.addEventListener('storage', e => { if (e.key !== P.KEY) return; prj = P.load(store); render(); if (cfg.onChange) try { cfg.onChange(prj); } catch (err) { console.error(err); } });
+    render();
+  }
+  const tag = () => P.tag(prj);
+  function saved({ title, file, inputsHash } = {}) { if (!prj) return; P.logFile(prj, { tool: cfg.tool, title, file, inputsHash }); P.save(store, prj); render(); }
+  // what to tell the analyst about a file just opened ('' when nothing to say)
+  function opened(t) {
+    const r = P.relation(prj, t), tt = P.readTag(t);
+    if (r === 'other-project') return `This file belongs to another project, ${tt.name || tt.id}. Saving it here moves it to ${prj.name}.`;
+    if (r === 'other-option') return `This file was saved for ${tt.option ? 'option ' + (tt.option.name || tt.option.id) : 'no option'}; you are working on ${(P.optionOf(prj, prj.option) || { name: 'no option' }).name}. Saving it here moves it.`;
+    if (r === 'no-project') return `This file belongs to the project ${tt.name || tt.id}, which is not open here. Open its project file to keep them together.`;
+    return '';
+  }
+  function actorList(id) {
+    let dl = document.getElementById(id);
+    if (!dl) { dl = document.createElement('datalist'); dl.id = id; dl.dataset.hfeActors = '1'; document.body.appendChild(dl); }
+    refreshLists(); return id;
+  }
+  return { init, tag, saved, opened, actorList, open, current: () => prj, unknownActors: names => P.unknownActors(prj, names) };
+})();
+</script>
 <style id="hfe-chrome">/* Suite UI style "Command" (Dylan's pick, 2026-12-21): dark product chrome around light work areas.
    tools/build.py puts this in every tool page right after the page's own first <style>, so it wins at equal specificity.
    - Inter (variable, latin, SIL OFL, assets/fonts/inter) inlined, so the offline and claude.ai builds look like the site.
@@ -397,6 +790,7 @@ h4:first-child{margin-top:0}
     <button class="tb" id="f-example" title="Load the example: responding to a lost datalink at an RPAS ground control station">Example</button>
     <button class="tb" id="f-paste" title="Paste an HTA as text (numbered or indented), or copy this one out">HTA as text</button>
     <span class="tb-sep"></span>
+    <button class="tb" id="f-compare" title="Compare with another analysis of the same task: before and after a design change, or one option against another">Compare…</button><input type="file" id="cmp-file" accept=".json,application/json" hidden>
     <button class="tb" id="x-report" title="Preview the report, then print it or save it as PDF"><svg class="i"><use href="#i-doc"/></svg>Report</button>
     <button class="tb" id="x-menu" title="Export: Word, Excel, CSV, SysML v2" aria-haspopup="true">Export ▾</button>
     <button class="tb" id="send-menu" title="Take this analysis into another tool" aria-haspopup="true">Send to ▾</button>
@@ -448,7 +842,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 36c23b05bdb8</span></footer>
+  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 12347854e4c1</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -469,6 +863,13 @@ h4:first-child{margin-top:0}
   <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="rep-t">
     <div class="row" style="margin:0 0 8px"><h2 id="rep-t" style="margin:0;flex:1">Report</h2><button class="btn primary" id="rep-print">Print or save as PDF</button><button class="btn" id="rep-docx">Word</button><button class="btn" id="rep-close">Close</button></div>
     <iframe id="rep-frame" title="Report preview"></iframe>
+  </div>
+</div>
+
+<div class="modal" id="cmp" hidden>
+  <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="cmp-t">
+    <div class="row" style="margin:0 0 8px"><h2 id="cmp-t" style="margin:0;flex:1">Compare analyses</h2><button class="btn" id="cmp-close">Close</button></div>
+    <div id="cmp-body"></div>
   </div>
 </div>
 
@@ -564,9 +965,10 @@ const HFE_EVIDENCE = (() => {
   }
 
   // the parts of a project that are not inputs: they never change its inputs hash
-  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations', 'options', 'option'];
+  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations', 'options', 'option', 'shared'];
   // look: appearance is cosmetic; annotations: which labels show; options: the saved design options (PRJ-04), each with
-  // its own inputs hash, and option: the name of the one the design came from
+  // its own inputs hash, and option: the name of the one the design came from; shared: the suite's shared project and
+  // option the file belongs to (core/project.js, PRJ-06)
   function inputs(p) { const o = {}; for (const k of Object.keys(p)) if (!NOT_INPUTS.includes(k)) o[k] = p[k]; return o; }
   const inputsHash = p => sha256(canonical(inputs(p)));
 
@@ -585,6 +987,7 @@ const HFE_EVIDENCE = (() => {
     // which annotations show and the saved annotation sets (OUT-08): display only, so not inputs
     if (st.annotations) p.annotations = st.annotations;
     if (st.option) p.option = st.option;
+    if (st.shared) { const t = projectTag(st.shared); if (t) p.shared = t; }
     p.inputsHash = inputsHash(p);
     if (st.results) p.results = slim(st.results);
     if (st.options && st.options.length) p.options = st.options;
@@ -672,7 +1075,7 @@ const HFE_EVIDENCE = (() => {
   /* The stamp every output carries, as [label, value] rows. `info` fields: tool, build, title, inputsHash, dataset,
      datasetHash, subject, kit, solver, standard (the standards profile and how much of it is confirmed; its short name in
      standardShort, for the one-line stamp), validation, sources (how far the sources behind the output were checked,
-     core/sources.js), marking, when (Date or ISO string). */
+     core/sources.js), shared (the shared project's tag, core/project.js), marking, when (Date or ISO string). */
   function stamp(info) {
     const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
     const rows = [
@@ -685,10 +1088,24 @@ const HFE_EVIDENCE = (() => {
       ...(info.standard ? [['Checked against', info.standard]] : []),
       ['Validation status', info.validation || 'Not validated'],
       ...(info.sources ? [['Sources', info.sources]] : []),
+      ...projectRows(info.shared),
       ['Protective marking', info.marking || 'Not set'],
       ['Generated', when]];
     return rows;
   }
+  /* The shared project's tag on a tool file (core/project.js writes it): { id, name, option: { id, name } | null }.
+     Cleaned here so every core module can keep it through normalise and stamp it without loading the project module.
+     It is not an input: modules leave `project` out of their inputs hash. */
+  const s_ = v => (v == null ? '' : String(v));
+  function projectTag(t) {
+    if (!t || typeof t !== 'object' || !/^[\w-]{3,64}$/.test(s_(t.id))) return null;
+    const o = t.option && typeof t.option === 'object' && s_(t.option.id) ? { id: s_(t.option.id), name: s_(t.option.name) } : null;
+    return { id: s_(t.id), name: s_(t.name), option: o };
+  }
+  const projectText = t => t ? `${t.name || t.id}${t.option ? ', option ' + (t.option.name || t.option.id) : ', no option'}` : 'Not in a project';
+  // the stamp row, only for a file that belongs to a project
+  const projectRows = t => (t = projectTag(t)) ? [['Project and option', `${projectText(t)} (project ${t.id}${t.option ? ', option ' + t.option.id : ''})`]] : [];
+
   // one line for images and drawing sheets
   const short = h => h ? String(h).slice(0, 12) : '—';
   function stampLine(info) {
@@ -696,10 +1113,11 @@ const HFE_EVIDENCE = (() => {
     return `${info.tool || 'HFE Lab'} build ${info.build || 'unknown'} · inputs ${short(info.inputsHash)} · ${info.dataset || 'dataset not recorded'}${info.datasetHash ? ' ' + short(info.datasetHash) : ''} · ${info.standardShort ? 'checked against ' + info.standardShort + ' · ' : ''}${info.validation || 'Not validated'} · ${when.slice(0, 16).replace('T', ' ')} UTC`;
   }
 
-  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, option, fromOption, compareOptions, migrate, compare, stamp, stampLine };
+  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, option, fromOption, compareOptions, migrate, compare, stamp, stampLine, projectTag, projectText, projectRows };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
+HFE_PROJECT_UI.init({ tool: 'sherpa', name: 'SHERPA' });   // the shared project's button (core/project.js, apps/common/project_ui.js)
 /* ---------------- Office files: Excel workbooks and Word documents, written without a library ----------------
    Shared by the method tools (SHERPA, the HTA editor, ...); no DOM, works in Node. Moved out of core/sherpa.js unchanged,
    so SHERPA's files keep their bytes: a ZIP with every entry stored; a workbook of inline-string sheets (header row
@@ -906,6 +1324,7 @@ const HFE_HTA = (() => {
     if (!j || j.format !== FORMAT) throw new Error('That file is not a task analysis (.hta.json) from HFE Lab.');
     if (j.version > VERSION) throw new Error(`The task analysis was saved by a newer version of the tool (version ${j.version}; this one reads up to ${VERSION}).`);
     const d = newDoc();
+    if (EV && j.project) { const t = EV.projectTag(j.project); if (t) d.project = t; }   // the shared project's tag (core/project.js)
     for (const k of ['title', 'system', 'analyst', 'date', 'marking', 'scope', 'sources']) d[k] = str(j[k] != null ? j[k] : d[k]);
     d.review = { status: REVIEW.includes(j.review && j.review.status) ? j.review.status : 'Draft', reviewer: str(j.review && j.review.reviewer) };
     const uniq = uniqFn();
@@ -1090,7 +1509,7 @@ const HFE_HTA = (() => {
 
   /* ---------------- evidence ---------------- */
   // what changes the analysis: everything but its title, marking, review and save record
-  const NOT_INPUTS = ['format', 'version', 'title', 'marking', 'review', 'savedBy', 'inputsHash', 'lastId'];
+  const NOT_INPUTS = ['format', 'version', 'title', 'marking', 'review', 'savedBy', 'inputsHash', 'project', 'lastId'];
   function inputsHash(doc) {
     if (!EV) return '';
     const o = {}; for (const k of Object.keys(doc)) if (!NOT_INPUTS.includes(k)) o[k] = doc[k];
@@ -1102,7 +1521,7 @@ const HFE_HTA = (() => {
     const s = summary(doc);
     return [
       ['Tool', `HFE Lab HTA, build ${info.build || 'unknown'}`],
-      ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`],
+      ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`], ...(EV ? EV.projectRows(doc.project) : []),
       ['System and task', doc.system || 'Not recorded'],
       ['Analyst', doc.analyst || 'Not recorded'],
       ['Sources', doc.sources || 'Not recorded'],
@@ -1365,6 +1784,20 @@ const HFE_SHERPA = (() => {
   };
   const CRIT = { hint: 'Critical: the error would lead to a serious incident, such as injury, loss of the platform or failure of the mission. The analysis defines what counts as serious in its scope.' };
   const REMEDY = ['Equipment', 'Training', 'Procedures', 'Organisational'];
+  /* A remedy's status (SHR-13): Proposed (the default, not stored), Accepted, Done or Rejected. A remedy that is done says
+     what carries it out (`by`: the design change, e.g. an HMI widget, a panel control, a 3D object or a procedure step) and
+     can name the shared project's design option it was done in (`option`, core/project.js). Stored only once set, so
+     analyses saved before keep their inputs hash. */
+  const REM_STATUS = ['Proposed', 'Accepted', 'Done', 'Rejected'];
+  function normRemedy(r) {
+    const o = { category: REMEDY.includes(r.category) ? r.category : 'Equipment', text: str(r.text) };
+    if (REM_STATUS.includes(r.status) && r.status !== 'Proposed') o.status = r.status;
+    if (str(r.by).trim()) o.by = str(r.by).trim();
+    if (r.option && typeof r.option === 'object' && str(r.option.id)) o.option = { id: str(r.option.id), name: str(r.option.name) };
+    return o;
+  }
+  const remStatus = r => r.status || 'Proposed';
+  const remedyLine = r => `${r.category}: ${r.text}${r.status ? ` [${r.status}${r.option ? ' in ' + (r.option.name || r.option.id) : ''}${r.by ? ', by ' + r.by : ''}]` : (r.by ? ` [by ${r.by}]` : '')}`;
   const REVIEW = ['Draft', 'Reviewed', 'Approved'];
   const REFERENCES = [
     'Annett, J. and Duncan, K. D. (1967) Task analysis and training design. Occupational Psychology, 41, 211–221.',
@@ -1393,6 +1826,7 @@ const HFE_SHERPA = (() => {
     if (!j || j.format !== FORMAT) throw new Error('That file is not a SHERPA analysis from HFE Lab.');
     if (j.version > VERSION) throw new Error(`The analysis was saved by a newer version of the tool (version ${j.version}; this one reads up to ${VERSION}).`);
     const d = newDoc();
+    if (EV && j.project) { const t = EV.projectTag(j.project); if (t) d.project = t; }   // the shared project's tag (core/project.js)
     for (const k of ['title', 'system', 'analyst', 'date', 'marking', 'scope']) d[k] = str(j[k] != null ? j[k] : d[k]);
     d.review = { status: REVIEW.includes(j.review && j.review.status) ? j.review.status : 'Draft', reviewer: str(j.review && j.review.reviewer) };
     const ids = new Set(), eids = new Set();
@@ -1404,7 +1838,7 @@ const HFE_SHERPA = (() => {
       o.errors = (Array.isArray(t.errors) ? t.errors : []).filter(e => e && typeof e === 'object').map(e => ({
         id: uniq(eids, e.id, 'e'), mode: MODES[e.mode] ? e.mode : '', description: str(e.description), consequence: str(e.consequence),
         recovery: str(e.recovery), p: PROB[e.p] ? e.p : '', critical: !!e.critical,
-        remedies: (Array.isArray(e.remedies) ? e.remedies : []).filter(r => r && str(r.text).trim()).map(r => ({ category: REMEDY.includes(r.category) ? r.category : 'Equipment', text: str(r.text) }))
+        remedies: (Array.isArray(e.remedies) ? e.remedies : []).filter(r => r && str(r.text).trim()).map(normRemedy)
       }));
       const a = HTA.normAttrs(t.attrs); if (Object.keys(a).length) o.attrs = a; // the HTA editor's plan type, actor, equipment, time, P x C
       o.children = (Array.isArray(t.children) ? t.children : []).map(task);
@@ -1459,6 +1893,8 @@ const HFE_SHERPA = (() => {
         if (!e.consequence.trim()) at('warning', `${code}: give the consequence`, e);
         if (!e.p) at('warning', `${code}: rate the probability`, e);
         if (e.critical && !e.remedies.length) at('warning', `${code}: a critical error needs a remedial measure`, e);
+        else if (e.critical && e.remedies.length && e.remedies.every(r => r.status === 'Rejected')) at('warning', `${code}: every remedial measure for this critical error was rejected`, e);
+        for (const r of e.remedies) if (r.status === 'Done' && !r.by) at('info', `${code}: say what carries out the remedy "${r.text.slice(0, 40)}" (the design change)`, e);
         const r = e.recovery.trim().match(/^(\d+(?:\.\d+)*)$/);
         if (r && !nums.has(r[1])) at('warning', `${code}: recovery step ${r[1]} is not a task`, e);
       }
@@ -1467,7 +1903,7 @@ const HFE_SHERPA = (() => {
   }
 
   /* ---------------- the SHERPA table and summary ---------------- */
-  const remedyText = e => e.remedies.map(r => `${r.category}: ${r.text}`).join('\n');
+  const remedyText = e => e.remedies.map(remedyLine).join('\n');
   const recoveryText = e => (e.recovery.trim() || 'None');
   /* One row per error in HTA order. Bottom-level tasks with no errors get one row saying so, so the table shows every
      step was looked at. */
@@ -1490,19 +1926,49 @@ const HFE_SHERPA = (() => {
     for (const x of errs) if (x.e.mode) byMode[x.e.mode] = (byMode[x.e.mode] || 0) + 1;
     for (const p of ['H', 'M', 'L', '']) matrix[p || '-'] = { critical: errs.filter(x => x.e.p === p && x.e.critical).length, other: errs.filter(x => x.e.p === p && !x.e.critical).length };
     for (const c of REMEDY) remedies[c] = errs.reduce((n, x) => n + x.e.remedies.filter(r => r.category === c).length, 0);
+    const remStatusN = {}; for (const st of REM_STATUS) remStatusN[st] = errs.reduce((n, x) => n + x.e.remedies.filter(r => remStatus(r) === st).length, 0);
     const rank = { H: 0, M: 1, L: 2, '': 3 };
     return {
       tasks: all.length, bottom: bottom.length, classified: bottom.filter(w => w.task.type).length,
       analysed: bottom.filter(w => w.task.errors.length || w.task.noCredible).length, errors: errs.length,
-      critical: errs.filter(x => x.e.critical).length, byType, byMode, matrix, remedies,
+      critical: errs.filter(x => x.e.critical).length, byType, byMode, matrix, remedies, remStatus: remStatusN,
       // critical errors first, then by probability: the list a design review starts from
       priority: errs.filter(x => x.e.critical || x.e.p === 'H').sort((a, b) => (b.e.critical - a.e.critical) || (rank[a.e.p] - rank[b.e.p])).map(x => ({ num: x.num, task: x.t.name, taskId: x.t.id, errorId: x.e.id, mode: x.e.mode, description: x.e.description, p: x.e.p, critical: x.e.critical, remedies: x.e.remedies.length }))
     };
   }
 
+  /* ---------------- before and after (SHR-13) ----------------
+     Two analyses of the same task (e.g. before and after a design change, or option A against option B), matched by error
+     id, which SHERPA never reuses. Errors only in one, and for errors in both, changes in mode, probability, criticality
+     and remedy status. Tasks match by id too. */
+  function compare(a, b) {
+    const idx = d => { const m = new Map(); for (const w of walk(d)) for (const e of w.task.errors) m.set(e.id, { e, num: w.num, task: w.task.name, taskId: w.task.id }); return m; };
+    const A = idx(a), B = idx(b), out = { removed: [], added: [], changed: [], same: 0 };
+    const remKey = r => r.category + '\u0001' + r.text.trim();
+    for (const [id, x] of A) {
+      const y = B.get(id);
+      if (!y) { out.removed.push({ id, num: x.num, task: x.task, mode: x.e.mode, description: x.e.description, p: x.e.p, critical: x.e.critical }); continue; }
+      const ch = {};
+      if (x.e.mode !== y.e.mode) ch.mode = [x.e.mode, y.e.mode];
+      if (x.e.p !== y.e.p) ch.p = [x.e.p, y.e.p];
+      if (x.e.critical !== y.e.critical) ch.critical = [x.e.critical, y.e.critical];
+      if (x.e.description.trim() !== y.e.description.trim()) ch.description = [x.e.description, y.e.description];
+      const ra = new Map(x.e.remedies.map(r => [remKey(r), r])), rb = new Map(y.e.remedies.map(r => [remKey(r), r])), rem = [];
+      for (const [k, r] of rb) { const o = ra.get(k); if (!o) rem.push({ text: remedyLine(r), was: null, now: remStatus(r) }); else if (remStatus(o) !== remStatus(r) || (o.by || '') !== (r.by || '')) rem.push({ text: `${r.category}: ${r.text}`, was: remStatus(o), now: remStatus(r), by: r.by || '' }); }
+      for (const [k, r] of ra) if (!rb.has(k)) rem.push({ text: remedyLine(r), was: remStatus(r), now: null });
+      if (rem.length) ch.remedies = rem;
+      if (Object.keys(ch).length) out.changed.push({ id, num: y.num, task: y.task, taskId: y.taskId, mode: y.e.mode, description: y.e.description, changes: ch }); else out.same++;
+    }
+    for (const [id, y] of B) if (!A.has(id)) out.added.push({ id, num: y.num, task: y.task, mode: y.e.mode, description: y.e.description, p: y.e.p, critical: y.e.critical });
+    const sa = summary(a), sb = summary(b);
+    out.totals = { errors: [sa.errors, sb.errors], critical: [sa.critical, sb.critical], high: [sa.matrix.H.critical + sa.matrix.H.other, sb.matrix.H.critical + sb.matrix.H.other], done: [sa.remStatus.Done, sb.remStatus.Done] };
+    out.identical = !out.removed.length && !out.added.length && !out.changed.length;
+    return out;
+  }
+
   /* ---------------- evidence ---------------- */
   // what changes the analysis: everything but its title, marking, review and save record
-  const NOT_INPUTS = ['format', 'version', 'title', 'marking', 'review', 'savedBy', 'inputsHash', 'lastId'];
+  const NOT_INPUTS = ['format', 'version', 'title', 'marking', 'review', 'savedBy', 'inputsHash', 'project', 'lastId'];
   function inputsHash(doc) {
     if (!EV) return '';
     const o = {}; for (const k of Object.keys(doc)) if (!NOT_INPUTS.includes(k)) o[k] = doc[k];
@@ -1514,7 +1980,7 @@ const HFE_SHERPA = (() => {
     const s = summary(doc);
     return [
       ['Tool', `HFE Lab SHERPA, build ${info.build || 'unknown'}`],
-      ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`],
+      ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`], ...(EV ? EV.projectRows(doc.project) : []),
       ['System and task', doc.system || 'Not recorded'],
       ...(doc.source ? [['Task analysis', `${doc.source.title || 'Untitled'} (.hta.json); inputs sha256 ${doc.source.inputsHash || 'not recorded'}`]] : []),
       ['Analyst', doc.analyst || 'Not recorded'],
@@ -1694,7 +2160,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
   const toHta = doc => HTA.takeBack(doc);
   function refresh(doc, h) { const r = HTA.refresh(doc, HTA.normalise(h), ['type', 'noCredible', 'errors'], newTask); r.doc = normalise(r.doc); return r; }
 
-  return { FORMAT, VERSION, TYPES, TYPE_ORDER, MODES, PROB, CRIT, REMEDY, REVIEW, REFERENCES, METHOD, modesOf, typeOfMode,
+  return { FORMAT, VERSION, TYPES, TYPE_ORDER, MODES, PROB, CRIT, REMEDY, REM_STATUS, remStatus, remedyLine, compare, REVIEW, REFERENCES, METHOD, modesOf, typeOfMode,
     newDoc, newTask, normalise, walk, find, numOf, isBottom, addChild, addSibling, remove, indent, outdent, move, canMoveTo, moveTo, numbers, renumber, addError,
     parseOutline, outline, fromHta, toHta, refresh, validate, rows, summary, inputsHash, stamp, stampLine, table, htaTable, csv, xlsx, docx, reportHtml, sysml, zip, crc32, example };
 })();
@@ -2142,6 +2608,7 @@ library package HFE {
     attribute check : ScalarValues::String; doc /* check id, for example viewDist, or viewDist#0 for one screen */
     attribute env : ScalarValues::String;
     attribute role : ScalarValues::String;
+    attribute population : ScalarValues::Real; doc /* percent of each group of the population run that the check must not fail (red), e.g. 90 */
   }
 }`;
   let LIBROOT = null;
@@ -2259,7 +2726,7 @@ library package HFE {
   function hfeChecks(el, m, ctx, warnAt) {
     const f = m.fields, at = k => m.at[k] || m.type, link = m.typeRef.qn === 'HFE::WorkspaceLink';
     m.hfe = link ? 'link' : 'evidence';
-    for (const k of Object.keys(f)) if (!(link ? ['env', 'role', 'node'] : ['check', 'env', 'role']).includes(k)) warnAt(at(k), `${m.type.text} has no attribute '${k}'`, 'warning');
+    for (const k of Object.keys(f)) if (!(link ? ['env', 'role', 'node'] : ['check', 'env', 'role', 'population']).includes(k)) warnAt(at(k), `${m.type.text} has no attribute '${k}'`, 'warning');
     if (link && !f.node && !f.env) warnAt(m.type, 'A WorkspaceLink needs a node, an env, or both', 'warning');
     if (!link && !f.check) warnAt(m.type, 'Evidence needs a check, for example check = "viewDist";', 'warning');
     const C = ctx || {};
@@ -2268,6 +2735,7 @@ library package HFE {
       if (!E) warnAt(at('env'), `No environment '${f.env}' in Workspace Visualiser. Known: ${Object.keys(C.envs).join(', ')}`, 'warning');
       else if (f.role && E.roles && !E.roles.includes(f.role)) warnAt(at('role'), `'${f.env}' has no role '${f.role}'. Roles: ${E.roles.join(', ')}`, 'warning');
     }
+    if (!link && f.population != null && !(typeof f.population === 'number' && f.population > 0 && f.population <= 100)) warnAt(at('population'), 'population is a percentage between 0 and 100, for example population = 90;', 'warning');
     if (!link && f.check && C.checks && !C.checks.includes(String(f.check).split('#')[0])) warnAt(at('check'), `No Workspace Visualiser check '${f.check}'`, 'warning');
     if (link && f.node && !/^(man|ws|env|zones|cad|ann)(\.|$)/.test(f.node)) warnAt(at('node'), `'${f.node}' is not a scene node id (they start man., ws., env., zones. or cad.)`, 'warning');
     if (link && f.node && C.nodes && C.nodes.env === (f.env || C.nodes.env) && !C.nodes.ids.includes(f.node)) warnAt(at('node'), `Workspace Visualiser has no object '${f.node}'`, 'warning');
@@ -2448,6 +2916,31 @@ library package HFE {
     const c = String(check);
     return { rows: results.rows.filter(r => r.key === c || (!c.includes('#') && (r.base === c || r.key === c))), why: null };
   }
+  /* Evidence from a population run (SYS-10, case study gap 5): with `population = P` the check must not be red for at least
+     P % of each group the run covered, so a requirement worded for a population is verified by the population, not by
+     the manikin on screen. results.population: { at, current, groups: [{ label, n, checks: { key: { base, bad, assessed } } }] }
+     as Workspace Visualiser publishes it after a run; `current` is false once the design has changed since the run. */
+  function popEvidence(results, f) {
+    const P = results && results.population, need = +f.population;
+    if (results && f.env && results.env && f.env !== results.env) return { status: 'pending', text: `The results are for ${results.env}, not ${f.env}`, basis: 'population' };
+    if (results && f.role && results.role && f.role !== results.role) return { status: 'pending', text: `The results are for the ${results.role} seat, not ${f.role}`, basis: 'population' };
+    if (!P || !P.groups || !P.groups.length) return { status: 'pending', text: 'Needs a population run: run Population accommodation in Workspace Visualiser', basis: 'population' };
+    if (P.current === false) return { status: 'pending', text: 'The population run is out of date: the design changed since it ran. Run it again', basis: 'population' };
+    const c = String(f.check), parts = [];
+    let worst = 'ok', any = false;
+    for (const g of P.groups) {
+      const ks = Object.entries(g.checks || {}).filter(([k, v]) => k === c || (!c.includes('#') && v.base === c));
+      if (!ks.length) continue;
+      any = true;
+      // a person fails the evidence if any matching check (e.g. any screen) is red for them: the counts give the worst key
+      let pct = 100; for (const [, v] of ks) if (v.assessed) pct = Math.min(pct, 100 * (v.assessed - v.bad) / v.assessed);
+      if (pct < need) worst = 'bad';
+      parts.push(`${g.label} ${pct.toFixed(1)} %`);
+    }
+    if (!any) return { status: 'pending', text: `The population run did not assess ${c}`, basis: 'population' };
+    return { status: worst, text: `${parts.join(', ')} not red (needs ${need} % of each)${runSize(P)}`, basis: 'population' };
+  }
+  const runSize = P => P.n ? `, population run of ${P.n.toLocaleString('en-GB')} people` : '';
   function trace(model, results) {
     const out = [];
     for (const r of model.all.filter(e => e.kind === 'requirement')) {
@@ -2455,10 +2948,12 @@ library package HFE {
       const ver = model.all.filter(e => e.kind === 'verify' && e.reqRef === r && e.byRef).map(e => e.byRef);
       const evSrc = [...evid(r).map(f => ({ ...f, from: r })), ...ver.flatMap(v => evid(v).map(f => ({ ...f, from: v })))];
       const evidence = evSrc.map(f => {
+        if (f.population != null) { const e = popEvidence(results, f); return { check: String(f.check), env: f.env || null, role: f.role || null, from: f.from.id, population: +f.population, name: null, ...e }; }
         const { rows, why } = rowsFor(results, f.check, f.env, f.role);
         let worst = null; for (const x of rows) if (RANK[x.status] && (!worst || RANK[x.status] > RANK[worst.status])) worst = x;
         return { check: String(f.check), env: f.env || null, role: f.role || null, from: f.from.id, status: worst ? worst.status : 'pending',
-          text: worst ? `${worst.text}${rows.length > 1 ? ` (worst of ${rows.length})` : ''}` : why || 'Not assessed for this case', name: worst ? worst.name : null };
+          text: worst ? `${worst.text}${rows.length > 1 ? ` (worst of ${rows.length})` : ''}` : why || 'Not assessed for this case', name: worst ? worst.name : null,
+          basis: 'manikin', subject: results && results.subject ? results.subject : null };
       });
       const linkSrc = [r, ...sat].flatMap(el => links(el).map(l => ({ ...l, el: el.id, name: label(el) })));
       let status = evidence.length ? 'ok' : 'none';
@@ -3566,7 +4061,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '36c23b05bdb8';
+const BUILD = '12347854e4c1';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -3585,7 +4080,7 @@ function snap(force) {
 function restore(json) { A.doc = S.normalise(json); if (!S.find(A.doc, A.sel)) A.sel = A.doc.hta.id; changed(); }
 $('#undo').onclick = () => { if (!A.undo.length) return; A.redo.push(JSON.stringify(A.doc)); restore(A.undo.pop()); };
 $('#redo').onclick = () => { if (!A.redo.length) return; A.undo.push(JSON.stringify(A.doc)); restore(A.redo.pop()); };
-function setDoc(d, name) { A.doc = S.normalise(d); A.fname = name || A.fname; A.sel = (A.doc.hta.children[0] || A.doc.hta).id; A.selErr = null; A.undo = []; A.redo = []; changed(); }
+function setDoc(d, name) { A.doc = S.normalise(d); { const pn = HFE_PROJECT_UI.opened(A.doc.project); if (pn) setTimeout(() => toast(pn), 60); } A.fname = name || A.fname; A.sel = (A.doc.hta.children[0] || A.doc.hta).id; A.selErr = null; A.undo = []; A.redo = []; changed(); }
 let saveT = 0;
 /* After a change: refresh every panel except the one being typed in (so the caret stays), keep the draft. */
 function changed(except) {
@@ -3713,7 +4208,8 @@ function errorCard(t, e) {
     <label>Probability</label><span class="pseg" role="group" aria-label="Probability">${Object.entries(S.PROB).map(([k, v]) => `<button data-p="${k}" aria-pressed="${e.p === k}" title="${esc(v.name + ': ' + v.hint)}">${k}</button>`).join('')}</span>
     <label>Criticality</label><label style="color:inherit"><input type="checkbox" data-f="critical"${e.critical ? ' checked' : ''}> Critical</label>
     <label class="full" style="margin-top:2px">Remedial measures</label>
-    <div class="full">${e.remedies.map((r, i) => `<div class="rem" data-r="${i}"><select data-rf="category">${S.REMEDY.map(c => `<option${c === r.category ? ' selected' : ''}>${c}</option>`).join('')}</select><textarea data-rf="text" rows="1" placeholder="What would prevent or catch it">${esc(r.text)}</textarea><button class="x" data-act="rm-rem" title="Remove" aria-label="Remove remedial measure">×</button></div>`).join('')}
+    <div class="full">${e.remedies.map((r, i) => `<div class="rem" data-r="${i}"><select data-rf="category">${S.REMEDY.map(c => `<option${c === r.category ? ' selected' : ''}>${c}</option>`).join('')}</select><textarea data-rf="text" rows="1" placeholder="What would prevent or catch it">${esc(r.text)}</textarea><button class="x" data-act="rm-rem" title="Remove" aria-label="Remove remedial measure">×</button>
+      <div class="rem-st"><select data-rf="status" aria-label="Status" title="Proposed, accepted, done (carried out by a design change) or rejected">${S.REM_STATUS.map(x => `<option${x === S.remStatus(r) ? ' selected' : ''}>${x}</option>`).join('')}</select>${S.remStatus(r) === 'Accepted' || S.remStatus(r) === 'Done' || r.by ? `<input data-rf="by" value="${esc(r.by || '')}" placeholder="Carried out by: HMI widget, panel control, 3D object, procedure step" aria-label="Carried out by">` : ''}${r.option ? `<span class="muted" title="The shared project's design option it was done in">in ${esc(r.option.name || r.option.id)}</span>` : ''}</div></div>`).join('')}
       <button class="btn" data-act="add-rem">+ Remedial measure</button></div>
   </div><div class="row" style="justify-content:flex-end"><button class="btn danger" data-act="rm-err">Delete error</button></div></div>`;
 }
@@ -3750,6 +4246,13 @@ function onType(f, panel) {
   const t = cur().task;
   if (f.dataset.t) { snap(); if (f.dataset.t === 'noCredible') { t.noCredible = f.checked; return changed(); } t[f.dataset.t] = f.value; return changed(panel); }
   const x = errOf(f); if (!x) return;
+  if (f.dataset.rf === 'status') {   // SHR-13: Proposed is not stored; Done records the shared project's option it was done in
+    snap(); const r = x.e.remedies[+f.closest('[data-r]').dataset.r];
+    if (f.value === 'Proposed') delete r.status; else r.status = f.value;
+    const pt = HFE_PROJECT_UI.tag(); if (f.value === 'Done' && pt && pt.option) r.option = pt.option; else if (f.value !== 'Done') delete r.option;
+    return changed();
+  }
+  if (f.dataset.rf === 'by') { snap(); const r = x.e.remedies[+f.closest('[data-r]').dataset.r]; if (f.value.trim()) r.by = f.value.trim(); else delete r.by; return changed(panel); }
   if (f.dataset.rf) { snap(); const r = x.e.remedies[+f.closest('[data-r]').dataset.r]; r[f.dataset.rf] = f.value; return changed(f.tagName === 'SELECT' ? undefined : panel); }
   if (f.dataset.f) {
     snap();
@@ -3808,7 +4311,7 @@ $('#view-table').addEventListener('input', e => {
   if (f.dataset.tname) { const w = S.find(A.doc, f.dataset.tname); if (w) { snap(); w.task.name = f.value; changed('table'); } return; }
   if (f.tagName === 'SELECT' || f.type === 'checkbox') return;
   const x = errOf(f); if (!x) return;
-  if (f.hasAttribute('data-rem')) { snap(); x.e.remedies = readRemedies(f.value); return changed('table'); }
+  if (f.hasAttribute('data-rem')) { snap(); const was = x.e.remedies; x.e.remedies = readRemedies(f.value).map(r => { const o = was.find(w => w.category === r.category && w.text.trim() === r.text.trim()); return o ? { ...o, text: r.text } : r; }); return changed('table'); }
   snap(); x.e[f.dataset.f] = f.value; changed('table');
 });
 $('#view-table').addEventListener('change', e => {
@@ -3968,7 +4471,7 @@ function renderSummary() {
       <div class="box2"><h4>Probability and criticality</h4><table class="matrix"><thead><tr><th></th><th>Critical</th><th>Not critical</th></tr></thead><tbody>
         ${['H', 'M', 'L'].map(k => `<tr><td class="h">${S.PROB[k].name} (${k})</td><td class="cell" style="${shade(s.matrix[k].critical, k !== 'L')}">${s.matrix[k].critical}</td><td class="cell">${s.matrix[k].other}</td></tr>`).join('')}
         ${s.matrix['-'].critical + s.matrix['-'].other ? `<tr><td class="h muted">Not rated</td><td class="cell">${s.matrix['-'].critical}</td><td class="cell">${s.matrix['-'].other}</td></tr>` : ''}</tbody></table>
-        <h4 style="margin-top:14px">Remedial measures</h4>${S.REMEDY.map(c => bar(c, s.remedies[c], Math.max(1, ...Object.values(s.remedies)))).join('')}</div>
+        <h4 style="margin-top:14px">Remedial measures</h4>${S.REMEDY.map(c => bar(c, s.remedies[c], Math.max(1, ...Object.values(s.remedies)))).join('')}<p class="muted" style="font-size:11.5px;margin:6px 0 0">${S.REM_STATUS.map(x => `${s.remStatus[x]} ${x.toLowerCase()}`).join(' · ')}</p></div>
       <div class="box2"><h4>Error modes</h4>${Object.keys(s.byMode).length ? Object.keys(S.MODES).filter(m => s.byMode[m]).map(m => bar(`${m} ${S.MODES[m]}`, s.byMode[m], mx, `var(--t${S.typeOfMode(m)})`)).join('') : '<p class="muted">No errors yet.</p>'}</div>
       <div class="box2"><h4>Critical and high-probability errors</h4><div class="prio">${s.priority.length ? s.priority.map(x => `<div data-sel="${x.taskId}" data-e="${x.errorId}"><span class="n">${x.num}</span><span><b>${x.mode}</b> ${esc(x.description || x.task)} <span class="muted">${x.p ? 'P ' + x.p : 'not rated'}${x.critical ? ', critical' : ''}${x.remedies ? '' : ', no remedy yet'}</span></span></div>`).join('') : '<p class="muted">None.</p>'}</div></div>
     </div>`;
@@ -4125,9 +4628,11 @@ function download(name, data, type) {
 }
 const slug = s => (String(s || 'sherpa').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sherpa');
 function save() {
+  { const pt = HFE_PROJECT_UI.tag(); if (pt) A.doc.project = pt; }   // the shared project and option (core/project.js)
   const name = A.fname && A.fname !== 'untitled.sherpa.json' ? A.fname : slug(A.doc.title) + '.sherpa.json';
   const out = { ...A.doc, inputsHash: S.inputsHash(A.doc), savedBy: { tool: 'HFE Lab SHERPA', build: BUILD, at: new Date().toISOString() } };
   download(name, JSON.stringify(out, null, 2), 'application/json'); A.fname = name; renderStatus(); toast('Saved ' + name);
+  HFE_PROJECT_UI.saved({ title: A.doc.title, file: name, inputsHash: S.inputsHash(A.doc) });
 }
 function exportAs(kind) {
   const info = { build: BUILD, when: new Date() }, base = slug(A.doc.title) + '-sherpa';
@@ -4211,7 +4716,7 @@ $('#paste-ok').onclick = () => {
 
 /* ---------------- keys, theme, help, boot ---------------- */
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { for (const m of ['#about', '#report', '#paste']) $(m).hidden = true; menu.hidden = true; return; }
+  if (e.key === 'Escape') { for (const m of ['#about', '#report', '#paste', '#cmp']) $(m).hidden = true; menu.hidden = true; return; }
   const mod = e.ctrlKey || e.metaKey, inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName);
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
   if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('#file').click(); return; }
@@ -4225,6 +4730,31 @@ $('#theme').onclick = () => { setTheme(document.documentElement.dataset.theme ==
 $('#tax').innerHTML = `<table class="tax"><tbody>${S.TYPE_ORDER.map(k => `<tr><td style="vertical-align:top;white-space:nowrap"><span class="ty ${k}">${k}</span> <b>${S.TYPES[k].name}</b></td><td>${S.modesOf(k).map(m => `${m} ${esc(S.MODES[m])}`).join(' · ')}</td></tr>`).join('')}</tbody></table>`;
 $('#refs').textContent = S.REFERENCES.join(' ');
 $('#about-close').onclick = () => { $('#about').hidden = true; };
+/* ---------------- compare two analyses (SHR-13) ---------------- */
+// the file opened is "before" (or the other option), this analysis is "after"
+let CMP = null;
+function renderCompare() {
+  const c = CMP.cmp, T = c.totals, arrow = ([a, b]) => `${a} → ${b}`, pn = v => v ? S.PROB[v].name : 'not rated';
+  const tag = d => d.project && d.project.option ? ` (${esc(d.project.option.name)})` : '';
+  const row = (x, extra) => `<tr><td>${esc(x.num)}</td><td><b>${esc(x.mode || '—')}</b> ${esc(x.description || x.task)}</td><td>${extra}</td></tr>`;
+  const ch = x => Object.entries(x.changes).map(([k, v]) => k === 'remedies' ? v.map(r => `${esc(r.text)}: ${r.was ? esc(r.was) : 'new'} → ${r.now ? esc(r.now) : 'removed'}${r.by ? ` (by ${esc(r.by)})` : ''}`).join('<br>')
+    : k === 'p' ? `Probability ${pn(v[0])} → ${pn(v[1])}` : k === 'critical' ? (v[1] ? 'Now critical' : 'No longer critical') : k === 'mode' ? `Mode ${esc(v[0])} → ${esc(v[1])}` : 'Description changed').join('<br>');
+  $('#cmp-body').innerHTML = `<p>Before: <b>${esc(CMP.name)}</b>${tag(CMP.doc)}. After: <b>this analysis</b>${tag(A.doc)}. Errors are matched by id, so compare analyses of the same task model.</p>
+    <table class="stamp"><tbody><tr><td>Errors</td><td>${arrow(T.errors)}</td></tr><tr><td>Critical</td><td>${arrow(T.critical)}</td></tr><tr><td>High probability</td><td>${arrow(T.high)}</td></tr><tr><td>Remedies done</td><td>${arrow(T.done)}</td></tr></tbody></table>
+    ${c.identical ? '<p>The two analyses predict the same errors with the same ratings and remedies.</p>' : ''}
+    ${c.removed.length ? `<h3>No longer predicted (${c.removed.length})</h3><table class="stamp"><tbody>${c.removed.map(x => row(x, (x.critical ? 'was critical, ' : '') + 'P ' + pn(x.p))).join('')}</tbody></table>` : ''}
+    ${c.added.length ? `<h3>Newly predicted (${c.added.length})</h3><table class="stamp"><tbody>${c.added.map(x => row(x, (x.critical ? 'critical, ' : '') + 'P ' + pn(x.p))).join('')}</tbody></table>` : ''}
+    ${c.changed.length ? `<h3>Changed (${c.changed.length})</h3><table class="stamp"><tbody>${c.changed.map(x => row(x, ch(x))).join('')}</tbody></table>` : ''}
+    ${c.same ? `<p class="muted">${c.same} error${c.same > 1 ? 's' : ''} unchanged.</p>` : ''}`;
+  $('#cmp').hidden = false; $('#cmp-close').focus();
+}
+$('#f-compare').onclick = () => $('#cmp-file').click();
+$('#cmp-file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const doc = S.normalise(JSON.parse(await f.text())); CMP = { name: f.name, doc, cmp: S.compare(doc, A.doc) }; renderCompare(); }
+  catch (err) { toast(err.message || 'That file is not a SHERPA analysis.'); }
+};
+$('#cmp-close').onclick = () => { $('#cmp').hidden = true; };
 for (const m of ['about', 'report', 'paste']) $('#' + m).addEventListener('click', e => { if (e.target.id === m) $('#' + m).hidden = true; });
 if (/(^|\.)hfe-lab\.dev$|\.github\.io$/.test(location.hostname)) { const m = $('#logo'), a = document.createElement('a'); a.href = '/'; a.className = 'logo'; a.innerHTML = m.innerHTML; a.title = 'HFE Lab home'; m.replaceWith(a); }
 {
@@ -4253,7 +4783,7 @@ const GUIDE = HFE_GUIDE.mount({ tool: 'sherpa', button: '#help', guide: {
   outputs: ['The SHERPA table in Word, Excel and CSV, with the stamp and protective marking', 'A summary of errors by type, probability against criticality, and the critical errors to review first', 'The HTA as SysML v2 actions and as a .hta.json for the other method tools'],
   references: S.REFERENCES },
   actions: [{ label: 'Error modes, links and keys', run: () => { $('#about').hidden = false; $('#about-close').focus(); } }, { label: 'Open the example', run: () => $('#f-example').click() }] });
-window.__sherpaApp = { A, S, setDoc, select, setView, changed, LIVE, htaSvg, exportAs, openText, takeHandoff, takeHta, GUIDE };
+window.__sherpaApp = { A, S, setDoc, select, setView, changed, LIVE, htaSvg, exportAs, openText, takeHandoff, takeHta, GUIDE, compareWith: (doc, name) => { CMP = { name: name || 'other.sherpa.json', doc: S.normalise(doc), cmp: null }; CMP.cmp = S.compare(CMP.doc, A.doc); renderCompare(); return CMP.cmp; } };
 if (window.HFE_SPLASH) HFE_SPLASH.done();   // started: hide the splash screen (apps/common/splash.html)
 </script>
 </body></html>

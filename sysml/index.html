@@ -284,6 +284,397 @@ th{color:var(--muted);font-weight:600;position:sticky;top:-10px;background:var(-
   .main>.pane:first-child{border-bottom:1px solid var(--rule-strong)}
 }
 </style>
+<script id="hfe-project">/* ---------------- shared project: one project across the suite (PRJ-05 to PRJ-08) ----------------
+   No DOM; uses core/evidence.js for the tag on tool files; unit-tested in Node by tests/project.test.js. Inlined into every tool page by tools/build.py
+   (with the project button, apps/common/project_ui.js).
+
+   A project is what the tools' files have in common: its name and protective marking, the design options being compared,
+   and one list of the people and systems in the work (actors), so that "Pilot" is the same item in the HTA, STPA, the
+   Distributed Systems Modeller and SysML. It also keeps a log of the files saved in it (tool, title, option, inputs hash),
+   so the project can say what it holds and which files were built on an older version of another.
+
+     { format: 'hfe-lab/project', version: 1, id, name, marking, created,
+       options: [{ id, name, note }], option: <id of the option being worked on, or ''>,
+       actors: [{ id, name, kind, aliases: [..], note }],
+       files: [{ tool, title, file, option, inputsHash, at }] }
+
+   Each tool file that belongs to the project carries a tag, `project: { id, name, option: { id, name } }`, written on save.
+   The tag is not an input: tools leave it out of their inputs hash, so moving a file to another option does not change
+   what was analysed. Ids are never reused within a project.
+
+   On hfe-lab.dev every tool is on one origin, so the project being worked on is kept in localStorage ('hfe-lab.project')
+   and seen by every tab; offline and claude.ai copies save and open it as a `.project.json` file. */
+const HFE_PROJECT = (() => {
+  // looked up when used: in a tool page core/evidence.js is defined after this module (with the tool's own scripts)
+  // (Workspace Visualiser keeps it in a module and puts it on window for this)
+  const EV = () => (typeof HFE_EVIDENCE !== 'undefined' ? HFE_EVIDENCE : globalThis.HFE_EVIDENCE || require('./evidence.js'));
+  const FORMAT = 'hfe-lab/project', VERSION = 1, KEY = 'hfe-lab.project';
+  const KINDS = {
+    person: { name: 'Person or role', hint: 'An operator, maintainer, commander or other role, e.g. Pilot, Sensor operator.' },
+    team: { name: 'Team or crew', hint: 'A group that acts as one, e.g. Mission crew, Ground crew.' },
+    system: { name: 'System or equipment', hint: 'A technical system, sub-system or piece of equipment, e.g. Autopilot, Datalink.' },
+    organisation: { name: 'Organisation', hint: 'An organisation or authority, e.g. Air traffic control, Operating authority.' }
+  };
+  const KIND_ORDER = ['person', 'team', 'system', 'organisation'];
+  const MAX_FILES = 200;
+  const str = v => (v == null ? '' : String(v));
+  const norm = s => str(s).trim().replace(/\s+/g, ' ').toLowerCase();
+  const nowIso = () => new Date().toISOString();
+  function newId(prefix) {
+    let r = '';
+    try { const a = new Uint8Array(6); (globalThis.crypto || require('crypto').webcrypto).getRandomValues(a); r = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
+    catch { r = Math.random().toString(16).slice(2, 14).padEnd(12, '0'); }
+    return prefix + r;
+  }
+  const nextId = (list, base) => { let n = list.length + 1; const have = new Set(list.map(x => x.id)); while (have.has(base + n)) n++; return base + n; };
+
+  function newProject(name) {
+    return { format: FORMAT, version: VERSION, id: newId('p-'), name: str(name).trim() || 'Untitled project', marking: '', created: nowIso(),
+      options: [], option: '', actors: [], files: [] };
+  }
+
+  function normalise(j) {
+    if (typeof j === 'string') { try { j = JSON.parse(j); } catch { throw new Error('That file is not JSON.'); } }
+    if (!j || j.format !== FORMAT) throw new Error('That file is not an HFE Lab project.');
+    if (j.version > VERSION) throw new Error(`The project was saved by a newer version of the tools (version ${j.version}; these read up to ${VERSION}).`);
+    const p = newProject(j.name);
+    p.id = /^[\w-]{3,64}$/.test(str(j.id)) ? str(j.id) : p.id;
+    p.marking = str(j.marking); p.created = str(j.created) || p.created;
+    const seen = new Set();
+    const uid = (want, base, list) => { let id = /^[\w-]{1,40}$/.test(str(want)) && !seen.has(base + ':' + want) ? str(want) : nextId(list, base); seen.add(base + ':' + id); return id; };
+    for (const o of Array.isArray(j.options) ? j.options : []) {
+      if (!o || !str(o.name).trim()) continue;
+      p.options.push({ id: uid(o.id, 'o', p.options), name: str(o.name).trim(), note: str(o.note) });
+    }
+    p.option = p.options.some(o => o.id === j.option) ? j.option : '';
+    for (const a of Array.isArray(j.actors) ? j.actors : []) {
+      if (!a || !str(a.name).trim()) continue;
+      p.actors.push({ id: uid(a.id, 'a', p.actors), name: str(a.name).trim(), kind: KINDS[a.kind] ? a.kind : 'person',
+        aliases: (Array.isArray(a.aliases) ? a.aliases : []).map(x => str(x).trim()).filter(Boolean), note: str(a.note) });
+    }
+    for (const f of Array.isArray(j.files) ? j.files.slice(-MAX_FILES) : []) {
+      if (!f || !f.tool) continue;
+      p.files.push({ tool: str(f.tool), title: str(f.title), file: str(f.file), option: str(f.option), inputsHash: str(f.inputsHash), at: str(f.at) });
+    }
+    return p;
+  }
+  const toJSON = p => JSON.stringify(normalise(p), null, 2);
+
+  /* ---------------- options ---------------- */
+  function addOption(p, name, note) {
+    const n = str(name).trim(); if (!n) throw new Error('Give the option a name.');
+    if (p.options.some(o => norm(o.name) === norm(n))) throw new Error(`There is already an option called ${n}.`);
+    const o = { id: nextId(p.options, 'o'), name: n, note: str(note) }; p.options.push(o); return o;
+  }
+  function renameOption(p, id, name) {
+    const o = p.options.find(x => x.id === id), n = str(name).trim(); if (!o || !n) return null;
+    if (p.options.some(x => x.id !== id && norm(x.name) === norm(n))) throw new Error(`There is already an option called ${n}.`);
+    o.name = n; return o;
+  }
+  // an option's id stays reserved (files may carry it); it is only taken off the list
+  function removeOption(p, id) { p.options = p.options.filter(o => o.id !== id); if (p.option === id) p.option = ''; }
+  const optionOf = (p, id) => (p && p.options.find(o => o.id === id)) || null;
+
+  /* ---------------- people and systems ---------------- */
+  function addActor(p, { name, kind = 'person', aliases = [], note = '' } = {}) {
+    const n = str(name).trim(); if (!n) throw new Error('Give the person or system a name.');
+    const clash = findActor(p, n); if (clash) throw new Error(`${n} is already in the list${clash.name !== n ? ` (as ${clash.name})` : ''}.`);
+    const a = { id: nextId(p.actors, 'a'), name: n, kind: KINDS[kind] ? kind : 'person', aliases: aliases.map(x => str(x).trim()).filter(Boolean), note: str(note) };
+    p.actors.push(a); return a;
+  }
+  function updateActor(p, id, patch) {
+    const a = p.actors.find(x => x.id === id); if (!a) return null;
+    if (patch.name != null) {
+      const n = str(patch.name).trim(), c = n && findActor(p, n);
+      if (!n) throw new Error('Give the person or system a name.');
+      if (c && c.id !== id) throw new Error(`${n} is already in the list.`);
+      a.name = n;
+    }
+    if (patch.kind && KINDS[patch.kind]) a.kind = patch.kind;
+    if (patch.aliases) a.aliases = patch.aliases.map(x => str(x).trim()).filter(Boolean);
+    if (patch.note != null) a.note = str(patch.note);
+    return a;
+  }
+  function removeActor(p, id) { p.actors = p.actors.filter(a => a.id !== id); }
+  // by name or alias, ignoring case and spacing
+  function findActor(p, name) {
+    const n = norm(name); if (!p || !n) return null;
+    return p.actors.find(a => norm(a.name) === n || a.aliases.some(x => norm(x) === n)) || null;
+  }
+  // the names a tool has used that are not in the project's list (empty when the list is empty: nothing to check against)
+  function unknownActors(p, names) {
+    if (!p || !p.actors.length) return [];
+    const out = [], seen = new Set();
+    for (const raw of names) {
+      const n = str(raw).trim(); if (!n || seen.has(norm(n))) continue; seen.add(norm(n));
+      if (!findActor(p, n)) out.push(n);
+    }
+    return out;
+  }
+  // a name as the project spells it (an alias gives the actor's own name)
+  const canonicalName = (p, name) => { const a = findActor(p, name); return a ? a.name : str(name).trim(); };
+  // names a tool has used, added to the list in one go (e.g. the actors of an HTA)
+  function addActors(p, names, kind = 'person') {
+    const added = [];
+    for (const n of names) { if (!str(n).trim() || findActor(p, n)) continue; added.push(addActor(p, { name: n, kind })); }
+    return added;
+  }
+
+  /* ---------------- tags on tool files ---------------- */
+  // the tag a tool writes into its file on save; null when no project is open
+  function tag(p) {
+    if (!p) return null;
+    const o = optionOf(p, p.option);
+    return { id: p.id, name: p.name, option: o ? { id: o.id, name: o.name } : null };
+  }
+  // a tag read from a file, cleaned (null if it is not one), its text and its stamp row: core/evidence.js owns these, so
+  // core modules can stamp a tag without loading this module
+  const readTag = t => EV().projectTag(t), tagText = t => EV().projectText(t), stampRows = t => EV().projectRows(t);
+  // how a file's tag relates to the open project: 'none' (file has no tag), 'same', 'other-option', 'other-project', 'no-project'
+  function relation(p, t) {
+    t = readTag(t);
+    if (!t) return 'none';
+    if (!p) return 'no-project';
+    if (t.id !== p.id) return 'other-project';
+    return (t.option ? t.option.id : '') === (p.option || '') ? 'same' : 'other-option';
+  }
+
+  /* ---------------- files saved in the project ---------------- */
+  // record a save; a newer save of the same tool, file and option replaces the older one
+  function logFile(p, { tool, title, file, inputsHash, at } = {}) {
+    if (!p || !tool) return null;
+    const e = { tool: str(tool), title: str(title), file: str(file), option: p.option || '', inputsHash: str(inputsHash), at: str(at) || nowIso() };
+    p.files = p.files.filter(f => !(f.tool === e.tool && f.file === e.file && f.option === e.option));
+    p.files.push(e); if (p.files.length > MAX_FILES) p.files = p.files.slice(-MAX_FILES);
+    return e;
+  }
+  // the latest saved file of each tool and title, per option
+  function filesByOption(p) {
+    const out = {};
+    for (const f of p.files) (out[f.option] || (out[f.option] = [])).push(f);
+    for (const k of Object.keys(out)) out[k].sort((a, b) => a.tool.localeCompare(b.tool) || b.at.localeCompare(a.at));
+    return out;
+  }
+  // has a file this one was built from been saved again since, with a different hash? (source: { tool, title, inputsHash })
+  function staleSource(p, src) {
+    if (!p || !src || !src.inputsHash) return null;
+    const later = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash && f.inputsHash !== src.inputsHash);
+    return later.length ? later.sort((a, b) => b.at.localeCompare(a.at))[0] : null;
+  }
+
+  /* ---------------- checks ---------------- */
+  function checks(p) {
+    const out = [];
+    if (!p) return out;
+    if (!p.options.length) out.push({ sev: 'info', msg: 'No design options yet. Add one for each alternative you are comparing, so files say which one they assessed.' });
+    if (!p.actors.length) out.push({ sev: 'info', msg: 'No people or systems yet. A shared list keeps names the same across the HTA, STPA and SysML.' });
+    const names = {};
+    for (const a of p.actors) for (const n of [a.name, ...a.aliases]) { const k = norm(n); (names[k] || (names[k] = [])).push(a.name); }
+    for (const [k, v] of Object.entries(names)) if (v.length > 1) out.push({ sev: 'warn', msg: `"${k}" names more than one item: ${[...new Set(v)].join(', ')}.` });
+    if (!p.marking) out.push({ sev: 'info', msg: 'No protective marking set for the project.' });
+    return out;
+  }
+
+  /* ---------------- storage (the page passes its own try/catch store) ---------------- */
+  function load(store) {
+    const raw = store && store.get(KEY);
+    if (!raw) return null;
+    try { return normalise(raw); } catch { return null; }
+  }
+  function save(store, p) { return !!(store && store.set(KEY, p ? JSON.stringify(p) : '')); }
+
+  return { FORMAT, VERSION, KEY, KINDS, KIND_ORDER, newProject, normalise, toJSON, addOption, renameOption, removeOption, optionOf,
+    addActor, updateActor, removeActor, findActor, unknownActors, canonicalName, addActors, tag, readTag, tagText, stampRows, relation,
+    logFile, filesByOption, staleSource, checks, load, save };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_PROJECT;
+
+/* ---------------- the Project button every method tool carries (PRJ-05 to PRJ-08) ----------------
+   Inlined by tools/build.py with core/project.js. It puts a "Project" button in the tool's menu bar, before the first
+   spacer (`.spacer`, or `.tb-spacer` in Workspace Visualiser), and a dialog to start, open or save a project, pick the design option being worked on, keep the list of people
+   and systems, and see the files saved in the project. The project lives in localStorage (HFE_PROJECT.KEY), so every tab
+   of the site sees the same one; other tabs follow a change at once (storage event).
+
+   A tool calls:
+     HFE_PROJECT_UI.init({ tool: 'hta', name: 'HTA Editor', onChange, btnClass })  once; onChange runs when the project changes
+     HFE_PROJECT_UI.tag()              the tag to write into a file on save (null with no project open)
+     HFE_PROJECT_UI.saved({ title, file, inputsHash })   after a save: logs the file in the project
+     HFE_PROJECT_UI.opened(tag)        after opening a file: says if it belongs to another project or option
+     HFE_PROJECT_UI.actorList(id)      a <datalist> of the project's people and systems, for name fields
+     HFE_PROJECT_UI.current()          the open project, or null */
+const HFE_PROJECT_UI = (() => {
+  const P = HFE_PROJECT;
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', links: 'Link Analysis',
+    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
+
+  const CSS = `
+#hfe-prj{display:inline-flex;align-items:center;gap:5px;max-width:230px;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hfe-prj b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#hfe-prj .o{color:var(--accent);overflow:hidden;text-overflow:ellipsis}
+#hfe-prj .k{color:var(--muted)}
+#hfe-prj-dlg{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:48px 16px;background:rgba(0,0,0,.45)}
+#hfe-prj-dlg[hidden]{display:none}
+#hfe-prj-dlg .card{background:var(--panel);color:var(--ink);border:1px solid var(--rule-strong);border-radius:6px;box-shadow:var(--shadow);width:min(760px,100%);max-height:calc(100vh - 96px);display:flex;flex-direction:column;font:13px/1.45 var(--f-sans)}
+#hfe-prj-dlg .hd{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--rule-strong)}
+#hfe-prj-dlg .hd h2{font-size:15px;margin:0;flex:1}
+#hfe-prj-dlg .bd{padding:12px 14px;overflow:auto}
+#hfe-prj-dlg h3{font-size:13px;margin:14px 0 6px}
+#hfe-prj-dlg p.help{color:var(--muted);margin:0 0 8px}
+#hfe-prj-dlg .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#hfe-prj-dlg input[type=text],#hfe-prj-dlg select{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--rule-strong);border-radius:3px;padding:4px 6px}
+#hfe-prj-dlg table{border-collapse:collapse;width:100%}
+#hfe-prj-dlg td,#hfe-prj-dlg th{border-bottom:1px solid var(--rule);padding:4px 6px;text-align:left;vertical-align:middle}
+#hfe-prj-dlg th{color:var(--muted);font-weight:500;font-size:12px}
+#hfe-prj-dlg td input[type=text]{width:100%;box-sizing:border-box}
+#hfe-prj-dlg button{font:inherit;cursor:pointer;color:var(--ink);background:var(--panel-2);border:1px solid var(--rule-strong);border-radius:3px;padding:4px 10px}
+#hfe-prj-dlg button.primary{background:var(--accent);color:var(--accent-ink,#111);border-color:var(--accent)}
+#hfe-prj-dlg button.x{padding:2px 7px}
+#hfe-prj-dlg .chk{margin:2px 0;color:var(--muted)} #hfe-prj-dlg .chk.warn{color:var(--warn)}
+#hfe-prj-dlg .note{background:var(--info-bg);border-left:3px solid var(--accent);padding:6px 8px;margin:0 0 10px}
+#hfe-prj-dlg code{font-size:12px}`;
+
+  function persist() { P.save(store, prj); render(); if (cfg.onChange) try { cfg.onChange(prj); } catch (e) { console.error(e); } }
+  function label() {
+    if (!prj) return '<span class="k">No project</span>';
+    const o = P.optionOf(prj, prj.option);
+    return `<span class="k">Project</span> <b>${esc(prj.name)}</b>${o ? ` <span class="o">· ${esc(o.name)}</span>` : ''}`;
+  }
+  function render() {
+    if (btn) { btn.innerHTML = label(); btn.title = prj ? `${P.tagText(P.tag(prj))}. Files saved here carry this project and option.` : 'Start or open a project shared by every tool'; }
+    if (dlg && !dlg.hidden) body();
+    refreshLists();
+  }
+  function refreshLists() {
+    for (const dl of document.querySelectorAll('datalist[data-hfe-actors]')) dl.innerHTML = (prj ? prj.actors : []).map(a => `<option value="${esc(a.name)}">${esc(P.KINDS[a.kind].name)}</option>`).join('');
+  }
+
+  function body() {
+    const b = dlg.querySelector('.bd');
+    if (!prj) {
+      b.innerHTML = `${note ? `<div class="note">${esc(note)}</div>` : ''}
+        <p class="help">A project ties the files of every tool together: which design option each one assessed, and one list of the people and systems in the work, so that a name means the same thing in the HTA, STPA, SysML and the other tools. On hfe-lab.dev every tool tab sees the project you open here.</p>
+        <div class="row"><input type="text" id="hp-new" placeholder="Project name, e.g. GCS display creep" style="flex:1"><button class="primary" data-a="new">Start project</button></div>
+        <div class="row"><button data-a="open">Open a project file…</button><span class="help">A <code>.project.json</code> saved from any tool.</span></div>`;
+      return;
+    }
+    const files = P.filesByOption(prj), optName = id => id ? ((P.optionOf(prj, id) || {}).name || `${id} (removed)`) : 'No option';
+    const kinds = k => P.KIND_ORDER.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${esc(P.KINDS[x].name)}</option>`).join('');
+    b.innerHTML = `${note ? `<div class="note">${esc(note)}</div>` : ''}
+      <div class="row"><label>Name <input type="text" id="hp-name" value="${esc(prj.name)}" style="width:260px"></label>
+        <label>Protective marking <input type="text" id="hp-mark" value="${esc(prj.marking)}" placeholder="e.g. OFFICIAL" style="width:160px"></label></div>
+      <p class="help">Project <code>${esc(prj.id)}</code>. Files saved from now on carry it${prj.option ? ' and the option ticked below' : ''}.</p>
+      <h3>Design options</h3>
+      <p class="help">One for each alternative being compared. Tick the one you are working on: files you save say they assessed it.</p>
+      <table><thead><tr><th style="width:60px">Working on</th><th>Option</th><th>Note</th><th></th></tr></thead><tbody>
+        <tr><td><input type="radio" name="hp-opt" value=""${prj.option ? '' : ' checked'} aria-label="No option"></td><td colspan="3" class="help">No option (the project as a whole)</td></tr>
+        ${prj.options.map(o => `<tr><td><input type="radio" name="hp-opt" value="${esc(o.id)}"${o.id === prj.option ? ' checked' : ''} aria-label="Work on ${esc(o.name)}"></td>
+          <td><input type="text" data-o="${esc(o.id)}" data-f="name" value="${esc(o.name)}"></td><td><input type="text" data-o="${esc(o.id)}" data-f="note" value="${esc(o.note)}"></td>
+          <td><button class="x" data-a="rmopt" data-id="${esc(o.id)}" title="Take ${esc(o.name)} off the list (files that carry it keep it)" aria-label="Remove ${esc(o.name)}">×</button></td></tr>`).join('')}
+      </tbody></table>
+      <div class="row"><input type="text" id="hp-opt" placeholder="New option, e.g. B: integrated displays" style="flex:1"><button data-a="addopt">Add option</button></div>
+      <h3>People and systems</h3>
+      <p class="help">One list for every tool. Name fields offer these names, and the tools flag a name that is not on the list. Other names a person uses for the same item go under "Also called".</p>
+      <table><thead><tr><th>Name</th><th style="width:170px">Kind</th><th>Also called (comma separated)</th><th></th></tr></thead><tbody>
+        ${prj.actors.map(a => `<tr><td><input type="text" data-a-id="${esc(a.id)}" data-f="name" value="${esc(a.name)}"></td><td><select data-a-id="${esc(a.id)}" data-f="kind">${kinds(a.kind)}</select></td>
+          <td><input type="text" data-a-id="${esc(a.id)}" data-f="aliases" value="${esc(a.aliases.join(', '))}"></td>
+          <td><button class="x" data-a="rmact" data-id="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">×</button></td></tr>`).join('') || '<tr><td colspan="4" class="help">None yet.</td></tr>'}
+      </tbody></table>
+      <div class="row"><input type="text" id="hp-act" placeholder="Name, e.g. Pilot" style="flex:1"><select id="hp-kind">${kinds('person')}</select><button data-a="addact">Add</button></div>
+      <h3>Files saved in this project</h3>
+      ${Object.keys(files).length ? Object.entries(files).map(([o, L]) => `<p style="margin:6px 0 2px"><b>${esc(optName(o))}</b></p><table><tbody>${L.map(f => `<tr><td style="width:150px">${esc(TOOLS[f.tool] || f.tool)}</td><td>${esc(f.title || f.file)}</td><td class="help"><code>${esc(f.file)}</code></td><td class="help"><code title="inputs sha256">${esc(f.inputsHash.slice(0, 12))}</code></td><td class="help">${esc(f.at.slice(0, 16).replace('T', ' '))}</td></tr>`).join('')}</tbody></table>`).join('') : '<p class="help">None yet. Files are listed here when a tool saves them while this project is open.</p>'}
+      ${P.checks(prj).map(c => `<p class="chk ${c.sev}">${c.sev === 'warn' ? '⚠ ' : ''}${esc(c.msg)}</p>`).join('')}
+      <div class="row" style="margin-top:14px;border-top:1px solid var(--rule);padding-top:10px">
+        <button class="primary" data-a="savefile">Save project file</button><button data-a="open">Open a project file…</button>
+        <span style="flex:1"></span><button data-a="close" title="Stop working in this project in every tab (save the file first to keep it)">Close project</button></div>`;
+  }
+
+  function download(name, text) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  const slug = s => (String(s || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project');
+  function openFile() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      try { prj = P.normalise(await f.text()); note = `Opened ${f.name}.`; persist(); } catch (e) { note = e.message; render(); }
+    });
+    inp.click();
+  }
+  function act(a, el) {
+    note = '';
+    try {
+      if (a === 'new') { prj = P.newProject(dlg.querySelector('#hp-new').value); }
+      else if (a === 'open') return openFile();
+      else if (a === 'addopt') { const o = P.addOption(prj, dlg.querySelector('#hp-opt').value); if (!prj.option) prj.option = o.id; }
+      else if (a === 'rmopt') P.removeOption(prj, el.dataset.id);
+      else if (a === 'addact') P.addActor(prj, { name: dlg.querySelector('#hp-act').value, kind: dlg.querySelector('#hp-kind').value });
+      else if (a === 'rmact') P.removeActor(prj, el.dataset.id);
+      else if (a === 'savefile') { download(slug(prj.name) + '.project.json', P.toJSON(prj)); note = 'Saved the project file.'; render(); return; }
+      else if (a === 'close') { prj = null; }
+      else if (a === 'dismiss') { dlg.hidden = true; return; }
+      persist();
+      const back = { new: '#hp-opt', addopt: '#hp-opt', addact: '#hp-act' }[a]; if (back && dlg.querySelector(back)) dlg.querySelector(back).focus();
+    } catch (e) { note = e.message; render(); }
+  }
+  function edit(el) {
+    note = '';
+    try {
+      if (el.name === 'hp-opt') prj.option = el.value;
+      else if (el.id === 'hp-name') prj.name = el.value.trim() || prj.name;
+      else if (el.id === 'hp-mark') prj.marking = el.value.trim();
+      else if (el.dataset.o) { if (el.dataset.f === 'name') P.renameOption(prj, el.dataset.o, el.value); else { const o = P.optionOf(prj, el.dataset.o); if (o) o.note = el.value; } }
+      else if (el.dataset.aId) P.updateActor(prj, el.dataset.aId, el.dataset.f === 'aliases' ? { aliases: el.value.split(',') } : { [el.dataset.f]: el.value });
+      else return;
+      persist();
+    } catch (e) { note = e.message; render(); }
+  }
+  function open() { if (!dlg) build(); dlg.hidden = false; body(); const f = dlg.querySelector('input[type=text]'); if (f) f.focus(); }
+  function build() {
+    const st = document.createElement('style'); st.id = 'hfe-prj-css'; st.textContent = CSS; document.head.appendChild(st);
+    dlg = document.createElement('div'); dlg.id = 'hfe-prj-dlg'; dlg.hidden = true;
+    dlg.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="hfe-prj-h"><div class="hd"><h2 id="hfe-prj-h">Project</h2><button class="x" data-a="dismiss" aria-label="Close">×</button></div><div class="bd"></div></div>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', e => { if (e.target === dlg) { dlg.hidden = true; return; } const b = e.target.closest('button[data-a]'); if (b) act(b.dataset.a, b); });
+    dlg.addEventListener('change', e => edit(e.target));
+    // Escape closes it wherever focus is (a re-render can leave focus on the page)
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) { e.stopPropagation(); e.preventDefault(); dlg.hidden = true; if (btn) btn.focus(); } }, true);
+    dlg.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.id && ({ 'hp-new': 'new', 'hp-opt': 'addopt', 'hp-act': 'addact' })[e.target.id]) { e.preventDefault(); act(({ 'hp-new': 'new', 'hp-opt': 'addopt', 'hp-act': 'addact' })[e.target.id]); }
+    });
+  }
+
+  function init(c) {
+    cfg = { ...cfg, ...c };
+    if (!document.getElementById('hfe-prj-css')) build();
+    const bar = document.querySelector('header.topbar'); if (!bar || document.getElementById('hfe-prj')) return;
+    btn = document.createElement('button'); btn.className = cfg.btnClass || 'tb'; btn.id = 'hfe-prj'; btn.setAttribute('aria-haspopup', 'dialog');
+    btn.addEventListener('click', open);
+    const sp = bar.querySelector('.spacer, .tb-spacer'); if (sp) sp.after(btn); else bar.appendChild(btn);
+    window.addEventListener('storage', e => { if (e.key !== P.KEY) return; prj = P.load(store); render(); if (cfg.onChange) try { cfg.onChange(prj); } catch (err) { console.error(err); } });
+    render();
+  }
+  const tag = () => P.tag(prj);
+  function saved({ title, file, inputsHash } = {}) { if (!prj) return; P.logFile(prj, { tool: cfg.tool, title, file, inputsHash }); P.save(store, prj); render(); }
+  // what to tell the analyst about a file just opened ('' when nothing to say)
+  function opened(t) {
+    const r = P.relation(prj, t), tt = P.readTag(t);
+    if (r === 'other-project') return `This file belongs to another project, ${tt.name || tt.id}. Saving it here moves it to ${prj.name}.`;
+    if (r === 'other-option') return `This file was saved for ${tt.option ? 'option ' + (tt.option.name || tt.option.id) : 'no option'}; you are working on ${(P.optionOf(prj, prj.option) || { name: 'no option' }).name}. Saving it here moves it.`;
+    if (r === 'no-project') return `This file belongs to the project ${tt.name || tt.id}, which is not open here. Open its project file to keep them together.`;
+    return '';
+  }
+  function actorList(id) {
+    let dl = document.getElementById(id);
+    if (!dl) { dl = document.createElement('datalist'); dl.id = id; dl.dataset.hfeActors = '1'; document.body.appendChild(dl); }
+    refreshLists(); return id;
+  }
+  return { init, tag, saved, opened, actorList, open, current: () => prj, unknownActors: names => P.unknownActors(prj, names) };
+})();
+</script>
 <style id="hfe-chrome">/* Suite UI style "Command" (Dylan's pick, 2026-12-21): dark product chrome around light work areas.
    tools/build.py puts this in every tool page right after the page's own first <style>, so it wins at equal specificity.
    - Inter (variable, latin, SIL OFL, assets/fonts/inter) inlined, so the offline and claude.ai builds look like the site.
@@ -392,7 +783,7 @@ th{color:var(--muted);font-weight:600;position:sticky;top:-10px;background:var(-
     <div class="tp" id="p-tr" role="tabpanel" hidden></div>
     <div class="tp probs" id="p-pr" role="tabpanel" hidden></div>
   </section>
-  <footer class="status"><span id="sb-pos">Ln 1, Col 1</span><span id="sb-n"></span><span id="sb-d"></span><span class="sp"></span><span id="sb-build">Build 053e12f31f4c</span></footer>
+  <footer class="status"><span id="sb-pos">Ln 1, Col 1</span><span id="sb-n"></span><span id="sb-d"></span><span class="sp"></span><span id="sb-build">Build c5f8ca278b38</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -415,7 +806,7 @@ verification viewingCheck {
     @HFE::Evidence { check = "viewDist#0"; env = "gcs-container"; role = "pilot"; }
     objective { verify tacticalViewing; }
 }</pre>
-    <p><b>Show in 3D</b> on a linked element opens Workspace Visualiser in that environment and seat, with the object highlighted. While Workspace Visualiser is open in another tab of this site, its check results arrive here live and become each requirement's evidence (within limits, marginal or outside limits). You can also load results saved from it with <b>Save results</b>. Results only count for the environment and seat they were made in.</p>
+    <p><b>Show in 3D</b> on a linked element opens Workspace Visualiser in that environment and seat, with the object highlighted. While Workspace Visualiser is open in another tab of this site, its check results arrive here live and become each requirement's evidence (within limits, marginal or outside limits). You can also load results saved from it with <b>Save results</b>. Results only count for the environment and seat they were made in. Evidence comes from the manikin on screen unless it says <code>population = 90;</code>: then it comes from the last Population accommodation run, and the check must not fail for at least that share of each group.</p>
     <h3>Supported notation</h3>
     <p>Packages and imports; definitions and usages of part, item, attribute, port, interface, connection, flow, requirement, constraint, action, state, verification, use case, enum and metadata; typing, specialisation, subsetting and redefinition; multiplicity; conjugated ports; connect, bind, flow and allocate; requirement subject, require constraints, satisfy and verify; entry, then, accept and transition in states. Values are kept as text. Anything else is skipped with a warning, and the rest of the model still works.</p>
     <h3>Keys</h3>
@@ -426,6 +817,220 @@ verification viewingCheck {
 </div>
 
 <script>
+/* ---------------- evidence: project files, hashes and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
+   Shared by applications: no DOM, no three.js, unit-tested in Node by tests/evidence.test.js. Inlined into the tool's
+   module by tools/build.py (`__EVIDENCE__`).
+
+   - A project file (`.hfe.json`) holds every input that changes a result: environment, manikin, workstation, limits,
+     clothing and kit, and the population run settings. It also holds the results it gave when it was saved, so opening it
+     can prove they reproduce (re-run and compare, VAL-03). Files carry a schema number and older files are migrated.
+   - The inputs hash is SHA-256 of the canonical JSON of the inputs (keys sorted, no whitespace). It ignores the title, the
+     marking, the save time and the stored results, so the same design gives the same hash whoever saves it and when.
+   - A stamp is the list of facts every output carries: tool build, project inputs hash, dataset and its hash, subject,
+     kit, solver, validation status, protective marking and when it was generated. The tool does not decide the
+     marking; the user sets it per project. */
+const HFE_EVIDENCE = (() => {
+  const FORMAT = 'hfe-lab-project', SCHEMA = 1;
+  const LEGACY_APPS = ['hfe-anthropometry', 'seated-workstation-fit'];
+
+  /* SHA-256 of a string (UTF-8), as lower-case hex. Plain JavaScript so it gives the same answer in Node, in a page
+     opened from a file, and in previews where crypto.subtle is not available. */
+  const K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+    0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+  function utf8(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
+    return Uint8Array.from(Buffer.from(str, 'utf8'));
+  }
+  function sha256(str) {
+    const msg = utf8(String(str)), n = msg.length, len = ((n + 9 + 63) >> 6) << 6, b = new Uint8Array(len);
+    b.set(msg); b[n] = 0x80;
+    const bits = n * 8, dv = new DataView(b.buffer);
+    dv.setUint32(len - 8, Math.floor(bits / 0x100000000)); dv.setUint32(len - 4, bits >>> 0);
+    const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]), w = new Uint32Array(64);
+    const rr = (x, k) => (x >>> k) | (x << (32 - k));
+    for (let o = 0; o < len; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rr(w[i - 15], 7) ^ rr(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = rr(w[i - 2], 17) ^ rr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let [a, bb, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+        const t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = bb; bb = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] += a; H[1] += bb; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+    }
+    return [...H].map(x => x.toString(16).padStart(8, '0')).join('');
+  }
+
+  /* Canonical JSON: object keys sorted, undefined and functions left out (as JSON.stringify does), no whitespace. */
+  function canonical(v) {
+    if (v === null || typeof v !== 'object') return v === undefined ? undefined : JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(x => { const c = canonical(x); return c === undefined ? 'null' : c; }).join(',') + ']';
+    const keys = Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== 'function').sort();
+    return '{' + keys.map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+  }
+
+  // the parts of a project that are not inputs: they never change its inputs hash
+  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations', 'options', 'option', 'shared'];
+  // look: appearance is cosmetic; annotations: which labels show; options: the saved design options (PRJ-04), each with
+  // its own inputs hash, and option: the name of the one the design came from; shared: the suite's shared project and
+  // option the file belongs to (core/project.js, PRJ-06)
+  function inputs(p) { const o = {}; for (const k of Object.keys(p)) if (!NOT_INPUTS.includes(k)) o[k] = p[k]; return o; }
+  const inputsHash = p => sha256(canonical(inputs(p)));
+
+  /* Build a project from the application's state. `results` is the list of rated checks ({ key, name, status, text }). */
+  function project(st) {
+    const p = { format: FORMAT, schema: SCHEMA, title: st.title || '', marking: st.marking || '', saved: st.saved || null, tool: st.tool || null,
+      env: st.env || null, manikin: st.manikin || null, ws: st.ws || null, lim: st.lim || null, kit: st.kit || 'none', look: st.look || null,
+      population: st.population || null };
+    // the standards profile (core/standards.js) is only recorded when it is not the tool's default, so projects saved
+    // before profiles existed keep the same inputs hash
+    if (st.standard) p.standard = st.standard;
+    // the HMI prototype on the displays and the physical panel (PRJ-04): inputs, since a different screen or panel layout
+    // is a different design; recorded only when there is one, so projects without them keep their inputs hash
+    if (st.hmi) p.hmi = st.hmi;
+    if (st.panel) p.panel = st.panel;
+    // which annotations show and the saved annotation sets (OUT-08): display only, so not inputs
+    if (st.annotations) p.annotations = st.annotations;
+    if (st.option) p.option = st.option;
+    if (st.shared) { const t = projectTag(st.shared); if (t) p.shared = t; }
+    p.inputsHash = inputsHash(p);
+    if (st.results) p.results = slim(st.results);
+    if (st.options && st.options.length) p.options = st.options;
+    return p;
+  }
+  const slim = rows => rows.map(r => ({ key: r.key, name: r.name, status: r.status, text: r.text }));
+
+  /* Design options (PRJ-04): named alternatives kept in one project, each a full set of inputs with its own inputs hash and
+     the results it gave when it was saved. `option(name, p)` makes one from a project (or the state given to project()). */
+  function option(name, st, note) {
+    const p = st.format === FORMAT ? st : project(st);
+    // a deep copy: the application's state objects go on changing after the option is saved
+    const o = { name: String(name || 'Option'), note: note || '', inputs: JSON.parse(JSON.stringify(inputs(p))), inputsHash: p.inputsHash || inputsHash(p) };
+    delete o.inputs.option;
+    if (p.results) o.results = slim(p.results);
+    return o;
+  }
+  // put an option's inputs back into a project, keeping the project's title, marking and option list
+  function fromOption(p, o) {
+    const q = { format: FORMAT, schema: SCHEMA, title: p.title || '', marking: p.marking || '', saved: null, tool: p.tool || null, ...JSON.parse(JSON.stringify(o.inputs)) };
+    if (p.look) q.look = p.look;
+    q.option = o.name;
+    q.inputsHash = inputsHash(q);
+    if (o.results) q.results = o.results;
+    if (p.options) q.options = p.options;
+    return q;
+  }
+  /* Compare options side by side: one row per check key in any option, each option's status and value, and whether they
+     differ. `sets` is [{ name, results }]. Rows that differ come first, in the order the first option lists its checks. */
+  function compareOptions(sets) {
+    const order = [], seen = new Set();
+    for (const s of sets) for (const r of s.results || []) if (!seen.has(r.key)) { seen.add(r.key); order.push(r.key); }
+    const maps = sets.map(s => new Map((s.results || []).map(r => [r.key, r])));
+    const rank = { ok: 0, green: 0, warn: 1, amber: 1, bad: 2, red: 2 };   // the workspace's words and the plain ones; 'info' and missing rank last
+    const rows = order.map(k => {
+      const cells = maps.map(m => { const r = m.get(k); return r ? { status: r.status, text: r.text } : null; });
+      const first = maps.map(m => m.get(k)).find(Boolean);
+      const st = cells.map(c => c ? c.status : 'none');
+      const differ = st.some(x => x !== st[0]) || cells.some(c => (c ? c.text : null) !== (cells[0] ? cells[0].text : null));
+      const statusDiffer = st.some(x => x !== st[0]);
+      const best = statusDiffer ? st.reduce((b, x, i) => (rank[x] ?? 3) < (rank[st[b]] ?? 3) ? i : b, 0) : null;
+      return { key: k, name: first.name, cells, differ, statusDiffer, best };
+    });
+    const count = sets.map((s, i) => { const c = {}; for (const r of rows) { const x = r.cells[i]; if (x) c[x.status] = (c[x.status] || 0) + 1; } return c; });
+    return { names: sets.map(s => s.name), rows: rows.filter(r => r.statusDiffer).concat(rows.filter(r => !r.statusDiffer)), count,
+      differ: rows.filter(r => r.statusDiffer).length };
+  }
+
+  /* Read any file this tool has saved, newest format or older, into a current project. Returns { project, from, notes }.
+     Throws with a message for the user when the file is not one of ours or comes from a newer version. */
+  function migrate(j) {
+    if (!j || typeof j !== 'object') throw new Error('The file is not a project or setup file.');
+    if (j.format === FORMAT) {
+      if (!(j.schema >= 1)) throw new Error('The project file has no schema number.');
+      if (j.schema > SCHEMA) throw new Error(`The project was saved by a newer version of the tool (schema ${j.schema}; this version reads up to ${SCHEMA}).`);
+      const notes = [];
+      if (j.inputsHash && j.inputsHash !== inputsHash(j)) notes.push('The inputs have been edited since the file was saved: its inputs hash does not match.');
+      return { project: j, from: `schema ${j.schema}`, notes };
+    }
+    if (LEGACY_APPS.includes(j.app)) {
+      // setup files (v1 to v3): the same inputs, flat, with no results
+      const p = project({ env: j.env || null, manikin: { pop: j.pop || null, pct: j.pct || null, method: j.method || null, custom: j.custom || null, customEdited: !!j.customEdited },
+        ws: j.ws || null, lim: j.lim || null, kit: j.kit || 'none', look: j.look || null, population: j.population && j.population.pol ? { pol: j.population.pol } : null });
+      return { project: p, from: `setup file v${j.v || 1}`, notes: ['Converted from a setup file. It holds no results, so there is nothing to compare.'] };
+    }
+    throw new Error('This is not a project or setup file from this tool.');
+  }
+
+  /* Re-run and compare: the results stored in a project against the results the tool gives now. Rows match by key;
+     a row is the same when its rating and its displayed value are identical. */
+  function compare(saved, now) {
+    const S = new Map((saved || []).map(r => [r.key, r])), N = new Map((now || []).map(r => [r.key, r]));
+    const changed = [], added = [], removed = [];
+    let same = 0;
+    for (const [k, a] of S) {
+      const b = N.get(k);
+      if (!b) removed.push(a);
+      else if (a.status === b.status && a.text === b.text) same++;
+      else changed.push({ key: k, name: b.name, was: { status: a.status, text: a.text }, now: { status: b.status, text: b.text } });
+    }
+    for (const [k, b] of N) if (!S.has(k)) added.push(b);
+    return { same, total: S.size, changed, added, removed, identical: !changed.length && !added.length && !removed.length };
+  }
+
+  /* The stamp every output carries, as [label, value] rows. `info` fields: tool, build, title, inputsHash, dataset,
+     datasetHash, subject, kit, solver, standard (the standards profile and how much of it is confirmed; its short name in
+     standardShort, for the one-line stamp), validation, sources (how far the sources behind the output were checked,
+     core/sources.js), shared (the shared project's tag, core/project.js), marking, when (Date or ISO string). */
+  function stamp(info) {
+    const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
+    const rows = [
+      ['Tool', `${info.tool || 'HFE Lab'}, build ${info.build || 'unknown'}`],
+      ['Project', `${info.title || 'Untitled'}; inputs sha256 ${info.inputsHash || 'not computed'}`],
+      ['Dataset', info.dataset ? info.dataset + (info.datasetHash ? `; sha256 ${info.datasetHash}` : '') : 'Not recorded'],
+      ['Subject', info.subject || 'Not recorded'],
+      ['Clothing and kit', info.kit || 'None'],
+      ['Posture solver', info.solver || 'Not recorded'],
+      ...(info.standard ? [['Checked against', info.standard]] : []),
+      ['Validation status', info.validation || 'Not validated'],
+      ...(info.sources ? [['Sources', info.sources]] : []),
+      ...projectRows(info.shared),
+      ['Protective marking', info.marking || 'Not set'],
+      ['Generated', when]];
+    return rows;
+  }
+  /* The shared project's tag on a tool file (core/project.js writes it): { id, name, option: { id, name } | null }.
+     Cleaned here so every core module can keep it through normalise and stamp it without loading the project module.
+     It is not an input: modules leave `project` out of their inputs hash. */
+  const s_ = v => (v == null ? '' : String(v));
+  function projectTag(t) {
+    if (!t || typeof t !== 'object' || !/^[\w-]{3,64}$/.test(s_(t.id))) return null;
+    const o = t.option && typeof t.option === 'object' && s_(t.option.id) ? { id: s_(t.option.id), name: s_(t.option.name) } : null;
+    return { id: s_(t.id), name: s_(t.name), option: o };
+  }
+  const projectText = t => t ? `${t.name || t.id}${t.option ? ', option ' + (t.option.name || t.option.id) : ', no option'}` : 'Not in a project';
+  // the stamp row, only for a file that belongs to a project
+  const projectRows = t => (t = projectTag(t)) ? [['Project and option', `${projectText(t)} (project ${t.id}${t.option ? ', option ' + t.option.id : ''})`]] : [];
+
+  // one line for images and drawing sheets
+  const short = h => h ? String(h).slice(0, 12) : '—';
+  function stampLine(info) {
+    const when = info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
+    return `${info.tool || 'HFE Lab'} build ${info.build || 'unknown'} · inputs ${short(info.inputsHash)} · ${info.dataset || 'dataset not recorded'}${info.datasetHash ? ' ' + short(info.datasetHash) : ''} · ${info.standardShort ? 'checked against ' + info.standardShort + ' · ' : ''}${info.validation || 'Not validated'} · ${when.slice(0, 16).replace('T', ' ')} UTC`;
+  }
+
+  return { FORMAT, SCHEMA, sha256, canonical, inputs, inputsHash, project, option, fromOption, compareOptions, migrate, compare, stamp, stampLine, projectTag, projectText, projectRows };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
+
 /* ---------------- SysML v2 textual notation: parser, model, checks and views (SYS-01 to SYS-06) ----------------
    A practical subset of the OMG SysML v2 textual notation (SysML 2.0, formal/25-xx; public specification and the open
    Pilot Implementation's examples), parsed in the browser with no dependencies so the SysML editor runs offline and is
@@ -868,6 +1473,7 @@ library package HFE {
     attribute check : ScalarValues::String; doc /* check id, for example viewDist, or viewDist#0 for one screen */
     attribute env : ScalarValues::String;
     attribute role : ScalarValues::String;
+    attribute population : ScalarValues::Real; doc /* percent of each group of the population run that the check must not fail (red), e.g. 90 */
   }
 }`;
   let LIBROOT = null;
@@ -985,7 +1591,7 @@ library package HFE {
   function hfeChecks(el, m, ctx, warnAt) {
     const f = m.fields, at = k => m.at[k] || m.type, link = m.typeRef.qn === 'HFE::WorkspaceLink';
     m.hfe = link ? 'link' : 'evidence';
-    for (const k of Object.keys(f)) if (!(link ? ['env', 'role', 'node'] : ['check', 'env', 'role']).includes(k)) warnAt(at(k), `${m.type.text} has no attribute '${k}'`, 'warning');
+    for (const k of Object.keys(f)) if (!(link ? ['env', 'role', 'node'] : ['check', 'env', 'role', 'population']).includes(k)) warnAt(at(k), `${m.type.text} has no attribute '${k}'`, 'warning');
     if (link && !f.node && !f.env) warnAt(m.type, 'A WorkspaceLink needs a node, an env, or both', 'warning');
     if (!link && !f.check) warnAt(m.type, 'Evidence needs a check, for example check = "viewDist";', 'warning');
     const C = ctx || {};
@@ -994,6 +1600,7 @@ library package HFE {
       if (!E) warnAt(at('env'), `No environment '${f.env}' in Workspace Visualiser. Known: ${Object.keys(C.envs).join(', ')}`, 'warning');
       else if (f.role && E.roles && !E.roles.includes(f.role)) warnAt(at('role'), `'${f.env}' has no role '${f.role}'. Roles: ${E.roles.join(', ')}`, 'warning');
     }
+    if (!link && f.population != null && !(typeof f.population === 'number' && f.population > 0 && f.population <= 100)) warnAt(at('population'), 'population is a percentage between 0 and 100, for example population = 90;', 'warning');
     if (!link && f.check && C.checks && !C.checks.includes(String(f.check).split('#')[0])) warnAt(at('check'), `No Workspace Visualiser check '${f.check}'`, 'warning');
     if (link && f.node && !/^(man|ws|env|zones|cad|ann)(\.|$)/.test(f.node)) warnAt(at('node'), `'${f.node}' is not a scene node id (they start man., ws., env., zones. or cad.)`, 'warning');
     if (link && f.node && C.nodes && C.nodes.env === (f.env || C.nodes.env) && !C.nodes.ids.includes(f.node)) warnAt(at('node'), `Workspace Visualiser has no object '${f.node}'`, 'warning');
@@ -1174,6 +1781,31 @@ library package HFE {
     const c = String(check);
     return { rows: results.rows.filter(r => r.key === c || (!c.includes('#') && (r.base === c || r.key === c))), why: null };
   }
+  /* Evidence from a population run (SYS-10, case study gap 5): with `population = P` the check must not be red for at least
+     P % of each group the run covered, so a requirement worded for a population is verified by the population, not by
+     the manikin on screen. results.population: { at, current, groups: [{ label, n, checks: { key: { base, bad, assessed } } }] }
+     as Workspace Visualiser publishes it after a run; `current` is false once the design has changed since the run. */
+  function popEvidence(results, f) {
+    const P = results && results.population, need = +f.population;
+    if (results && f.env && results.env && f.env !== results.env) return { status: 'pending', text: `The results are for ${results.env}, not ${f.env}`, basis: 'population' };
+    if (results && f.role && results.role && f.role !== results.role) return { status: 'pending', text: `The results are for the ${results.role} seat, not ${f.role}`, basis: 'population' };
+    if (!P || !P.groups || !P.groups.length) return { status: 'pending', text: 'Needs a population run: run Population accommodation in Workspace Visualiser', basis: 'population' };
+    if (P.current === false) return { status: 'pending', text: 'The population run is out of date: the design changed since it ran. Run it again', basis: 'population' };
+    const c = String(f.check), parts = [];
+    let worst = 'ok', any = false;
+    for (const g of P.groups) {
+      const ks = Object.entries(g.checks || {}).filter(([k, v]) => k === c || (!c.includes('#') && v.base === c));
+      if (!ks.length) continue;
+      any = true;
+      // a person fails the evidence if any matching check (e.g. any screen) is red for them: the counts give the worst key
+      let pct = 100; for (const [, v] of ks) if (v.assessed) pct = Math.min(pct, 100 * (v.assessed - v.bad) / v.assessed);
+      if (pct < need) worst = 'bad';
+      parts.push(`${g.label} ${pct.toFixed(1)} %`);
+    }
+    if (!any) return { status: 'pending', text: `The population run did not assess ${c}`, basis: 'population' };
+    return { status: worst, text: `${parts.join(', ')} not red (needs ${need} % of each)${runSize(P)}`, basis: 'population' };
+  }
+  const runSize = P => P.n ? `, population run of ${P.n.toLocaleString('en-GB')} people` : '';
   function trace(model, results) {
     const out = [];
     for (const r of model.all.filter(e => e.kind === 'requirement')) {
@@ -1181,10 +1813,12 @@ library package HFE {
       const ver = model.all.filter(e => e.kind === 'verify' && e.reqRef === r && e.byRef).map(e => e.byRef);
       const evSrc = [...evid(r).map(f => ({ ...f, from: r })), ...ver.flatMap(v => evid(v).map(f => ({ ...f, from: v })))];
       const evidence = evSrc.map(f => {
+        if (f.population != null) { const e = popEvidence(results, f); return { check: String(f.check), env: f.env || null, role: f.role || null, from: f.from.id, population: +f.population, name: null, ...e }; }
         const { rows, why } = rowsFor(results, f.check, f.env, f.role);
         let worst = null; for (const x of rows) if (RANK[x.status] && (!worst || RANK[x.status] > RANK[worst.status])) worst = x;
         return { check: String(f.check), env: f.env || null, role: f.role || null, from: f.from.id, status: worst ? worst.status : 'pending',
-          text: worst ? `${worst.text}${rows.length > 1 ? ` (worst of ${rows.length})` : ''}` : why || 'Not assessed for this case', name: worst ? worst.name : null };
+          text: worst ? `${worst.text}${rows.length > 1 ? ` (worst of ${rows.length})` : ''}` : why || 'Not assessed for this case', name: worst ? worst.name : null,
+          basis: 'manikin', subject: results && results.subject ? results.subject : null };
       });
       const linkSrc = [r, ...sat].flatMap(el => links(el).map(l => ({ ...l, el: el.id, name: label(el) })));
       let status = evidence.length ? 'ok' : 'none';
@@ -1297,6 +1931,7 @@ library package HFE {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SYSML;
 
+HFE_PROJECT_UI.init({ tool: 'sysml', name: 'SysML v2 Editor', onChange: () => { try { reparse(); } catch { /* not ready */ } } });   // the shared project's button (core/project.js)
 /* ---------------- SysML editor diagrams: view graph -> ELK graph -> SVG ----------------
    Takes a view graph from HFE_SYSML.views (nodes with compartments, ports and children; edges between nodes or
    ports), sizes every box from its text, lays it out with ELK (layered, hierarchy included) and draws SysML v2 style
@@ -2373,7 +3008,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
 const HFE_CHECKS = [{"id": "viewDist", "group": "Vision", "name": "Viewing distance, eye to screen centre", "unit": "mm"}, {"id": "losCentre", "group": "Vision", "name": "Line of sight to screen centre, below horizontal", "unit": "°"}, {"id": "gazeH", "group": "Vision", "name": "Horizontal gaze angle to screen centre (+ right)", "unit": "°"}, {"id": "topVsEye", "group": "Vision", "name": "Top of screen relative to eye height", "unit": "mm"}, {"id": "losNormal", "group": "Vision", "name": "Line of sight off the screen normal", "unit": "°"}, {"id": "arrayEdge", "group": "Vision", "name": "Outermost screen edge, horizontal angle", "unit": "°"}, {"id": "headIncl", "group": "Head and neck", "name": "Head inclination, forward of upright", "unit": "°"}, {"id": "neckFlex", "group": "Head and neck", "name": "Neck flexion relative to trunk", "unit": "°"}, {"id": "elbow", "group": "Upper limb", "name": "Elbow angle, included", "unit": "°"}, {"id": "shFlex", "group": "Upper limb", "name": "Shoulder flexion", "unit": "°"}, {"id": "shAbd", "group": "Upper limb", "name": "Shoulder abduction", "unit": "°"}, {"id": "wrist", "group": "Upper limb", "name": "Wrist extension, implied (− is flexion)", "unit": "°"}, {"id": "homeVsElbow", "group": "Upper limb", "name": "Home row relative to seated elbow height", "unit": "mm"}, {"id": "reach", "group": "Upper limb", "name": "Reach shortfall to the hand’s device", "unit": "mm"}, {"id": "pnlReach", "group": "Upper limb", "name": "Reach shortfall to a panel control", "unit": "mm"}, {"id": "recline", "group": "Trunk and seat", "name": "Trunk recline, hip–shoulder line from vertical", "unit": "°"}, {"id": "hip", "group": "Trunk and seat", "name": "Trunk–thigh angle", "unit": "°"}, {"id": "seatDepth", "group": "Trunk and seat", "name": "Clearance between seat front and back of knee", "unit": "mm"}, {"id": "seatWidth", "group": "Trunk and seat", "name": "Seat width minus hip breadth", "unit": "mm"}, {"id": "abdomen", "group": "Trunk and seat", "name": "Abdomen to desk edge", "unit": "mm"}, {"id": "armrest", "group": "Trunk and seat", "name": "Armrest height relative to elbow rest height", "unit": "mm"}, {"id": "knee", "group": "Lower limb", "name": "Knee angle, included", "unit": "°"}, {"id": "seatPop", "group": "Lower limb", "name": "Seat height relative to popliteal height + shoe + footrest", "unit": "mm"}, {"id": "thigh", "group": "Lower limb", "name": "Thigh clearance under desk", "unit": "mm"}, {"id": "legroom", "group": "Lower limb", "name": "Knee clearance to legroom limit", "unit": "mm"}, {"id": "seatRange", "group": "Furniture", "name": "Seat height outside the chair’s adjustment range", "unit": "mm"}, {"id": "deskRange", "group": "Furniture", "name": "Desk height outside its adjustment range", "unit": "mm"}, {"id": "headrest", "group": "Furniture", "name": "Headrest centre relative to the back of the head", "unit": "mm"}, {"id": "depthRange", "group": "Furniture", "name": "Seat depth outside the chair’s adjustment range", "unit": "mm"}, {"id": "lumbarRange", "group": "Furniture", "name": "Backrest lumbar support height outside the chair’s range", "unit": "mm"}, {"id": "armRange", "group": "Furniture", "name": "Armrest height outside the chair’s adjustment range", "unit": "mm"}, {"id": "rom", "group": "Joint range of motion", "name": "Smallest margin to a joint’s range-of-motion limit", "unit": "°"}, {"id": "rula", "group": "Posture scores", "name": "RULA grand score (action level 1 at 1–2, 2 at 3–4)", "unit": ""}, {"id": "reba", "group": "Posture scores", "name": "REBA score (negligible or low risk at 1–3, medium at 4–7)", "unit": ""}, {"id": "shStrength", "group": "Strength", "name": "Shoulder: share of the manikin’s sex strong enough to hold the arm", "unit": "%"}, {"id": "elStrength", "group": "Strength", "name": "Elbow: share of the manikin’s sex strong enough to hold the forearm", "unit": "%"}, {"id": "clearDesk", "group": "Clearance", "name": "Clearance, body to desk", "unit": "mm"}, {"id": "clearScreens", "group": "Clearance", "name": "Clearance, body to screens", "unit": "mm"}, {"id": "clearObjects", "group": "Clearance", "name": "Clearance, body to desk objects", "unit": "mm"}, {"id": "clearChair", "group": "Clearance", "name": "Clearance, body to armrests", "unit": "mm"}, {"id": "clearEnv", "group": "Clearance", "name": "Clearance, body to environment", "unit": "mm"}, {"id": "clearSelf", "group": "Clearance", "name": "Self-contact, body to body", "unit": "mm"}, {"id": "clearExact", "group": "Clearance", "name": "Clearance, body surface to geometry (exact)", "unit": "mm"}];
 const EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
-const BUILD = '053e12f31f4c';
+const BUILD = 'c5f8ca278b38';
 const ELK_URL = 'https://cdn.jsdelivr.net/npm/elkjs@0.11.1/lib/elk.bundled.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -2554,6 +3189,9 @@ src.addEventListener('blur', () => setTimeout(closeCmp, 150));
 function reparse() {
   const t0 = performance.now();
   ST.model = HFE_SYSML.parse(src.value, { context: CTX });
+  // actor usages whose names are not on the shared project's list of people and systems (PRJ-07)
+  for (const el of ST.model.all) if (el.kind === 'actor' && el.name && HFE_PROJECT_UI.unknownActors([el.name]).length)
+    ST.model.diags.push({ sev: 'warning', s: el.nameAt ? el.nameAt.s : el.s, e: el.nameAt ? el.nameAt.e : el.e, msg: `The actor ${el.name} is not on the project's list of people and systems. Use a name from the list, or add it in Project.` });
   const D = ST.model.diags, ne = D.filter(d => d.sev === 'error').length, nw = D.length - ne;
   $('#sb-n').textContent = `${ST.model.all.length} elements`;
   $('#sb-d').textContent = ne || nw ? `${ne} error${ne === 1 ? '' : 's'}, ${nw} warning${nw === 1 ? '' : 's'}` : 'No problems';
@@ -2718,7 +3356,7 @@ function traceBlock(tr) {
   h += `<dt>Verified by</dt><dd>${tr.verifiedBy.length ? tr.verifiedBy.map(s => `<button class="go" data-go="${s.el}">${esc(s.name)}</button>`).join(', ') : '<span class="muted">no verification case</span>'}</dd></dl>`;
   if (tr.links.length) h += `<h3>Linked 3D objects</h3>${linkButtons(tr.links)}`;
   if (tr.evidence.length) {
-    h += `<h3>Evidence</h3><table><tr><th>Check</th><th>Case</th><th>Result</th><th>Value</th></tr>${tr.evidence.map(e => `<tr><td>${esc(e.check)}${e.name ? `<div class="muted">${esc(e.name)}</div>` : ''}</td><td>${esc([e.env && (CTX.envs[e.env] || {}).name || e.env, e.role].filter(Boolean).join(', ') || 'any')}</td><td>${stBadge(e.status)}</td><td>${esc(e.text)}</td></tr>`).join('')}</table>`;
+    h += `<h3>Evidence</h3><table><tr><th>Check</th><th>Case</th><th>Result</th><th>Value</th></tr>${tr.evidence.map(e => `<tr><td>${esc(e.check)}${e.name ? `<div class="muted">${esc(e.name)}</div>` : ''}</td><td>${esc([e.env && (CTX.envs[e.env] || {}).name || e.env, e.role].filter(Boolean).join(', ') || 'any')}</td><td>${stBadge(e.status)}</td><td>${esc(e.text)}<div class="muted">${e.basis === 'population' ? `From the population run (needs ${e.population} % of each group)` : `From one manikin${e.subject ? ': ' + esc(e.subject) : ''}. Add population = 90; to verify it over the population`}</div></td></tr>`).join('')}</table>`;
     h += `<p class="muted" style="margin-top:6px">${esc(resultsLine())}</p>`;
   }
   return h;
@@ -2810,7 +3448,12 @@ function download(name, data, type) {
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 function setText(t, name) { src.value = t; ST.fname = name || ST.fname; $('#fname').textContent = ST.fname; ST.sel = null; src.scrollTop = src.scrollLeft = 0; lastKey = ''; onInput(); reparse(); }
-function saveText() { download(ST.fname.endsWith('.sysml') ? ST.fname : ST.fname + '.sysml', src.value); toast('Saved ' + ST.fname); }
+function saveText() {
+  const n = ST.fname.endsWith('.sysml') ? ST.fname : ST.fname + '.sysml';
+  download(n, src.value); toast('Saved ' + ST.fname);
+  // logged in the shared project with the text's hash (the model text carries no tag of its own)
+  HFE_PROJECT_UI.saved({ title: n.replace(/\.sysml$/, ''), file: n, inputsHash: HFE_EVIDENCE.sha256(src.value) });
+}
 $('#f-new').onclick = () => { if (src.value.trim() && !confirmReplace()) return; setText('package NewModel {\n    \n}\n', 'untitled.sysml'); src.setSelectionRange(23, 23); src.focus(); };
 $('#f-example').onclick = () => { if (src.value.trim() && src.value !== EXAMPLE && !confirmReplace()) return; setText(EXAMPLE, 'gcs-operator-station.sysml'); };
 // the example and new model replace the text; the draft is kept in this browser, so ask only when it differs from both
@@ -2839,7 +3482,7 @@ $('#x-png').onclick = async () => {
 $('#x-csv').onclick = () => {
   const q = s => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
   const L = [['SysML v2 Editor, build ' + BUILD], ['Model', ST.fname], ['Results', resultsLine()], [], ['Requirement', 'Qualified name', 'Text', 'Satisfied by', 'Linked 3D objects', 'Verified by', 'Evidence', 'Status']];
-  for (const r of ST.trace) L.push([r.name, r.qn, r.doc, r.satisfiedBy.map(s => s.qn || s.name).join('; '), r.links.map(l => [l.env, l.role, l.node].filter(Boolean).join('/')).join('; '), r.verifiedBy.map(v => v.name).join('; '), r.evidence.map(e => `${e.check}: ${e.text}`).join('; '), STW[r.status]]);
+  for (const r of ST.trace) L.push([r.name, r.qn, r.doc, r.satisfiedBy.map(s => s.qn || s.name).join('; '), r.links.map(l => [l.env, l.role, l.node].filter(Boolean).join('/')).join('; '), r.verifiedBy.map(v => v.name).join('; '), r.evidence.map(e => `${e.check}: ${e.text} (${e.basis === 'population' ? 'population run' : 'one manikin'})`).join('; '), STW[r.status]]);
   download(ST.fname.replace(/\.\w+$/, '') + '-trace.csv', L.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
 };
 
