@@ -1,8 +1,8 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Distributed Work Modeller</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Distributed Systems Modeller</title>
 <!-- Splash screen and busy indicator, shared by every tool (tools/build.py puts it in place of __SPLASH__, first thing in
      the page, so it paints while the rest of the page is still arriving). HFE_SPLASH.done() hides it once the tool has
      started; HFE_BUSY shows a small "working" pill and bar for slow actions. Plain script, no dependencies. -->
-<div id="hfe-splash" role="status" aria-live="polite" aria-label="Loading Distributed Work Modeller">
+<div id="hfe-splash" role="status" aria-live="polite" aria-label="Loading Distributed Systems Modeller">
 <style>
 #hfe-splash{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#1e2227;color:#e9ecef;
   font:14px "Inter","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;transition:opacity .25s ease}
@@ -31,7 +31,7 @@
   <path class="hs-liq" d="M11 16h10v7.6a1.6 1.6 0 0 1-1.6 1.6h-6.8a1.6 1.6 0 0 1-1.6-1.6Z" fill="#ffa94d"/>
 </svg>
 <div class="hs-lab">HFE Lab</div>
-<div class="hs-tool">Distributed Work Modeller</div>
+<div class="hs-tool">Distributed Systems Modeller</div>
 <div class="hs-bar"><i></i></div>
 <div class="hs-msg" id="hfe-splash-msg">Loading…</div>
 <div class="hs-err" id="hfe-splash-err"><div id="hfe-splash-err-msg"></div><button type="button" id="hfe-splash-go">Continue anyway</button></div>
@@ -69,7 +69,7 @@
   const fail = e => {
     if (over) return;
     const m = (e && (e.message || e.reason && e.reason.message || e.reason)) || String(e || 'unknown error');
-    document.getElementById('hfe-splash-err-msg').textContent = 'Distributed Work Modeller could not start: ' + m + '. Check the internet connection (some libraries load from a CDN) and reload.';
+    document.getElementById('hfe-splash-err-msg').textContent = 'Distributed Systems Modeller could not start: ' + m + '. Check the internet connection (some libraries load from a CDN) and reload.';
     el.classList.add('hs-failed');
   };
   document.getElementById('hfe-splash-go').onclick = done;
@@ -223,7 +223,7 @@ h4:first-child{margin-top:0}
   .side{max-height:45vh;border-right:0;border-bottom:1px solid var(--rule-strong)}
   .insp{min-height:60vh;border-left:0;border-top:1px solid var(--rule-strong)}
 }
-/* Distributed work */
+/* Distributed systems */
 .sidehead{padding:8px 8px 0;display:flex;flex-direction:column;gap:5px}
 .sidehead select{width:100%;background:var(--field);border:1px solid var(--rule-strong);border-radius:4px;padding:3px 5px}
 .list{flex:1;min-height:0;overflow:auto;padding:0 4px 10px;outline-offset:-2px}
@@ -318,10 +318,10 @@ h4:first-child{margin-top:0}
 <div class="shell" id="shell">
   <header class="topbar">
     <span class="logo" id="logo"><i></i>HFE Lab</span>
-    <span class="app">Distributed Work Modeller</span>
+    <span class="app">Distributed Systems Modeller</span>
     <button class="tb" id="f-new" title="New model"><svg class="i"><use href="#i-new"/></svg>New</button>
-    <button class="tb" id="f-open" title="Open a .dwl.json, or a SysML v2 model written with this language (Ctrl+O)"><svg class="i"><use href="#i-open"/></svg>Open</button>
-    <button class="tb" id="f-save" title="Save as .dwl.json (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg>Save</button>
+    <button class="tb" id="f-open" title="Open a .dsys.json, or a SysML v2 model written with this language (Ctrl+O)"><svg class="i"><use href="#i-open"/></svg>Open</button>
+    <button class="tb" id="f-save" title="Save as .dsys.json (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg>Save</button>
     <button class="tb" id="f-example" title="Load the example: a power-line inspection by a drone fleet, in two designs (invented figures)">Example</button>
     <span class="tb-sep"></span>
     <button class="tb" id="x-report" title="Preview the report, then print it or save it as PDF"><svg class="i"><use href="#i-doc"/></svg>Report</button>
@@ -338,7 +338,7 @@ h4:first-child{margin-top:0}
     <input type="file" id="file" accept=".json,.sysml,application/json,text/plain" hidden>
     <span class="spacer"></span>
     <button class="tb" id="theme" title="Light or dark theme" aria-label="Light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
-    <button class="tb" id="help" title="How distributed work modelling works" aria-label="How distributed work modelling works"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="tb" id="help" title="How distributed systems modelling works" aria-label="How distributed systems modelling works"><svg class="i"><use href="#i-help"/></svg></button>
   </header>
 
   <div class="main" id="main">
@@ -386,7 +386,7 @@ h4:first-child{margin-top:0}
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.dwl.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 4bec44e58c7d</span></footer>
+  <footer class="status"><span id="sb-file">untitled.dsys.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build af9ba738d3dd</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -1591,8 +1591,8 @@ library package HFE {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SYSML;
 
-/* ---------------- Distributed Work Language (DWL-01 to DWL-10) ----------------
-   Shared by the Distributed Work Modeller (apps/dwl/); no DOM, unit-tested in Node by tests/dwl.test.js. Uses
+/* ---------------- Distributed Systems Language (DWL-01 to DWL-10) ----------------
+   Shared by the Distributed Systems Modeller (apps/dwl/); no DOM, unit-tested in Node by tests/dwl.test.js. Uses
    core/evidence.js for the inputs hash, core/office.js for Word and Excel and core/sysml.js to read SysML v2 text back
    (inlined before this file by tools/build.py, or required in Node).
 
@@ -1600,7 +1600,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SYSML;
    people, teams and automated agents. Knowledge is an element with holders: the analyst states what each work item needs
    and what each channel conveys, and the engine works out who holds what, how old it is and what it rests on.
 
-   A document (`.dwl.json`) is { format: 'hfe-lab/dwl', version, title, system, analyst, date, marking, scope, review,
+   A document (`.dsys.json`) is { format: 'hfe-lab/dsys', version, title, system, analyst, date, marking, scope, review,
    settings: { utilLimit }, designs: [design], lastId }. A design is one way of arranging the operation, or one analyst's
    model of it: { id, name, note, elements: [el], rels: [rel], bends: { 'from>to': [dx, dy] } }. An element is { id, kind,
    name, notes, x, y, … the fields its kind lists in KINDS }. A relationship is { id, type, … its ends and fields in RELS,
@@ -1618,7 +1618,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SYSML;
    It is a worst-case reachability analysis, not a simulation: it has no clock, and says nothing about whether a person
    noticed, understood or believed what reached them. Utilisation is rate x duration x units in the span, nothing more. */
 const HFE_DWL = (() => {
-  const FORMAT = 'hfe-lab/dwl', VERSION = 1;
+  const FORMAT = 'hfe-lab/dsys', OLD_FORMAT = 'hfe-lab/dwl', VERSION = 1;   // the first day's name, still opened
   const EV = typeof HFE_EVIDENCE !== 'undefined' ? HFE_EVIDENCE : (typeof require === 'function' ? require('./evidence.js') : null);
   const OF = typeof HFE_OFFICE !== 'undefined' ? HFE_OFFICE : (typeof require === 'function' ? require('./office.js') : null);
   const SY = typeof HFE_SYSML !== 'undefined' ? HFE_SYSML : (typeof require === 'function' ? require('./sysml.js') : null);
@@ -1677,7 +1677,7 @@ const HFE_DWL = (() => {
     'Cummings, M. L. and Mitchell, P. J. (2008). Predicting controller capacity in supervisory control of multiple UAVs. IEEE Transactions on Systems, Man, and Cybernetics A, 38(2), 451-460.',
     'Hripcsak, G. and Rothschild, A. S. (2005). Agreement, the F-measure, and reliability in information retrieval. JAMIA, 12(3), 296-298.',
     'Object Management Group (2025). OMG Systems Modeling Language (SysML), version 2.0.'];
-  const METHOD = 'Distributed Work Language, draft 0.2. The analyst states who does and decides what, what each work item needs to know, and what each channel conveys. The tool works out who holds each item, its worst-case age and whether it rests on unmet needs, in each configuration and with any element lost.';
+  const METHOD = 'Distributed Systems Language, draft 0.2. The analyst states who does and decides what, what each work item needs to know, and what each channel conveys. The tool works out who holds each item, its worst-case age and whether it rests on unmet needs, in each configuration and with any element lost.';
   const VALIDATION = 'Prediction, not validated. A draft method: use it beside an established one, not as the only evidence for a requirement.';
 
   /* ---------------- the document ---------------- */
@@ -1723,8 +1723,8 @@ const HFE_DWL = (() => {
   }
   function normalise(j) {
     if (typeof j === 'string') j = JSON.parse(j);
-    if (!j || typeof j !== 'object') throw new Error('That is not a distributed work model.');
-    if (j.format !== FORMAT) throw new Error(`That file is ${j.format || 'not from HFE Lab'}, not a distributed work model (${FORMAT}).`);
+    if (!j || typeof j !== 'object') throw new Error('That is not a distributed systems model.');
+    if (j.format !== FORMAT && j.format !== OLD_FORMAT) throw new Error(`That file is ${j.format || 'not from HFE Lab'}, not a distributed systems model (${FORMAT}).`);
     const d = newDoc(j.title);
     for (const k of ['system', 'analyst', 'date', 'marking', 'scope']) if (j[k] != null) d[k] = str(j[k]);
     if (j.review) d.review = { status: REVIEW.includes(j.review.status) ? j.review.status : 'Draft', reviewer: str(j.review.reviewer) };
@@ -1951,8 +1951,8 @@ const HFE_DWL = (() => {
   /* ---------------- SysML v2: the language as a library, and a design written in it ----------------
      Relationships are n-ary connections. Each names its configurations in `within`: written inside a state, a connection to
      a part outside it is rejected by the SysML v2 Pilot Implementation. */
-  const LIBRARY = `library package DWL {
-    doc /* Distributed Work Language, draft 0.2 (HFE Lab): agents, what they know, who may decide, and how that changes
+  const LIBRARY = `library package DSys {
+    doc /* Distributed Systems Language, draft 0.2 (HFE Lab): agents, what they know, who may decide, and how that changes
        between configurations. Times are seconds, rates are per hour. */
     private import ScalarValues::*;
 
@@ -2026,7 +2026,7 @@ const HFE_DWL = (() => {
       L.push(`${ind}${kw} ${q1(name[e.id])} : ${T} { ${b.join(' ')}${kids.length ? '' : ' }'}`);
       if (kids.length) { for (const k of kids) body(k, ind + '    '); L.push(ind + '}'); }
     };
-    L.push(`package ${q1(doc.title || 'Model')} {`, `    doc /* ${str(doc.scope || doc.system || 'Distributed work model').replace(/\*\//g, '* /')} */`, '    private import DWL::*;', '', `    part ${q1(m.name)} {`);
+    L.push(`package ${q1(doc.title || 'Model')} {`, `    doc /* ${str(doc.scope || doc.system || 'Distributed systems model').replace(/\*\//g, '* /')} */`, '    private import DSys::*;', '', `    part ${q1(m.name)} {`);
     for (const k of KIND_ORDER) { const es = m.elements.filter(e => e.kind === k && !(e.team && el(m, e.team))); if (es.length) L.push(`${I}// ${KINDS[k].plural.toLowerCase()}`); for (const e of es) body(e, I); }
     for (const t of REL_ORDER) {
       const rs = m.rels.filter(r => r.type === t && refKeys(r).every(k => el(m, r[k]))); if (rs.length) L.push(`${I}// ${RELS[t].name.toLowerCase()}`);
@@ -2043,16 +2043,17 @@ const HFE_DWL = (() => {
     }
     L.push('    }', '}', ''); return L.join('\n');
   }
-  /* Reads a model written with the library back into a new document: the first part that holds DWL elements becomes the
+  /* Reads a model written with the library back into a new document: the first part that holds DSys elements becomes the
      design. The library itself may be in the text or not. */
   function fromSysml(text) {
     if (!SY) throw new Error('The SysML parser is not loaded.');
-    const own = /library\s+package\s+DWL\b/.test(text), M = SY.parse(own ? text : LIBRARY + '\n' + text), errs = M.diags.filter(d => d.sev === 'error');
+    text = text.replace(/\blibrary\s+package\s+DWL\b/, 'library package DSys').replace(/\bDWL::/g, 'DSys::');   // the library's first name
+    const own = /library\s+package\s+DSys\b/.test(text), M = SY.parse(own ? text : LIBRARY + '\n' + text), errs = M.diags.filter(d => d.sev === 'error');
     if (errs.length) throw new Error(`The SysML has ${errs.length} error${errs.length > 1 ? 's' : ''}. The first: ${errs[0].msg}.`);
-    const kindOf = Object.fromEntries(Object.entries(SY_KIND).map(([k, [, T]]) => ['DWL::' + T, k])), relOf = Object.fromEntries(Object.entries(SY_REL).map(([k, T]) => ['DWL::' + T, k]));
+    const kindOf = Object.fromEntries(Object.entries(SY_KIND).map(([k, [, T]]) => ['DSys::' + T, k])), relOf = Object.fromEntries(Object.entries(SY_REL).map(([k, T]) => ['DSys::' + T, k]));
     const T = e => (e.typeRefs && e.typeRefs[0] && e.typeRefs[0].qn) || '', inDef = e => { for (let o = e; o; o = o.owner) if (o.def) return true; return false; };
     const es = M.all.filter(e => !inDef(e) && kindOf[T(e)]), rs = M.all.filter(e => !inDef(e) && relOf[T(e)]);
-    if (!es.length) throw new Error('No Distributed Work Language elements were found in that SysML.');
+    if (!es.length) throw new Error('No Distributed Systems Language elements were found in that SysML.');
     const doc = newDoc(), m = doc.designs[0], id = new Map(), taken = new Set();
     let host = es[0].owner; while (host && kindOf[T(host)]) host = host.owner;
     if (host && host.name) m.name = host.name; for (let o = host; o; o = o.owner) if (o.kind === 'package' && o.name) doc.title = o.name;
@@ -2060,7 +2061,7 @@ const HFE_DWL = (() => {
     const vals = e => Object.fromEntries(e.children.filter(c => c.value).map(c => [c.name, c.value]));
     const get = (v, t) => !v ? undefined : t === 'num' ? v.num != null ? (/^-/.test(v.text) ? -v.num : v.num) : null : t === 'bool' ? v.text === 'true' : isVocab(t) ? v.text.replace(/^.*::/, '') : v.str != null ? v.str : v.text;
     es.forEach((e, i) => {
-      const P = e.meta.find(x => x.typeRef && x.typeRef.qn === 'DWL::Placed'), f = P ? P.fields : {}, num = v => typeof v === 'string' ? +v.replace(/\s/g, '') : v;
+      const P = e.meta.find(x => x.typeRef && x.typeRef.qn === 'DSys::Placed'), f = P ? P.fields : {}, num = v => typeof v === 'string' ? +v.replace(/\s/g, '') : v;
       let k = str(f.id); if (!/^n\d+$/.test(k) || taken.has(k)) k = 'n' + (1000 + i); taken.add(k); id.set(e, k);
       const kind = kindOf[T(e)], v = vals(e), o = { id: k, kind, name: e.name, notes: e.doc ? e.doc.trim() : '', x: f.x != null ? num(f.x) : 60 + (i % 4) * 280, y: f.y != null ? num(f.y) : 60 + Math.floor(i / 4) * 240 };
       for (const [key, , t] of KINDS[kind].fields) if (kind === 'concern') o[key] = get(v[key === 'by' ? 'raisedBy' : 'regarding'], 'text'); else if (key !== 'team') o[key] = get(v[key], t);
@@ -2094,7 +2095,7 @@ const HFE_DWL = (() => {
     return EV.sha256(EV.canonical(JSON.parse(JSON.stringify(o))));
   }
   const when = info => info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString());
-  const TOOL = 'HFE Lab Distributed Work Modeller';
+  const TOOL = 'HFE Lab Distributed Systems Modeller';
   function summary(m, opt = {}) {
     const F = findings(m, opt), n = (...k) => ofKind(m, ...k).length;
     return { people: n('person'), automation: n('automation'), systems: n('system'), channels: n('channel'), knowledge: n('knowledge'), work: n('work'), configs: n('config'), rels: m.rels.length, red: F.filter(f => f.sev === 'r').length, amber: F.filter(f => f.sev === 'a').length };
@@ -2171,7 +2172,7 @@ const HFE_DWL = (() => {
     return S;
   }
   function docx(doc, info = {}) {
-    const { p, tbl } = OF, body = [p(doc.title || 'Distributed work model', { style: 'Title' })];
+    const { p, tbl } = OF, body = [p(doc.title || 'Distributed systems model', { style: 'Title' })];
     if (doc.system) body.push(p(doc.system, { i: true }));
     body.push(tbl(stamp(doc, info), [3200, 11900], { header: false }));
     for (const s of sections(doc, info)) {
@@ -2440,7 +2441,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '4bec44e58c7d', K = HFE_DWL;
+const BUILD = 'af9ba738d3dd', K = HFE_DWL;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
@@ -2452,7 +2453,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 /* ---------------- document, selection and history ---------------- */
 /* sel: { el } or { rel }. cfg, lost, trace: what the picture shows. add: the relationship being made in the inspector.
    other: another analyst's document, for the comparison; it is not saved with this one. */
-const A = { doc: null, des: '', sel: {}, view: 'pic', cfg: null, lost: '', trace: '', vb: null, fname: 'untitled.dwl.json', undo: [], redo: [], lastSnap: 0, newKind: 'person', add: null, against: '', other: null };
+const A = { doc: null, des: '', sel: {}, view: 'pic', cfg: null, lost: '', trace: '', vb: null, fname: 'untitled.dsys.json', undo: [], redo: [], lastSnap: 0, newKind: 'person', add: null, against: '', other: null };
 const M = () => K.design(A.doc, A.des);
 const curEl = () => A.sel.el ? K.el(M(), A.sel.el) : null, curRel = () => A.sel.rel ? K.rel(M(), A.sel.rel) : null;
 const lost = () => A.lost ? [A.lost] : [];
@@ -2745,8 +2746,8 @@ function download(name, data, type) {
 }
 const slug = s => (String(s || 'model').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'model');
 function save() {
-  const name = A.fname !== 'untitled.dwl.json' && /\.dwl\.json$/.test(A.fname) ? A.fname : slug(A.doc.title) + '.dwl.json';
-  download(name, JSON.stringify({ ...A.doc, inputsHash: K.inputsHash(A.doc), savedBy: { tool: 'HFE Lab Distributed Work Modeller', build: BUILD, at: new Date().toISOString() } }, null, 2), 'application/json'); A.fname = name; renderStatus(); toast('Saved ' + name);
+  const name = A.fname !== 'untitled.dsys.json' && /\.dsys\.json$/.test(A.fname) ? A.fname : slug(A.doc.title) + '.dsys.json';
+  download(name, JSON.stringify({ ...A.doc, inputsHash: K.inputsHash(A.doc), savedBy: { tool: 'HFE Lab Distributed Systems Modeller', build: BUILD, at: new Date().toISOString() } }, null, 2), 'application/json'); A.fname = name; renderStatus(); toast('Saved ' + name);
 }
 function exportAs(kind) {
   const info = { build: BUILD, when: new Date(), design: A.des }, m = M(), base = slug(A.doc.title) + (A.doc.designs.length > 1 ? '-' + slug(m.name) : '');
@@ -2762,12 +2763,12 @@ $('#f-save').onclick = save;
 $('#f-open').onclick = () => { PICK_OTHER = false; $('#file').click(); };
 function openText(text, name) {
   let j; if (/^\s*\{/.test(text)) { try { j = JSON.parse(text); } catch { throw new Error('That file is not readable JSON.'); } } else { try { j = K.fromSysml(text); } catch (err) { throw new Error(`Could not read it as SysML v2. ${err.message}`); } }
-  if (PICK_OTHER) { A.other = K.normalise(j); A.otherName = A.other.analyst || name.replace(/\.dwl\.json$|\.sysml$/, ''); A.against = 'other'; renderCompare(); setView('cmp'); return; }
-  snap(true); const u = A.undo; setDoc(j, name.replace(/\.sysml$/, '.dwl.json')); A.undo = u; toast('Opened ' + name);
+  if (PICK_OTHER) { A.other = K.normalise(j); A.otherName = A.other.analyst || name.replace(/\.(dsys|dwl)\.json$|\.sysml$/, ''); A.against = 'other'; renderCompare(); setView('cmp'); return; }
+  snap(true); const u = A.undo; setDoc(j, name.replace(/\.sysml$|\.dwl\.json$/, '.dsys.json')); A.undo = u; toast('Opened ' + name);
 }
-$('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { openText(await f.text(), f.name); } catch (err) { toast(err.message || 'That file is not a distributed work model.'); } } PICK_OTHER = false; };
-$('#f-new').onclick = () => { snap(true); const u = A.undo; setDoc(K.newDoc(), 'untitled.dwl.json'); A.undo = u; toast('New model. Undo brings the last one back.'); };
-$('#f-example').onclick = () => { snap(true); const u = A.undo; setDoc(K.example(), 'power-line-inspection.dwl.json'); A.undo = u; };
+$('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { openText(await f.text(), f.name); } catch (err) { toast(err.message || 'That file is not a distributed systems model.'); } } PICK_OTHER = false; };
+$('#f-new').onclick = () => { snap(true); const u = A.undo; setDoc(K.newDoc(), 'untitled.dsys.json'); A.undo = u; toast('New model. Undo brings the last one back.'); };
+$('#f-example').onclick = () => { snap(true); const u = A.undo; setDoc(K.example(), 'power-line-inspection.dsys.json'); A.undo = u; };
 const menu = $('#xmenu');
 $('#x-menu').onclick = e => { e.stopPropagation(); if (!menu.hidden) { menu.hidden = true; return; } const r = $('#x-menu').getBoundingClientRect(); menu.style.left = Math.max(4, Math.min(r.left, innerWidth - 320)) + 'px'; menu.style.top = r.bottom + 4 + 'px'; menu.hidden = false; };
 menu.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b) { menu.hidden = true; exportAs(b.dataset.x); } });
@@ -2794,10 +2795,10 @@ $('#theme').onclick = () => { const t = dark() ? 'light' : 'dark'; document.docu
 if (/(^|\.)hfe-lab\.dev$|\.github\.io$/.test(location.hostname)) { const m = $('#logo'), a = document.createElement('a'); a.href = '/'; a.className = 'logo'; a.innerHTML = m.innerHTML; a.title = 'HFE Lab home'; m.replaceWith(a); }
 /* How it works: the guide behind the help button (apps/common/guide.js) */
 HFE_GUIDE.mount({ tool: 'dwl', button: '#help', guide: {
-  name: 'distributed work modelling',
+  name: 'distributed systems modelling',
   what: 'It models an operation shared by people, teams and automated agents: who does and decides what, what each piece of work needs to know, and what carries that knowledge. From that it works out who holds each item, how old it is and what it rests on, in each configuration of the system and with any part lost. It is a draft language, not an established method.',
   when: 'Use it when awareness and decisions are spread over several agents: supervising many vehicles, adaptive automation, a control room with remote teams. For one operator at one station, a task analysis with SHERPA goes deeper on errors. On a contract, run it beside an established method and agree it in the HFI Plan.',
-  teaser: 'A two-minute guide to modelling distributed work, and where each step is done here.',
+  teaser: 'A two-minute guide to modelling distributed sociotechnical systems, and where each step is done here.',
   steps: [
     { title: 'Set the scope', text: 'The operation, the situation and the question. Say what is left out.', where: 'Details tab.', target: '#t-doc' },
     { title: 'Add the agents and the work', text: 'People, teams and automated agents, then the tasks and decisions, taken from a task analysis. Say who performs each.', where: 'Add an element on the left; add Performs in the Element tab.', target: '#el-add' },
@@ -2813,7 +2814,7 @@ HFE_GUIDE.mount({ tool: 'dwl', button: '#help', guide: {
 {
   const q = new URLSearchParams(location.search); let d = null; try { d = JSON.parse(store.get('hfe-dwl.draft') || 'null'); } catch { d = null; }
   let ok = false; if (!q.has('example') && d && d.doc) { try { setDoc(d.doc, d.fname); ok = true; } catch { ok = false; } }
-  if (!ok) setDoc(K.example(), 'power-line-inspection.dwl.json');
+  if (!ok) setDoc(K.example(), 'power-line-inspection.dsys.json');
   const v = store.get('hfe-dwl.view'); setView(!q.has('example') && ['pic', 'tab', 'find', 'cmp'].includes(v) ? v : 'pic'); requestAnimationFrame(fit);
 }
 window.__dwlApp = { A, K, M, select, changed, setView, openText, fit };
