@@ -176,6 +176,8 @@ svg.i{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .mlist h4{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:10px 6px 3px}
 .mlist a{display:block;padding:3px 8px;border-radius:4px;color:inherit;text-decoration:none;border:1px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mlist a:hover{background:var(--field-hover)}
+.mlist .cn{display:inline-block;min-width:22px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hn{color:var(--accent);font-variant-numeric:tabular-nums;margin-right:.45em}
 .mlist a[aria-current="page"]{background:var(--accent-soft);border-color:var(--accent)}
 .centre{min-height:0;overflow:auto;background:var(--area)}
 .page{max-width:980px;margin:0 auto;padding:18px 22px 40px}
@@ -479,7 +481,7 @@ body.mode-brief .side{display:none}
     <aside class="side" id="side" aria-label="Chapters"><nav class="mlist" id="mlist"></nav></aside>
     <section class="centre" id="centre"><div class="page" id="page"></div></section>
   </div>
-  <footer class="status"><span id="sb-where"></span><span class="sp"></span><span>Public sources only: JSP 912, Def Stan 00-251, published reports</span><span id="sb-build">Build 3456393e927d</span></footer>
+  <footer class="status"><span id="sb-where"></span><span class="sp"></span><span>Public sources only: JSP 912, Def Stan 00-251, published reports</span><span id="sb-build">Build dd69e8fd7dce</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -1624,11 +1626,19 @@ const state = { check: {}, project: '' };
 try { Object.assign(state, JSON.parse(store.get('hfe-hfi.state') || '{}')); } catch { /* bad state */ }
 const saveState = () => store.set('hfe-hfi.state', JSON.stringify({ check: state.check, project: state.project }));
 
+// chapters are numbered in contents order; the section headings (h2) inside a chapter are numbered n.1, n.2 (Dylan, 2026-12-22)
+const chNo = id => CHAPTERS.findIndex(c => c.id === id) + 1;
+function numberHeadings(id) {
+  if (MODE === 'brief') return;
+  const n = chNo(id), h1 = $('#page h1');
+  if (h1) h1.insertAdjacentHTML('afterbegin', `<span class="hn">${n}</span>`);
+  $$('#page h2').forEach((h, i) => h.insertAdjacentHTML('afterbegin', `<span class="hn">${n}.${i + 1}</span>`));
+}
 function drawList() {
   let g = '';
-  $('#mlist').innerHTML = CHAPTERS.map(c => { const h = c.group !== g ? `<h4>${esc(c.group)}</h4>` : ''; g = c.group; return h + `<a href="#/${c.id}"${current === c.id ? ' aria-current="page"' : ''}>${esc(c.name)}</a>`; }).join('');
+  $('#mlist').innerHTML = CHAPTERS.map(c => { const h = c.group !== g ? `<h4>${esc(c.group)}</h4>` : ''; g = c.group; return h + `<a href="#/${c.id}"${current === c.id ? ' aria-current="page"' : ''}><span class="cn">${chNo(c.id)}</span>${esc(c.name)}</a>`; }).join('');
 }
-const next = id => { const i = CHAPTERS.findIndex(c => c.id === id), n = CHAPTERS[i + 1]; return n ? `<div class="row noprint" style="justify-content:flex-end;margin-top:4px"><a class="btn" href="#/${n.id}">Next: ${esc(n.name)} →</a></div>` : ''; };
+const next = id => { const i = CHAPTERS.findIndex(c => c.id === id), n = CHAPTERS[i + 1]; return n ? `<div class="row noprint" style="justify-content:flex-end;margin-top:4px"><a class="btn" href="#/${n.id}">Next: ${chNo(n.id)} ${esc(n.name)} →</a></div>` : ''; };
 
 const VIEWS = {
   start() {
@@ -1644,7 +1654,7 @@ const VIEWS = {
       <div class="tile big"><h3>Requirements are a lower bound</h3><p>Generic HF requirements are not SMART until tailored. A design can satisfy them and still fail its users.${cite(['jsp912b', 'nhtsaFca'])}</p></div>
       <div class="tile big"><h3>HFI is becoming a gate</h3><p>The Issue 3 draft of Def Stan 00-251 sets minimum Human Readiness Levels at each milestone, and a milestone can be judged not compliant on HFI.${cite(['ds251i3'])}</p></div></div></div>
     <div class="card"><h2>What HF work contributes</h2><p>HF work produces engineering outputs that other functions use: measurable requirements for the people who will operate and maintain the system, task and workload analyses that set crew size and training, digital and physical evaluations that find problems while they are still drawings, and the evidence that milestones now ask for. Each case in this guide is set out as what happened and what that work does to prevent it.</p></div>
-    <div class="card home noprint"><h2>Chapters</h2><div class="grid3">${CHAPTERS.filter(c => c.id !== 'start').map(c => `<a class="tile" href="#/${c.id}"><b>${esc(c.name)}</b><small>${esc(c.group)}</small></a>`).join('')}</div></div>`;
+    <div class="card home noprint"><h2>Chapters</h2><div class="grid3">${CHAPTERS.filter(c => c.id !== 'start').map(c => `<a class="tile" href="#/${c.id}"><b><span class="hn">${chNo(c.id)}</span>${esc(c.name)}</b><small>${esc(c.group)}</small></a>`).join('')}</div></div>`;
   },
 
   lifecycle() {
@@ -2082,7 +2092,7 @@ function briefHtml() {
 function show(id) {
   if (!VIEWS[id]) id = 'start';
   current = id; drawList(); $('#side').classList.remove('open');
-  $('#page').innerHTML = VIEWS[id]();
+  $('#page').innerHTML = VIEWS[id](); numberHeadings(id);
   ['b-home', 'b-life', 'b-if', 'b-cases', 'b-check', 'b-brief'].forEach(b => $('#' + b).setAttribute('aria-pressed', 'false'));
   const pressed = { start: 'b-home', lifecycle: 'b-life', interfaces: 'b-if', cases: 'b-cases', check: 'b-check', brief: 'b-brief' }[id]; if (pressed) $('#' + pressed).setAttribute('aria-pressed', 'true');
   $('#centre').scrollTop = 0; $('#sb-where').textContent = CHAPTERS.find(c => c.id === id).name;
