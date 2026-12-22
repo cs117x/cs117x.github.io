@@ -179,6 +179,9 @@ ul.b li,ol.s li{margin-bottom:3px}
 .card p{margin:0 0 8px;line-height:1.55}
 .card p:last-child{margin-bottom:0}
 .sub{font-size:12px;color:var(--muted);margin:0 0 8px}
+.key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:12px;color:var(--muted);margin:8px 0 4px;padding:6px 8px;border:1px solid var(--rule);border-radius:5px;background:var(--panel-2)}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key svg{flex:none;overflow:visible}
 .kicker{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
 .disc{font-size:12px;color:var(--muted);background:var(--info-bg);border-radius:4px;padding:6px 10px;margin-top:10px}
 .btn{border:1px solid var(--rule-strong);background:var(--panel);border-radius:4px;padding:4px 12px;cursor:pointer;white-space:nowrap;text-decoration:none;color:inherit;display:inline-block}
@@ -459,7 +462,7 @@ body.mode-brief .side{display:none}
     <aside class="side" id="side" aria-label="Chapters"><nav class="mlist" id="mlist"></nav></aside>
     <section class="centre" id="centre"><div class="page" id="page"></div></section>
   </div>
-  <footer class="status"><span id="sb-where"></span><span class="sp"></span><span>Public sources only: JSP 912, Def Stan 00-251, published reports</span><span id="sb-build">Build 35ed70341f49</span></footer>
+  <footer class="status"><span id="sb-where"></span><span class="sp"></span><span>Public sources only: JSP 912, Def Stan 00-251, published reports</span><span id="sb-build">Build 3456393e927d</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -1562,6 +1565,18 @@ const caseLinks = ids => ids.map(c => `<a class="lk" href="#/cases" data-case="$
 // split text into lines of about n characters, for SVG labels
 function wrap(t, n) { const out = []; let cur = ''; String(t).split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > n && cur) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) out.push(cur); return out; }
 const tspans = (lines, x, dy) => lines.map((l, i) => `<tspan x="${x}" dy="${i ? dy : 0}">${esc(l)}</tspan>`).join('');
+// a visual key under a diagram: [[swatch svg markup, label], ...]; swatches use the diagram's own colours
+const SW = {
+  dot: (c, r = 6) => `<circle r="${r}" style="fill:var(${c})"/>`,
+  ring: c => `<circle r="5.5" style="fill:var(--panel);stroke:var(${c});stroke-width:2.5"/>`,
+  diamond: c => `<path d="M0 -7l7 7-7 7-7-7z" style="fill:var(${c})"/>`,
+  bar: (fill, stroke, op) => `<rect x="-10" y="-6" width="20" height="12" rx="3" style="fill:var(${fill});${op ? 'fill-opacity:' + op + ';' : ''}stroke:var(${stroke || fill})"/>`,
+  line: (c, dash) => `<line x1="-10" x2="10" y1="0" y2="0" style="stroke:var(${c});stroke-width:2${dash ? ';stroke-dasharray:4 3' : ''}"/>`,
+  num: (c, n) => `<circle r="8" style="fill:var(${c})"/><text y="3.5" text-anchor="middle" style="fill:#fff;font:700 9.5px var(--f-sans)">${n}</text>`,
+  tick: c => `<circle r="7" style="fill:var(${c})"/><path d="M-4 0l3 3 5-6" style="fill:none;stroke:#fff;stroke-width:2"/>`,
+};
+const key = items => `<div class="key" role="list" aria-label="Key">${items.map(([g, l]) => `<span role="listitem"><svg width="22" height="18" viewBox="-11 -9 22 18" aria-hidden="true">${g}</svg>${l}</span>`).join('')}</div>`;
+const KEY_IF = () => key([[SW.dot('--c1', 7), 'Expected under JSP 912 and Def Stan 00-251'], [SW.ring('--c3'), 'Beyond the minimum: where HF input adds most value'], [SW.line('--rule-strong'), 'Involvement continues between phases']]);
 const fig = (svg, cap, cls) => `<figure class="fig${cls ? ' ' + cls : ''}">${svg}${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
 
 /* ---------------- chapters ---------------- */
@@ -1618,7 +1633,7 @@ const VIEWS = {
   lifecycle() {
     const s = stageOf(selStage);
     return `<div class="card"><h1>The HFI lifecycle</h1><p class="lead">JSP 912 sets out six HFI stages that run alongside the acquisition lifecycle, CADMID (Concept, Assessment, Demonstration, Manufacture, In-service, Disposal). The alignment is approximate, and Def Stan 00-251 allows a project to map the stages onto other lifecycles, including Agile delivery.${cite(['jsp912b', 'ds251i3'])} Select a stage for detail.</p></div>
-      <div class="card lcwrap">${lifecycleSvg()}<p class="sub" style="margin-top:6px">Green circles: the minimum Human Readiness Level at each milestone in the Issue 3 draft of Def Stan 00-251.${cite(['ds251i3', 'hrl'])} Orange diamonds: the main approval points.</p></div>
+      <div class="card lcwrap">${lifecycleSvg()}${key([[SW.bar('--accent-soft', '--accent'), 'HFI stage, across the phases it spans (select for detail)'], [SW.bar('--accent'), 'Selected stage'], [SW.num('--c3', 5), 'Minimum Human Readiness Level at a milestone (Issue 3 draft)' + cite(['ds251i3', 'hrl'])], [SW.diamond('--sel'), 'Main approval point']])}</div>
       <div class="card stage" id="stage"><h2><span class="code">${esc(s.code)}</span>${esc(s.name)}</h2>
         <p class="sub">${esc(phaseSpan(s))} · Led by ${esc(s.lead)}</p>
         <p><b>Purpose.</b> ${esc(s.goal)}</p><p><b>Significance.</b> ${esc(s.why)}</p>
@@ -1635,7 +1650,7 @@ const VIEWS = {
     return `<div class="card"><h1>Where human factors meets other functions</h1><p class="lead">HF is not a single review point. Its inputs reach concept and requirements, systems, mechanical and electrical engineering, software, safety, test, manufacture, support, training and programme management, and it depends on each of them for information in return. The diagrams show where the standards expect HF input and where it adds most value beyond that minimum.${cite(['jsp912b', 'ds251i3'])}</p></div>
       <div class="card"><h2>One discipline, many interfaces</h2>${fig(hubSvg(), 'Each line is a two-way exchange: HF provides analysis and requirements, and needs design information, data and access in return. Select a function.')}</div>
       <div class="card"><h2>When each interface is active</h2><div class="row noprint" style="margin-bottom:6px"><span class="muted">Show:</span>${tog('min', 'The minimum the standards expect')}${tog('both', 'Minimum and beyond')}</div>
-        <div class="lcwrap">${ifMatrixSvg()}</div><p class="sub" style="margin-top:6px">Filled: expected under JSP 912 and Def Stan 00-251 (${nm} cells). Ringed: beyond the minimum, where HF input adds most value (${na} more). A compliance-only programme tends to concentrate HF in Demonstration and Manufacture; an integrated one starts before Concept and continues through service.</p></div>
+        <div class="lcwrap">${ifMatrixSvg()}</div>${KEY_IF()}<p class="sub" style="margin-top:6px">${nm} cells are expected under the standards, and ${na} more go beyond the minimum. A compliance-only programme tends to concentrate HF in Demonstration and Manufacture; an integrated one starts before Concept and continues through service.</p></div>
       <div class="card" id="ifsel"><h2>${esc(f.name)}</h2><p class="sub">${esc(f.who)}</p>
         <div class="grid2"><div><h3>What HF provides</h3>${ul(f.gives)}</div><div><h3>What HF needs in return</h3>${ul(f.needs)}</div></div>
         <div class="vs"><div class="min"><b>The minimum</b>${esc(f.minimum)}</div><div class="good"><b>Beyond the minimum</b>${esc(f.aspire)}</div></div></div>
@@ -1653,14 +1668,14 @@ const VIEWS = {
     return `<div class="card"><h1>Physical, cognitive and organisational factors</h1><p class="lead">The International Ergonomics Association describes three domains of specialisation: physical, cognitive and organisational ergonomics.${cite(['iea'])} An HFI programme needs all three. Physical issues are the most visible and the most often addressed; cognitive and organisational issues are harder to see in a drawing and are more often found late.</p></div>
       <div class="card"><h2>Levels of the system</h2>${fig(ringsSvg(), 'People sit inside nested levels, from the individual to the regulatory environment; failures at an outer level shape behaviour at the inner ones (after Rasmussen).' + cite(['rasmussen']))}</div>
       <div class="three-f">${H.FACTORS.map(f => `<div class="card fcard f-${f.id}"><h2>${esc(f.name)}</h2><p class="sub">${esc(f.short)}</p><p>${esc(f.def)}</p><h3>Typical issues in defence systems</h3>${ul(f.topics)}<h3>Measures</h3>${ul(f.measures)}<h3>Methods</h3>${ul(f.methods)}<p class="muted" style="margin-top:8px"><b>When it is found if left alone:</b> ${esc(f.found)}</p><p class="sub" style="margin-top:6px">Cases: ${caseLinks(H.CASES.filter(c => c.f.includes(f.id)).map(c => c.id))}</p></div>`).join('')}</div>
-      <div class="card"><h2>How the three map to the five HFI domains</h2>${fig(pcoSvg(), 'Larger circles: the domain draws more heavily on that kind of factor. Our mapping, for orientation.')}</div>${next('factors')}`;
+      <div class="card"><h2>How the three map to the five HFI domains</h2>${fig(pcoSvg(), 'Our mapping, for orientation. Colour shows the factor, as labelled on each row.')}${key([[`<circle r="3" style="fill:var(--muted);fill-opacity:.5"/>`, 'Minor'], [`<circle r="6" style="fill:var(--muted)"/>`, 'Moderate'], [`<circle r="8.5" style="fill:var(--muted)"/>`, 'Strong: the domain draws heavily on that kind of factor']])}</div>${next('factors')}`;
   },
 
   ds251() {
     const D = H.DS251;
     return `<div class="card"><span class="kicker">Def Stan 00-251, Issue 2 to Issue 3</span><h1 style="margin-top:4px">${esc(D.title)}</h1><p class="lead">${esc(D.summary)}${cite(D.refs)}</p><div class="disc">${esc(D.status)}</div></div>
       <div class="card"><h2>At a glance</h2><table class="r"><thead><tr><th>Change</th><th>Clause</th><th>In one line</th></tr></thead><tbody>${D.changes.map(c => `<tr><td><a class="lk" href="#/ds251" data-jump="chg-${c.id}">${esc(c.title)}</a></td><td>${esc(c.clause)}</td><td>${esc(c.means.split('. ')[0].replace(/\.$/, ''))}.</td></tr>`).join('')}</tbody></table></div>
-      <div class="card"><h2>Human Readiness Levels and milestone targets</h2>${fig(hrlSvg(), 'The nine-level HRL scale (paraphrased from ANSI/HFES 400-2021) with the minimum level the Issue 3 draft sets at each milestone. HRL 4 to 6 depend on user evaluation during design.' + cite(['hrl', 'ds251i3']))}
+      <div class="card"><h2>Human Readiness Levels and milestone targets</h2>${fig(hrlSvg(), null)}${key([[SW.bar('--c1', '--c1', .35), 'Research (HRL 1 to 3)'], [SW.bar('--c3', '--c3', .55), 'Development (HRL 4 to 6)'], [SW.bar('--c3', '--c3', .9), 'Operations (HRL 7 to 9)'], [`<rect x="-10" y="-6" width="20" height="12" rx="3" style="fill:var(--sel);fill-opacity:.09;stroke:var(--sel);stroke-dasharray:4 3"/>`, 'Needs user evaluation during design'], [`<text y="4" text-anchor="middle" style="fill:var(--sel);font:700 10px var(--f-sans)">PDR</text>`, 'Milestone whose minimum is that level']])}<p class="sub">${'The nine-level HRL scale (paraphrased from ANSI/HFES 400-2021) with the minimum level the Issue 3 draft sets at each milestone. HRL 4 to 6 depend on user evaluation during design.' + cite(['hrl', 'ds251i3'])}</p>
         <table class="r hrlt"><thead><tr><th>Milestone</th><th>Minimum HRL</th><th>What the acquirer expects to see</th></tr></thead><tbody>${H.MILESTONES.map(m => `<tr><td>${esc(m.name)}</td><td><span class="lv">${m.hrl}</span></td><td>${esc(m.expect)}</td></tr>`).join('')}</tbody></table></div>
       ${D.changes.map(c => `<div class="chg" id="chg-${c.id}"><h3>${esc(c.title)}<span>Clause ${esc(c.clause)}</span></h3><div class="three"><div><b>What changes</b>${esc(c.what)}</div><div><b>What it means</b>${esc(c.means)}</div><div class="v"><b>Where an HF team adds value</b>${esc(c.value)}</div></div></div>`).join('')}
       <div class="card"><h2>Significance</h2><p>${esc(D.value)}</p></div>${next('ds251')}`;
@@ -1669,7 +1684,7 @@ const VIEWS = {
   deliverables() {
     const a = artOf(selArt), kind = H.ART_KINDS.find(k => k.id === a.kind), by = H.OFFERS.filter(o => o.feeds.includes(a.id)).map(o => o.id);
     return `<div class="card"><h1>What an MOD delivery requires from human factors</h1><p class="lead">An MOD acquisition is expected to produce a defined set of human factors outputs. The Issue 3 draft of Def Stan 00-251 makes four of them mandatory on every project; the rest are the inputs and evidence those four depend on.${cite(['jsp912b', 'ds251i3'])} For each output this chapter sets out what it is, when it is due, what a sound one contains, and what someone carrying out a health check should ask for, do about a gap, and be able to conclude from it.</p></div>
-      <div class="card"><h2>The outputs across the milestones</h2><div class="lcwrap">${artMatrixSvg()}</div><p class="sub" style="margin-top:6px">Open circle: first issue. Small dot: updated and reviewed. Filled circle: final, accepted or baselined. Indicative: the contract and the accepted HFI Plan set the actual dates, and the tier scales the content. Select an output for detail.</p></div>
+      <div class="card"><h2>The outputs across the milestones</h2><div class="lcwrap">${artMatrixSvg()}</div>${key([[SW.ring('--c1'), 'First issue'], [SW.dot('--c1', 4), 'Updated and reviewed'], [SW.dot('--c3', 7), 'Final, accepted or baselined'], [SW.line('--rule-strong'), 'Kept current between milestones']])}<p class="sub" style="margin-top:6px">Indicative: the contract and the accepted HFI Plan set the actual dates, and the tier scales the content. Select an output for detail.</p></div>
       <div class="card" id="artsel"><span class="kicker">${esc(kind.name)}</span><h2 style="margin-top:2px">${esc(a.name)}</h2><p class="sub">Owner: ${esc(a.owner)} · Stages: ${a.stages.map(x => esc(stageOf(x).code)).join(', ')}</p>
         <p>${esc(a.what)}${cite(a.refs)}</p>
         <div class="grid2"><div><h3>Contents</h3>${ul(a.contains)}<h3>What a sound one looks like</h3>${ul(a.good)}</div><div><h3>Warning signs</h3>${ul(a.weak)}<h3>Questions for a health check</h3><ol class="s">${a.check.map(q => `<li>${esc(q)}</li>`).join('')}</ol></div></div>
@@ -1732,7 +1747,7 @@ const VIEWS = {
     const list = H.CASES.filter(c => (!caseFilter.f || c.f.includes(caseFilter.f)) && (!caseFilter.kind || (caseFilter.kind === 'benefit') === (c.kind === 'benefit')));
     const chip = (k, v, l) => `<button class="chip${caseFilter[k] === v ? ' on' : ''}" data-f="${k}" data-v="${v}">${esc(l)}</button>`;
     return `<div class="card"><h1>Cases</h1><p class="lead">Cases from defence, aviation, maritime, automotive, medical devices and public safety. Each is drawn from a published report and set out the same way: what happened, the human factors behind it, the consequence, and the HF work that prevents it. Two show the return when that work was done in design.</p></div>
-      <div class="card"><h2>Where each problem could have been caught, and where it was found</h2><div class="lcwrap">${caseMapSvg()}</div></div>
+      <div class="card"><h2>Where each problem could have been caught, and where it was found</h2><div class="lcwrap">${caseMapSvg()}</div>${key([[SW.dot('--ok', 6), 'Could have been caught at least cost'], [SW.diamond('--bad'), 'Where it was found'], [SW.line('--bad', true), 'The gap between the two'], [SW.tick('--ok'), 'HF applied in design (documented return)']])}</div>
       <div class="card noprint"><div class="row"><span class="muted">Show:</span>${chip('kind', '', 'All')}${chip('kind', 'harm', 'Where HF was neglected')}${chip('kind', 'benefit', 'Documented returns')}</div>
       <div class="row" style="margin-top:6px"><span class="muted">Factor:</span>${chip('f', '', 'Any')}${H.FACTORS.map(f => chip('f', f.id, f.name)).join('')}</div></div>
       <div id="caselist">${list.map(c => `<div class="case ${c.kind}" id="case-${c.id}"><h3>${esc(c.title)}</h3><p class="sub">${esc(c.year)} · ${esc(c.where)} · could have been caught at <a class="lk" href="#/lifecycle" data-stage="${c.stage}">${esc(stageOf(c.stage).code)} ${esc(stageOf(c.stage).name)}</a></p>
@@ -1950,7 +1965,7 @@ function hexSvg() {
   return s + '</svg>';
 }
 function caseMapSvg() {
-  const C = H.CASES, S = H.STAGES, W = 900, L = 250, T = 52, rh = 26, cw = (W - L - 10) / S.length, Hh = T + C.length * rh + 34, ix = id => S.findIndex(s => s.id === id), cx = i => L + i * cw + cw / 2;
+  const C = H.CASES, S = H.STAGES, W = 900, L = 250, T = 52, rh = 26, cw = (W - L - 10) / S.length, Hh = T + C.length * rh + 6, ix = id => S.findIndex(s => s.id === id), cx = i => L + i * cw + cw / 2;
   let s = `<svg class="dg cm" viewBox="0 0 ${W} ${Hh}" role="group" aria-label="Where each case could have been caught and where it was found">`;
   S.forEach((st, i) => { s += `<rect class="phh" x="${L + i * cw + 1}" y="4" width="${cw - 2}" height="40" rx="4"/><text class="b" x="${cx(i)}" y="20" text-anchor="middle">${esc(st.code)}</text><text class="sm" x="${cx(i)}" y="36" text-anchor="middle">${esc(STAGE_SHORT[st.id])}</text>`; });
   C.forEach((c, r) => { const y = T + r * rh + rh / 2, a = ix(c.stage), b = ix(c.found);
@@ -1958,8 +1973,6 @@ function caseMapSvg() {
     if (c.kind === 'benefit') s += `<circle class="ok" cx="${cx(a)}" cy="${y}" r="8"/><path class="tick" d="M${cx(a) - 4} ${y}l3 3 5-6"/>`;
     else { if (b > a) s += `<line class="gap" x1="${cx(a) + 9}" x2="${cx(b) - 10}" y1="${y}" y2="${y}"/>`; s += `<circle class="could" cx="${cx(a)}" cy="${y}" r="7"><title>Could have been caught</title></circle><path class="found" d="M${cx(b)} ${y - 8}l8 8-8 8-8-8z"><title>Found</title></path>`; }
     s += '</g>'; });
-  const ly = Hh - 12;
-  s += `<circle class="could" cx="${L}" cy="${ly - 4}" r="6"/><text class="sm" x="${L + 12}" y="${ly}">Could have been caught at least cost</text><path class="found" d="M${L + 250} ${ly - 11}l7 7-7 7-7-7z"/><text class="sm" x="${L + 262}" y="${ly}">Where it was found</text><circle class="ok" cx="${L + 420}" cy="${ly - 4}" r="6"/><text class="sm" x="${L + 432}" y="${ly}">HF applied in design (documented return)</text>`;
   return s + '</svg>';
 }
 function optionsSvg() {
@@ -2038,7 +2051,7 @@ function briefHtml() {
   const B = H.BRIEF, full = SITE ? `<a class="btn primary" href="${esc(SITE)}/hfi/" target="_blank" rel="noopener">Read the full guide</a>` : '<a class="btn primary" href="#/start">Read the full guide</a>';
   return `<div class="brief"><div class="card"><span class="kicker">HFI Guide · briefing</span><h1 style="margin-top:4px">${esc(B.title)}</h1><p class="lead">${esc(B.lead)}${cite(['jsp912a'])}</p>
     <div class="pts">${B.points.map(p => `<div><b>${esc(p.head)}</b>${esc(p.text)}</div>`).join('')}</div></div>
-    <div class="card"><h2>HF interfaces across the lifecycle</h2>${ifMatrixSvg()}<p class="sub" style="margin-top:6px">Filled: expected under JSP 912 and Def Stan 00-251. Ringed: beyond the minimum, where HF adds most value.</p></div>
+    <div class="card"><h2>HF interfaces across the lifecycle</h2>${ifMatrixSvg()}${KEY_IF()}</div>
     <div class="card"><h2>The options narrow as the design matures</h2>${fixesSvg()}</div>
     <div class="card"><h2>The cost of finding it late</h2>${costSvg()}</div>
     <div class="card"><h2>On the record</h2><div class="mini">${B.cases.map(id => { const c = caseOf(id); return `<div><b>${esc(c.title)}</b> (${esc(c.year)}). ${esc(c.cost)}${cite(c.refs)}</div>`; }).join('')}</div></div>
