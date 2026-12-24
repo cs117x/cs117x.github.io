@@ -862,7 +862,8 @@ const HFE_PROJECT = (() => {
   // has a file this one was built from been saved again since, with a different hash? (source: { tool, title, inputsHash })
   function staleSource(p, src) {
     if (!p || !src || !src.inputsHash) return null;
-    const later = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash && f.inputsHash !== src.inputsHash);
+    const same = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash), mine = same.filter(f => f.inputsHash === src.inputsHash).map(f => f.at).sort().pop() || '';
+    const later = same.filter(f => f.inputsHash !== src.inputsHash && f.at > mine);   // an older version kept under another name is not a later save
     return later.length ? later.sort((a, b) => b.at.localeCompare(a.at))[0] : null;
   }
 
@@ -13374,7 +13375,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '4498feeb02b5' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'f384c715728b' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 /* ---------------- sources and credits (VAL-01, VAL-06) ----------------
    core/sources.js is the register: how far each source was checked, validation per method, and every credit. The panels

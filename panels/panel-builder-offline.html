@@ -450,7 +450,8 @@ const HFE_PROJECT = (() => {
   // has a file this one was built from been saved again since, with a different hash? (source: { tool, title, inputsHash })
   function staleSource(p, src) {
     if (!p || !src || !src.inputsHash) return null;
-    const later = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash && f.inputsHash !== src.inputsHash);
+    const same = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash), mine = same.filter(f => f.inputsHash === src.inputsHash).map(f => f.at).sort().pop() || '';
+    const later = same.filter(f => f.inputsHash !== src.inputsHash && f.at > mine);   // an older version kept under another name is not a later save
     return later.length ? later.sort((a, b) => b.at.localeCompare(a.at))[0] : null;
   }
 
@@ -773,7 +774,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-s" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build 31abad552cfe</span></footer>
+  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build dba814151c79</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -3935,7 +3936,7 @@ const HFE_EVIDENCE = (() => {
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
 HFE_PROJECT_UI.init({ tool: 'panel', name: 'Panel Builder' });   // the shared project's button (core/project.js, apps/common/project_ui.js)
-const BUILD = '31abad552cfe';
+const BUILD = 'dba814151c79';
 const P = HFE_PANEL;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

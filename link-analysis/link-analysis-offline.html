@@ -588,7 +588,8 @@ const HFE_PROJECT = (() => {
   // has a file this one was built from been saved again since, with a different hash? (source: { tool, title, inputsHash })
   function staleSource(p, src) {
     if (!p || !src || !src.inputsHash) return null;
-    const later = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash && f.inputsHash !== src.inputsHash);
+    const same = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash), mine = same.filter(f => f.inputsHash === src.inputsHash).map(f => f.at).sort().pop() || '';
+    const later = same.filter(f => f.inputsHash !== src.inputsHash && f.at > mine);   // an older version kept under another name is not a later save
     return later.length ? later.sort((a, b) => b.at.localeCompare(a.at))[0] : null;
   }
 
@@ -931,7 +932,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 50c1acfaf120</span></footer>
+  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build efc5e6a20309</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -3053,7 +3054,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '50c1acfaf120', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
+const BUILD = 'efc5e6a20309', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
 const K = HFE_LINKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

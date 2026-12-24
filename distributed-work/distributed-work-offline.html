@@ -267,6 +267,12 @@ h4:first-child{margin-top:0}
 .empty-state .row{justify-content:center}
 #el-more h4:first-child{margin-top:14px}
 .caveat{color:var(--muted);font-size:11.5px;margin:10px 0 0;line-height:1.5}
+.pickl{max-height:46vh;overflow:auto;border:1px solid var(--rule-strong);border-radius:4px;padding:4px 8px;margin:8px 0}
+.pickl label{display:flex;gap:6px;align-items:baseline;padding:2px 0;color:var(--ink)}
+.pickl label.have{color:var(--muted)}
+.shl{display:flex;gap:6px;align-items:baseline;padding:2px 0}.shl span{flex:1;min-width:0}
+.pick{width:100%;background:var(--field);border:1px solid var(--rule-strong);border-radius:4px;padding:3px 5px}
+.shl.gone span,.warnt{color:var(--warn)}
 @media (max-width:900px){.side .list{min-height:120px}}
 </style>
 <script id="hfe-project">/* ---------------- shared project: one project across the suite (PRJ-05 to PRJ-08) ----------------
@@ -443,7 +449,8 @@ const HFE_PROJECT = (() => {
   // has a file this one was built from been saved again since, with a different hash? (source: { tool, title, inputsHash })
   function staleSource(p, src) {
     if (!p || !src || !src.inputsHash) return null;
-    const later = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash && f.inputsHash !== src.inputsHash);
+    const same = p.files.filter(f => f.tool === src.tool && f.title === src.title && f.inputsHash), mine = same.filter(f => f.inputsHash === src.inputsHash).map(f => f.at).sort().pop() || '';
+    const later = same.filter(f => f.inputsHash !== src.inputsHash && f.at > mine);   // an older version kept under another name is not a later save
     return later.length ? later.sort((a, b) => b.at.localeCompare(a.at))[0] : null;
   }
 
@@ -711,9 +718,10 @@ const HFE_PROJECT_UI = (() => {
     <span class="logo" id="logo"><i></i>HFE Lab</span>
     <span class="app">Distributed Systems Modeller</span>
     <button class="tb" id="f-new" title="New model"><svg class="i"><use href="#i-new"/></svg>New</button>
-    <button class="tb" id="f-open" title="Open a .dsys.json, or a SysML v2 model written with this language (Ctrl+O)"><svg class="i"><use href="#i-open"/></svg>Open</button>
+    <button class="tb" id="f-open" title="Open a .dsys.json, a SysML v2 model written with this language, or an HTA, HMI or panel file to link (Ctrl+O)"><svg class="i"><use href="#i-open"/></svg>Open</button>
     <button class="tb" id="f-save" title="Save as .dsys.json (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg>Save</button>
     <button class="tb" id="f-example" title="Load the example: a power-line inspection by a drone fleet, in two designs (invented figures)">Example</button>
+    <button class="tb" id="x-links" title="Take work from an HTA, and link knowledge to HMI screens and panel controls" aria-haspopup="dialog">Links</button>
     <span class="tb-sep"></span>
     <button class="tb" id="x-report" title="Preview the report, then print it or save it as PDF"><svg class="i"><use href="#i-doc"/></svg>Report</button>
     <button class="tb" id="x-menu" title="Export: Word, Excel, CSV, SysML v2, the picture" aria-haspopup="true">Export ▾</button>
@@ -777,7 +785,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.dsys.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 715bb2417936</span></footer>
+  <footer class="status"><span id="sb-file">untitled.dsys.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 31aa9bb3d5dd</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -792,6 +800,13 @@ const HFE_PROJECT_UI = (() => {
   <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="rep-t">
     <div class="row" style="margin:0 0 8px"><h2 id="rep-t" style="margin:0;flex:1">Report</h2><button class="btn primary" id="rep-print">Print or save as PDF</button><button class="btn" id="rep-docx">Word</button><button class="btn" id="rep-close">Close</button></div>
     <iframe id="rep-frame" title="Report preview"></iframe>
+  </div>
+</div>
+<div class="modal" id="links" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="lnk-t">
+    <h2 id="lnk-t">Links to the HTA, displays and panels</h2>
+    <div id="lnk-body"></div>
+    <div class="row" style="justify-content:flex-end" id="lnk-foot"></div>
   </div>
 </div>
 
@@ -1010,7 +1025,7 @@ const HFE_EVIDENCE = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
-HFE_PROJECT_UI.init({ tool: 'dwl', name: 'Distributed Systems Modeller' });   // the shared project's button (core/project.js, apps/common/project_ui.js)
+HFE_PROJECT_UI.init({ tool: 'dwl', name: 'Distributed Systems Modeller', onChange: () => { if (typeof A !== 'undefined' && A.doc) { renderSel(); renderProblems(); if (!$('#links').hidden) showLinks(); } } });   // the shared project's button (core/project.js, apps/common/project_ui.js)
 /* ---------------- Office files: Excel workbooks and Word documents, written without a library ----------------
    Shared by the method tools (SHERPA, the HTA editor, ...); no DOM, works in Node. Moved out of core/sherpa.js unchanged,
    so SHERPA's files keep their bytes: a ZIP with every entry stored; a workbook of inline-string sheets (header row
@@ -2028,7 +2043,504 @@ library package HFE {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SYSML;
 
-/* ---------------- Distributed Systems Language (DWL-01 to DWL-10) ----------------
+/* ---------------- HTA: hierarchical task analysis, the task model the method tools share (HTA-01 to HTA-09) ----------------
+   Used by the HTA editor (apps/hta/) and by SHERPA (core/sherpa.js), and by the method tools that follow; no DOM,
+   unit-tested in Node by tests/hta.test.js. Uses core/evidence.js for the inputs hash and core/office.js for Word and
+   Excel (inlined before this file by tools/build.py, or required in Node).
+
+   The method is hierarchical task analysis (Annett and Duncan, 1967), as described in the open literature (Annett, 2004;
+   Stanton, 2006; Kirwan and Ainsworth, 1992):
+     1. state the overall goal of the task, and the purpose of the analysis
+     2. break the goal into subgoals (tasks), and each of those into subtasks, usually three to ten at a level
+     3. give each task with subtasks a plan: the order and the conditions in which they are done (Stanton, 2006, names
+        six kinds: linear, non-linear, simultaneous, branching, cyclical and selection)
+     4. stop breaking a task down when it is clear enough for the purpose; Annett and Duncan's P x C rule stops when the
+        probability of inadequate performance times its cost is acceptable
+     5. check the analysis with people who do the task, and record who does each step, with what, and how long it takes.
+
+   A document (`.hta.json`) is { format: 'hfe-lab/hta', version, title, system, analyst, date, marking, scope, sources,
+   review: { status, reviewer }, hta: task }, where a task is { id, name, plan, planType, notes, actor, equipment, time,
+   pxc: { p, c }, links, children }. Task numbers (0, 1, 1.2, ...) are derived from the tree, never stored, so a move
+   renumbers a task everywhere; the ids are what other tools (SHERPA, HEART, ...) key their rows to.
+
+   The tree functions (walk, find, add, move, renumber, the outline text) work on any document whose tasks have
+   { id, name, plan, children }, so SHERPA uses them on its own tasks. */
+const HFE_HTA = (() => {
+  const FORMAT = 'hfe-lab/hta', VERSION = 1;
+  const EV = typeof HFE_EVIDENCE !== 'undefined' ? HFE_EVIDENCE : (typeof require === 'function' ? require('./evidence.js') : null);
+  const OF = typeof HFE_OFFICE !== 'undefined' ? HFE_OFFICE : (typeof require === 'function' ? require('./office.js') : null);
+
+  /* the kinds of plan, as Stanton (2006) lists them */
+  const PLAN_TYPES = {
+    linear: { name: 'Linear', hint: 'The subtasks are done in a fixed order: do 1, then 2, then 3.' },
+    nonlinear: { name: 'Non-linear', hint: 'All the subtasks are done, in any order.' },
+    simultaneous: { name: 'Simultaneous', hint: 'Subtasks are done at the same time: do 1 and 2 together.' },
+    branching: { name: 'Branching', hint: 'A condition decides what is done: if X do 2, else do 3.' },
+    cyclical: { name: 'Cyclical', hint: 'Subtasks are repeated until a condition is met: do 1 and 2 until X.' },
+    selection: { name: 'Selection', hint: 'One of the subtasks is chosen, by the operator\'s judgement: do 1 or 2.' }
+  };
+  const PLAN_ORDER = ['linear', 'nonlinear', 'simultaneous', 'branching', 'cyclical', 'selection'];
+  /* Annett and Duncan's (1967) stopping rule, as two ratings on a bottom-level task */
+  const PXC = {
+    p: { name: 'P', hint: 'Probability of inadequate performance: how likely the task is done wrongly or not at all.', L: 'Low', H: 'High' },
+    c: { name: 'C', hint: 'Cost of inadequate performance: how much it matters to the goal if it is.', L: 'Low', H: 'High' },
+    rule: 'Stop breaking a task down when P x C is acceptable. When both are high, break the task down further or say why the analysis stops here.'
+  };
+  const REVIEW = ['Draft', 'Reviewed', 'Approved'];
+  const REFERENCES = [
+    'Annett, J. and Duncan, K. D. (1967) Task analysis and training design. Occupational Psychology, 41, 211–221.',
+    'Annett, J. (2004) Hierarchical task analysis. In D. Diaper and N. A. Stanton (eds) The Handbook of Task Analysis for Human-Computer Interaction. Mahwah, NJ: Lawrence Erlbaum, 67–82.',
+    'Kirwan, B. and Ainsworth, L. K. (eds) (1992) A Guide to Task Analysis. London: Taylor & Francis.',
+    'Stanton, N. A. (2006) Hierarchical task analysis: developments, applications and extensions. Applied Ergonomics, 37(1), 55–79.',
+    'Stanton, N. A., Salmon, P. M., Rafferty, L. A., Walker, G. H., Baber, C. and Jenkins, D. P. (2013) Human Factors Methods: A Practical Guide for Engineering and Design, 2nd edn. Farnham: Ashgate.'];
+  const METHOD = 'Hierarchical task analysis (Annett and Duncan, 1967) as described by Annett (2004) and Stanton (2006): the overall goal broken into tasks and subtasks, each parent with a plan of its kind (linear, non-linear, simultaneous, branching, cyclical or selection), stopped by the P x C rule.';
+
+  /* ---------------- documents ---------------- */
+  const str = v => (v == null ? '' : String(v));
+  const ATTRS = ['planType', 'actor', 'equipment', 'time'];
+  function newTask(id, name) { return { id, name: name || '', plan: '', planType: '', notes: '', actor: '', equipment: '', time: '', pxc: { p: '', c: '' }, links: {}, children: [] }; }
+  function newDoc(title) {
+    return { format: FORMAT, version: VERSION, title: title || 'Untitled task analysis', system: '', analyst: '', date: '', marking: '', scope: '', sources: '',
+      review: { status: 'Draft', reviewer: '' }, hta: newTask('t0', 'Overall goal') };
+  }
+  function normLinks(l) {
+    const o = {};
+    if (l && l.ws && (l.ws.env || l.ws.node)) o.ws = { env: str(l.ws.env), role: str(l.ws.role), node: str(l.ws.node) };
+    if (l && l.hmi && (l.hmi.screen || l.hmi.widget)) o.hmi = { screen: str(l.hmi.screen), widget: str(l.hmi.widget) };
+    if (l && l.sysml && str(l.sysml).trim()) o.sysml = str(l.sysml).trim();
+    return o;
+  }
+  // a time is seconds as a plain number, or blank
+  const normTime = v => { const s = str(v).trim(); if (!s) return ''; const n = Number(s); return Number.isFinite(n) && n >= 0 ? String(n) : s; };
+  /* The HTA's own task attributes (plan type, actor, equipment, time, P x C), checked; other tools keep them as `attrs`
+     on their tasks, present only when one is set, so an analysis without them hashes as it always did. */
+  function normAttrs(a) {
+    const o = {};
+    if (!a || typeof a !== 'object') return o;
+    if (PLAN_TYPES[a.planType]) o.planType = a.planType;
+    for (const k of ['actor', 'equipment']) if (str(a[k]).trim()) o[k] = str(a[k]);
+    if (normTime(a.time)) o.time = normTime(a.time);
+    const p = a.pxc && ['L', 'H'].includes(a.pxc.p) ? a.pxc.p : '', c = a.pxc && ['L', 'H'].includes(a.pxc.c) ? a.pxc.c : '';
+    if (p || c) o.pxc = { p, c };
+    return o;
+  }
+  const attrsOf = t => normAttrs(t);
+  const uniqFn = () => { const set = new Set(); return (want, base) => { let id = /^[\w-]+$/.test(want || '') ? want : base + 1, i = 1; while (set.has(id)) id = base + (++i); set.add(id); return id; }; };
+  /* Fill defaults and make ids unique. Accepts a string or an object; throws a message for the user. */
+  function normalise(j) {
+    if (typeof j === 'string') { try { j = JSON.parse(j); } catch { throw new Error('That file is not JSON.'); } }
+    if (!j || j.format !== FORMAT) throw new Error('That file is not a task analysis (.hta.json) from HFE Lab.');
+    if (j.version > VERSION) throw new Error(`The task analysis was saved by a newer version of the tool (version ${j.version}; this one reads up to ${VERSION}).`);
+    const d = newDoc();
+    if (EV && j.project) { const t = EV.projectTag(j.project); if (t) d.project = t; }   // the shared project's tag (core/project.js)
+    for (const k of ['title', 'system', 'analyst', 'date', 'marking', 'scope', 'sources']) d[k] = str(j[k] != null ? j[k] : d[k]);
+    d.review = { status: REVIEW.includes(j.review && j.review.status) ? j.review.status : 'Draft', reviewer: str(j.review && j.review.reviewer) };
+    const uniq = uniqFn();
+    const task = t => {
+      const o = newTask(uniq(t && t.id, 't'), str(t && t.name));
+      if (!t || typeof t !== 'object') return o;
+      o.plan = str(t.plan); o.notes = str(t.notes); o.links = normLinks(t.links);
+      const a = normAttrs(t); for (const k of ATTRS) if (a[k]) o[k] = a[k]; if (a.pxc) o.pxc = a.pxc;
+      o.children = (Array.isArray(t.children) ? t.children : []).map(task);
+      return o;
+    };
+    d.hta = task(j.hta);
+    if (Number.isInteger(j.lastId) && j.lastId > 0) d.lastId = j.lastId;
+    return d;
+  }
+
+  /* ---------------- the tree (any document with tasks of { id, name, plan, children }) ---------------- */
+  // every task in HTA order with its number, depth and parent
+  function walk(doc) {
+    const out = [];
+    const go = (t, num, depth, parent) => { out.push({ task: t, num, depth, parent }); t.children.forEach((c, i) => go(c, depth === 0 ? String(i + 1) : num + '.' + (i + 1), depth + 1, t)); };
+    go(doc.hta, '0', 0, null);
+    return out;
+  }
+  const find = (doc, id) => walk(doc).find(w => w.task.id === id) || null;
+  const numOf = (doc, id) => { const w = find(doc, id); return w ? w.num : ''; };
+  const isBottom = t => !t.children.length;
+  /* A fresh id: past the highest number in use by any task or anything a tool keeps on its tasks (SHERPA's errors), and
+     past every id this document has ever handed out (`lastId`, kept in the file), so a deleted task's id is never given
+     to a new one: other tools key their rows to task ids. */
+  function nextId(doc, base) {
+    let max = +doc.lastId || 0;
+    const see = id => { const m = /^[a-z]+(\d+)$/.exec(id || ''); if (m) max = Math.max(max, +m[1]); };
+    walk(doc).forEach(w => { see(w.task.id); (w.task.errors || []).forEach(e => see(e.id)); });
+    doc.lastId = max + 1;
+    return base + (max + 1);
+  }
+  function addChild(doc, parentId, name, make = newTask) {
+    const p = find(doc, parentId); if (!p) return null;
+    const t = make(nextId(doc, 't'), name || 'New task'); p.task.children.push(t); return t;
+  }
+  function addSibling(doc, id, name, make = newTask) {
+    const w = find(doc, id); if (!w || !w.parent) return addChild(doc, id, name, make);
+    const t = make(nextId(doc, 't'), name || 'New task'), sib = w.parent.children; sib.splice(sib.indexOf(w.task) + 1, 0, t); return t;
+  }
+  function remove(doc, id) {
+    const w = find(doc, id); if (!w || !w.parent) return false;
+    w.parent.children.splice(w.parent.children.indexOf(w.task), 1); return true;
+  }
+  // make a task the last child of the sibling before it
+  function indent(doc, id) {
+    const w = find(doc, id); if (!w || !w.parent) return false;
+    const sib = w.parent.children, i = sib.indexOf(w.task); if (i < 1) return false;
+    sib.splice(i, 1); sib[i - 1].children.push(w.task); return true;
+  }
+  // make a task the next sibling of its parent
+  function outdent(doc, id) {
+    const w = find(doc, id); if (!w || !w.parent) return false;
+    const pw = find(doc, w.parent.id); if (!pw.parent) return false;
+    w.parent.children.splice(w.parent.children.indexOf(w.task), 1);
+    const g = pw.parent.children; g.splice(g.indexOf(w.parent) + 1, 0, w.task); return true;
+  }
+  function move(doc, id, dir) {
+    const w = find(doc, id); if (!w || !w.parent) return false;
+    const sib = w.parent.children, i = sib.indexOf(w.task), j = i + dir; if (j < 0 || j >= sib.length) return false;
+    [sib[i], sib[j]] = [sib[j], sib[i]]; return true;
+  }
+  /* Move a task (with its subtasks and everything on them) next to another task or into it: where is 'before', 'after'
+     or 'inside' (as its last subtask). A task cannot move into its own subtasks, and nothing goes beside the overall goal. */
+  function canMoveTo(doc, id, targetId, where) {
+    const w = find(doc, id), tw = find(doc, targetId);
+    if (!w || !tw || !w.parent || id === targetId || !['before', 'after', 'inside'].includes(where)) return false;
+    if (where !== 'inside' && !tw.parent) return false;
+    if (walk({ hta: w.task }).some(x => x.task.id === targetId)) return false;
+    if (where === 'inside') return tw.task.children[tw.task.children.length - 1] !== w.task;
+    const sib = tw.parent.children, i = sib.indexOf(tw.task);
+    return !(tw.parent === w.parent && sib[where === 'before' ? i - 1 : i + 1] === w.task);
+  }
+  function moveTo(doc, id, targetId, where) {
+    if (!canMoveTo(doc, id, targetId, where)) return false;
+    const w = find(doc, id); w.parent.children.splice(w.parent.children.indexOf(w.task), 1);
+    const tw = find(doc, targetId);
+    if (where === 'inside') tw.task.children.push(w.task);
+    else { const sib = tw.parent.children; sib.splice(sib.indexOf(tw.task) + (where === 'after' ? 1 : 0), 0, w.task); }
+    return true;
+  }
+  /* Step numbers follow the tree, so a plan ("Do 2.1 then 2.2") written with numbers would point at other tasks after a
+     move. numbers(doc) before the edit, then renumber(doc, before) rewrites each number that named a task to that task's
+     new number; a number whose task was deleted, or that named no task, is left as written. `more(task, fix)` lets a tool
+     renumber its own fields too (SHERPA's recovery steps) and returns how many it changed. Returns the count. */
+  const numbers = doc => new Map(walk(doc).filter(w => w.depth).map(w => [w.num, w.task.id]));
+  function renumber(doc, before, more) {
+    const now = new Map(walk(doc).map(w => [w.task.id, w.num])); let n = 0;
+    const fix = txt => txt.replace(/(^|[^\d.])(\d+(?:\.\d+)*)(?!\.?\d)/g, (m, pre, num) => { const id = before.get(num); return pre + (id && now.has(id) ? now.get(id) : num); });
+    for (const w of walk(doc)) {
+      const pl = fix(w.task.plan); if (pl !== w.task.plan) { w.task.plan = pl; n++; }
+      if (more) n += more(w.task, fix);
+    }
+    return n;
+  }
+
+  /* ---------------- outline text: paste an HTA in, copy it out ----------------
+     One task a line. Depth comes from a leading number (1, 1.2, 1.2.3) when there is one, else from indentation (two
+     spaces or a tab a level). The first line without a number, or numbered 0, is the overall goal. A line starting
+     "Plan:" (or "Plan 1.2:") is the plan of the task above it, or of the numbered task it names. `mk` makes the
+     document and its tasks (SHERPA passes its own). */
+  function parseOutline(text, mk = { doc: newDoc, task: newTask }) {
+    const doc = mk.doc(), lines = str(text).replace(/\r/g, '').split('\n');
+    const stack = [{ task: doc.hta, depth: 0 }], byNum = new Map([['0', doc.hta]]);
+    let last = doc.hta, rootSet = false, ids = 1;
+    for (const raw of lines) {
+      if (!raw.trim()) continue;
+      const plan = raw.trim().match(/^plan\s*([\d.]*)\s*[:\-–]\s*(.*)$/i);
+      if (plan) { const want = plan[1].replace(/\.$/, ''), hit = want && (byNum.get(want) || (walk(doc).find(w => w.num === want) || {}).task), t = hit || last; t.plan = (t.plan ? t.plan + ' ' : '') + plan[2].trim(); continue; }
+      const ind = raw.match(/^[\t ]*/)[0].replace(/\t/g, '  ').length;
+      const m = raw.trim().match(/^(\d+(?:\.\d+)*)\.?\s+(.*)$/);
+      let depth, name, num = null;
+      if (m) { num = m[1]; name = m[2]; depth = num === '0' ? 0 : num.split('.').length; }
+      else { name = raw.trim().replace(/^[-*•]\s*/, ''); depth = Math.floor(ind / 2) + (rootSet ? 1 : 0); }
+      if (depth === 0) { if (!rootSet) { doc.hta.name = name; rootSet = true; last = doc.hta; continue; } depth = 1; }
+      rootSet = true;
+      while (stack.length > 1 && stack[stack.length - 1].depth >= depth) stack.pop();
+      const parent = stack[stack.length - 1].task, t = mk.task('t' + ids++, name);
+      parent.children.push(t); stack.push({ task: t, depth }); last = t; if (num) byNum.set(num, t);
+    }
+    return doc;
+  }
+  function outline(doc) {
+    return walk(doc).map(w => '  '.repeat(w.depth) + w.num + ' ' + w.task.name + (w.task.plan ? '\n' + '  '.repeat(w.depth) + 'Plan ' + w.num + ': ' + w.task.plan : '')).join('\n') + '\n';
+  }
+
+  /* ---------------- checks ---------------- */
+  const childNums = (w, all) => all.filter(x => x.parent === w.task).map(x => x.num);
+  /* Problems a reviewer would raise: { sev: 'error' | 'warning' | 'info', msg, task } */
+  function validate(doc) {
+    const P = [], all = walk(doc), nums = new Set(all.map(w => w.num));
+    if (all.length === 1) P.push({ sev: 'info', msg: '0: break the overall goal into tasks', task: doc.hta.id });
+    for (const w of all) {
+      const { task: t, num } = w;
+      const at = (sev, msg) => P.push({ sev, msg: `${num}: ${msg}`, task: t.id });
+      if (!t.name.trim()) at('error', 'the task has no name');
+      if (!isBottom(t)) {
+        if (!t.plan.trim()) at('warning', 'add a plan: the order and conditions for doing its subtasks');
+        if (t.children.length === 1) at('info', 'only one subtask: a task is usually broken into two or more');
+        if (t.children.length > 10) at('info', `${t.children.length} subtasks: more than ten at a level is hard to follow; group some under a new task`);
+        const refs = t.plan.match(/\b\d+(?:\.\d+)*\b/g) || [], kids = childNums(w, all);
+        for (const ref of refs) if (ref.includes('.') && !nums.has(ref)) at('warning', `the plan refers to ${ref}, which is not a task`);
+        // a plan written with step numbers should name every subtask (top-level numbers are plain digits, so only check those that look like steps)
+        const named = new Set(refs.filter(r => nums.has(r)));
+        if (named.size && kids.some(k => named.has(k))) { const miss = kids.filter(k => !named.has(k)); if (miss.length) at('info', `the plan does not mention ${miss.join(', ')}`); }
+        if (t.pxc && (t.pxc.p || t.pxc.c)) at('info', 'P x C is rated on a task that has subtasks; the stopping rule applies to the bottom-level tasks');
+      } else if (w.depth) {
+        if (t.planType) at('info', 'a plan type is set on a bottom-level task');
+        // both high: break it down, or say in its notes why the analysis stops here
+        if (t.pxc && t.pxc.p === 'H' && t.pxc.c === 'H' && !t.notes.trim()) at('warning', 'P x C: inadequate performance is likely and costly; break the task down further, or say in the notes why the analysis stops here');
+      }
+      if (t.time && !/^\d+(\.\d+)?$/.test(t.time)) at('warning', `the time "${t.time}" is not a number of seconds`);
+      const names = new Map();
+      for (const c of t.children) { const k = c.name.trim().toLowerCase(); if (k) { if (names.has(k)) at('info', `two subtasks are both called “${c.name.trim()}”`); names.set(k, true); } }
+    }
+    return P;
+  }
+
+  /* ---------------- summary ---------------- */
+  function summary(doc) {
+    const all = walk(doc), tasks = all.filter(w => w.depth), bottom = tasks.filter(w => isBottom(w.task)), parents = all.filter(w => !isBottom(w.task));
+    const planTypes = {}; for (const k of PLAN_ORDER) planTypes[k] = parents.filter(w => w.task.planType === k).length;
+    const actors = {};
+    for (const w of bottom) {
+      const a = (w.task.actor || '').trim() || '—', s = actors[a] || (actors[a] = { tasks: 0, time: 0, timed: 0 });
+      s.tasks++; if (/^\d+(\.\d+)?$/.test(w.task.time || '')) { s.time += +w.task.time; s.timed++; }
+    }
+    const timed = bottom.filter(w => /^\d+(\.\d+)?$/.test(w.task.time || ''));
+    return {
+      tasks: tasks.length, bottom: bottom.length, parents: parents.length, depth: Math.max(0, ...all.map(w => w.depth)),
+      planned: parents.filter(w => w.task.plan.trim()).length, planTypes, actors,
+      timed: timed.length, time: timed.reduce((s, w) => s + +w.task.time, 0),
+      linked: tasks.filter(w => Object.keys(w.task.links || {}).length).length,
+      pxcHigh: bottom.filter(w => w.task.pxc && w.task.pxc.p === 'H' && w.task.pxc.c === 'H').map(w => ({ num: w.num, task: w.task.name, taskId: w.task.id }))
+    };
+  }
+
+  /* ---------------- evidence ---------------- */
+  // what changes the analysis: everything but its title, marking, review and save record
+  const NOT_INPUTS = ['format', 'version', 'title', 'marking', 'review', 'savedBy', 'inputsHash', 'project', 'lastId'];
+  function inputsHash(doc) {
+    if (!EV) return '';
+    const o = {}; for (const k of Object.keys(doc)) if (!NOT_INPUTS.includes(k)) o[k] = doc[k];
+    return EV.sha256(EV.canonical(o));
+  }
+  const whenOf = info => (info.when instanceof Date ? info.when.toISOString() : (info.when || new Date().toISOString()));
+  /* The stamp every output carries, as [label, value] rows (as core/evidence.js does for the workspace). */
+  function stamp(doc, info = {}) {
+    const s = summary(doc);
+    return [
+      ['Tool', `HFE Lab HTA, build ${info.build || 'unknown'}`],
+      ['Analysis', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`], ...(EV ? EV.projectRows(doc.project) : []),
+      ['System and task', doc.system || 'Not recorded'],
+      ['Analyst', doc.analyst || 'Not recorded'],
+      ['Sources', doc.sources || 'Not recorded'],
+      ['Method', METHOD],
+      ['Extent', `${s.tasks} tasks to ${s.depth} level${s.depth === 1 ? '' : 's'}; ${s.bottom} bottom-level; ${s.planned} of ${s.parents} plans written`],
+      ['Review status', doc.review.status + (doc.review.reviewer ? `, ${doc.review.reviewer}` : '')],
+      ['Validation status', 'Analyst description of the task. Check it with people who do the task.'],
+      ['Protective marking', doc.marking || 'Not set'],
+      ['Generated', whenOf(info)]];
+  }
+  const stampLine = (doc, info = {}) => `HFE Lab HTA build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${whenOf(info).slice(0, 16).replace('T', ' ')} UTC`;
+
+  /* ---------------- exports ---------------- */
+  const linkText = l => [l.ws ? `3D: ${l.ws.env}${l.ws.role ? '/' + l.ws.role : ''}${l.ws.node ? ' ' + l.ws.node : ''}` : '', l.hmi ? `HMI: ${l.hmi.screen}${l.hmi.widget ? '/' + l.hmi.widget : ''}` : '', l.sysml ? `SysML: ${l.sysml}` : ''].filter(Boolean).join('; ');
+  const pxcText = t => t.pxc && (t.pxc.p || t.pxc.c) ? `P ${t.pxc.p || '?'} · C ${t.pxc.c || '?'}` : '';
+  const planTypeName = k => PLAN_TYPES[k] ? PLAN_TYPES[k].name : '';
+  /* The tabular HTA (Kirwan and Ainsworth, 1992): one row a task. */
+  const table = doc => [['Number', 'Task', 'Plan', 'Plan type', 'Actor', 'Equipment or interface', 'Time (s)', 'P x C', 'Links', 'Notes'],
+    ...walk(doc).map(w => [w.num, w.task.name, w.task.plan, planTypeName(w.task.planType), w.task.actor || '', w.task.equipment || '', w.task.time || '', pxcText(w.task), linkText(w.task.links), w.task.notes])];
+
+  function csv(doc) {
+    const q = v => /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    return '﻿' + table(doc).map(r => r.map(v => q(str(v))).join(',')).join('\r\n') + '\r\n';
+  }
+  const evidenceRows = (doc, info) => [['Item', 'Value'], ...stamp(doc, info), ['', ''], ['Plan types', ''], ...PLAN_ORDER.map(k => [PLAN_TYPES[k].name, PLAN_TYPES[k].hint]),
+    ['P x C', PXC.rule], ['', ''], ['References', ''], ...REFERENCES.map((r, i) => [String(i + 1), r])];
+
+  /* Excel workbook: the tabular HTA, and the evidence stamp with the key and references. */
+  function xlsx(doc, info = {}) {
+    return OF.workbook({ marking: doc.marking, footer: stampLine(doc, info), sheets: [
+      { name: 'HTA', data: table(doc), widths: [9, 36, 44, 12, 16, 24, 8, 10, 30, 36], highlight: ri => { const w = walk(doc)[ri - 1]; return w && w.task.pxc && w.task.pxc.p === 'H' && w.task.pxc.c === 'H' && isBottom(w.task); } },
+      { name: 'Evidence', data: evidenceRows(doc, info), widths: [24, 110] }] });
+  }
+
+  /* Word report: title, stamp, scope and method, the HTA as an indented list with plans, the tabular HTA, a summary,
+     the key and references. A4 landscape, the protective marking at the top and bottom of every page. */
+  function docx(doc, info = {}) {
+    const { run, p, tbl } = OF, S = summary(doc), body = [];
+    body.push(p(doc.title || 'Hierarchical task analysis', { style: 'Title' }));
+    if (doc.system) body.push(p(doc.system, { i: true }));
+    body.push(tbl(stamp(doc, info), [3200, 11900], { header: false }));
+    body.push(p('1 Scope and method', { style: 'Heading1' }));
+    if (doc.scope) body.push(p(doc.scope));
+    if (doc.sources) body.push(p([run('Sources: ', { b: true }), run(doc.sources)]));
+    body.push(p(METHOD));
+    body.push(p('2 Hierarchical task analysis', { style: 'Heading1' }));
+    for (const w of walk(doc)) {
+      body.push(p([run(w.num + '  ', { b: true }), run(w.task.name, { b: w.depth === 0 }), w.task.actor ? run(`  [${w.task.actor}]`, { color: '5B6672' }) : ''], { ind: w.depth * 400, keep: !!w.task.plan }));
+      if (w.task.plan) body.push(p(`Plan ${w.num}${w.task.planType ? ` (${planTypeName(w.task.planType).toLowerCase()})` : ''}: ${w.task.plan}`, { i: true, ind: w.depth * 400 + 400 }));
+    }
+    body.push(p('3 Tabular HTA', { style: 'Heading1' }));
+    body.push(tbl(table(doc), [700, 2300, 2700, 900, 1100, 1500, 600, 800, 2000, 2500]));
+    body.push(p('4 Summary', { style: 'Heading1' }));
+    body.push(p(`${S.tasks} tasks to ${S.depth} level${S.depth === 1 ? '' : 's'}, of which ${S.bottom} are bottom-level. ${S.planned} of ${S.parents} tasks with subtasks have a plan.${S.timed ? ` ${S.timed} bottom-level tasks are timed, ${S.time} s in all (a sum, not a timeline: plans may run tasks together or repeat them).` : ''}`));
+    const act = Object.entries(S.actors);
+    if (act.length > 1 || (act[0] && act[0][0] !== '—')) body.push(tbl([['Actor', 'Bottom-level tasks', 'Timed', 'Time (s)'], ...act.map(([k, v]) => [k === '—' ? 'Not assigned' : k, String(v.tasks), String(v.timed), String(v.time)])], [4000, 2000, 1500, 1500]));
+    if (S.pxcHigh.length) { body.push(p('High P x C tasks', { style: 'Heading2' })); body.push(tbl([['Step', 'Task'], ...S.pxcHigh.map(x => [x.num, x.task])], [1000, 9000], { crit: () => true })); }
+    body.push(p('Key', { style: 'Heading2' }));
+    for (const k of PLAN_ORDER) body.push(p([run(PLAN_TYPES[k].name + ': ', { b: true }), run(PLAN_TYPES[k].hint)]));
+    body.push(p([run('P x C: ', { b: true }), run(PXC.rule)]));
+    body.push(p('References', { style: 'Heading2' }));
+    for (const r of REFERENCES) body.push(p(r));
+    return OF.document({ body, marking: doc.marking, footer: stampLine(doc, info) });
+  }
+
+  /* The same report as a self-contained HTML page, for the print preview (print or save as PDF). `info.figure` is an
+     optional SVG of the HTA diagram, drawn by the page. */
+  function reportHtml(doc, info = {}) {
+    const e = s => str(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    const S = summary(doc), T = table(doc), act = Object.entries(S.actors);
+    const t = (data, cls) => `<table class="${cls || ''}"><thead><tr>${data[0].map(h => `<th>${e(h)}</th>`).join('')}</tr></thead><tbody>${data.slice(1).map(r => `<tr>${r.map(v => `<td>${e(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>${e(doc.title)}</title><style>
+@page{size:A4 landscape;margin:14mm 12mm}
+body{font:9.5pt/1.35 Arial,Helvetica,sans-serif;color:#1c2530;margin:0}
+.mark{text-align:center;font-weight:700;margin:0 0 6px}
+h1{color:#1f5a8a;font-size:18pt;margin:4px 0}h2{color:#1f5a8a;font-size:13pt;margin:16px 0 6px;break-after:avoid}h3{font-size:11pt;margin:12px 0 4px;break-after:avoid}
+table{border-collapse:collapse;width:100%;margin:4px 0 8px}th,td{border:1px solid #a0a8b0;padding:3px 4px;vertical-align:top;text-align:left}
+th{background:#dce6f0}thead{display:table-header-group}tr{break-inside:avoid}
+.stamp td:first-child{width:22%;font-weight:700}.hta div{margin:1px 0}.hta .plan{font-style:italic;color:#444}.hta .ac{color:#5b6672}
+.small{font-size:8.5pt;color:#444}.half{width:auto;min-width:40%}
+.fig{margin:6px 0 10px;break-inside:avoid}.fig svg{max-width:100%;height:auto}
+@media screen{body{margin:16px 20px}}
+</style></head><body>
+${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<h1>${e(doc.title)}</h1>${doc.system ? `<p><i>${e(doc.system)}</i></p>` : ''}
+<table class="stamp"><tbody>${stamp(doc, info).map(([k, v]) => `<tr><td>${e(k)}</td><td>${e(v)}</td></tr>`).join('')}</tbody></table>
+<h2>1 Scope and method</h2>${doc.scope ? `<p>${e(doc.scope)}</p>` : ''}${doc.sources ? `<p><b>Sources:</b> ${e(doc.sources)}</p>` : ''}<p>${e(METHOD)}</p>
+<h2>2 Hierarchical task analysis</h2>${info.figure ? `<div class="fig">${info.figure}</div>` : ''}<div class="hta">${walk(doc).map(w => `<div style="margin-left:${w.depth * 18}px"><b>${w.num}</b> ${w.depth ? e(w.task.name) : `<b>${e(w.task.name)}</b>`}${w.task.actor ? ` <span class="ac">[${e(w.task.actor)}]</span>` : ''}${w.task.plan ? `<div class="plan" style="margin-left:18px">Plan ${w.num}${w.task.planType ? ` (${e(planTypeName(w.task.planType).toLowerCase())})` : ''}: ${e(w.task.plan)}</div>` : ''}</div>`).join('')}</div>
+<h2>3 Tabular HTA</h2>${t(T)}
+<h2>4 Summary</h2><p>${S.tasks} tasks to ${S.depth} level${S.depth === 1 ? '' : 's'}, of which ${S.bottom} are bottom-level. ${S.planned} of ${S.parents} tasks with subtasks have a plan.${S.timed ? ` ${S.timed} bottom-level tasks are timed, ${S.time} s in all (a sum, not a timeline: plans may run tasks together or repeat them).` : ''}</p>
+${act.length > 1 || (act[0] && act[0][0] !== '—') ? t([['Actor', 'Bottom-level tasks', 'Timed', 'Time (s)'], ...act.map(([k, v]) => [k === '—' ? 'Not assigned' : k, v.tasks, v.timed, v.time])], 'half') : ''}
+${S.pxcHigh.length ? `<h3>High P x C tasks</h3>${t([['Step', 'Task'], ...S.pxcHigh.map(x => [x.num, x.task])], 'half')}` : ''}
+<h3>Key</h3>${PLAN_ORDER.map(k => `<p><b>${PLAN_TYPES[k].name}:</b> ${e(PLAN_TYPES[k].hint)}</p>`).join('')}<p><b>P x C:</b> ${e(PXC.rule)}</p>
+<h3>References</h3>${REFERENCES.map(r => `<p>${e(r)}</p>`).join('')}
+${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${e(stampLine(doc, info))}</p></body></html>`;
+  }
+
+  /* The HTA as SysML v2 textual notation: one action a task, nested as in the HTA, its plan, actor and equipment as doc
+     comments, and links to Workspace Visualiser as HFE::WorkspaceLink metadata, so the SysML v2 Editor can show them in 3D. */
+  function sysml(doc) {
+    const q = s => "'" + str(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+    const c = s => str(s).replace(/\*\//g, '* /');
+    const out = [`package ${q('HTA ' + (doc.title || 'task analysis'))} {`, `  doc /* ${c(`Hierarchical task analysis from HFE Lab. Inputs sha256 ${inputsHash(doc)}.`)} */`];
+    const all = walk(doc);
+    const go = (w, pad) => {
+      const t = w.task, kids = all.filter(x => x.parent === t);
+      out.push(`${pad}action ${q(w.num + ' ' + t.name)} {`);
+      if (t.links.ws) out.push(`${pad}  @HFE::WorkspaceLink { ${['env', 'role', 'node'].filter(k => t.links.ws[k]).map(k => `${k} = "${t.links.ws[k].replace(/"/g, '')}";`).join(' ')} }`);
+      const lines = [];
+      if (t.plan) lines.push(`Plan ${w.num}${t.planType ? ` (${planTypeName(t.planType).toLowerCase()})` : ''}: ${t.plan}`);
+      if (t.actor) lines.push(`Actor: ${t.actor}`);
+      if (t.equipment) lines.push(`Equipment: ${t.equipment}`);
+      if (t.time) lines.push(`Time: ${t.time} s`);
+      if (t.links.sysml) lines.push(`Traces to ${t.links.sysml}`);
+      if (lines.length) out.push(`${pad}  doc /* ${c(lines.join('\n' + pad + '     '))} */`);
+      kids.forEach(k => go(k, pad + '  '));
+      out.push(`${pad}}`);
+    };
+    go(all[0], '  ');
+    out.push('}');
+    return out.join('\n') + '\n';
+  }
+
+  /* ---------------- other tools: hand an HTA over, take one back, refresh an analysis from it ----------------
+     A task keeps its id across tools, so an analysis keyed to task ids (SHERPA's errors) survives edits to the HTA. */
+  const META = ['title', 'system', 'analyst', 'date', 'marking', 'scope'];
+  // the HTA's tasks as plain objects for another tool's document: id, name, plan, notes, links, and its own attributes as `attrs`
+  function exportTasks(t) {
+    const o = { id: t.id, name: t.name, plan: t.plan, notes: t.notes, links: JSON.parse(JSON.stringify(t.links || {})), children: t.children.map(exportTasks) };
+    const a = attrsOf(t); if (Object.keys(a).length) o.attrs = a;
+    return o;
+  }
+  /* A new analysis for another tool (format and version given), from an HTA: its details and tasks, and where it came from. */
+  function handOver(doc, format, version) {
+    const o = { format, version }; for (const k of META) o[k] = doc[k];
+    o.review = { status: 'Draft', reviewer: '' };
+    o.source = { format: FORMAT, title: doc.title, inputsHash: inputsHash(doc) };
+    o.hta = exportTasks(doc.hta);
+    if (doc.lastId) o.lastId = doc.lastId;
+    return o;
+  }
+  /* An HTA document from any tool's document whose tasks are { id, name, plan, notes, links, attrs, children }. */
+  function takeBack(other) {
+    if (other && other.format === FORMAT) return normalise(other);
+    const o = { format: FORMAT, version: VERSION }; for (const k of META) o[k] = other[k];
+    const task = t => Object.assign({ id: t.id, name: t.name, plan: t.plan, notes: t.notes, links: t.links, children: (t.children || []).map(task) }, t.attrs || {});
+    o.hta = task(other.hta);
+    if (other.lastId) o.lastId = other.lastId;
+    return normalise(o);
+  }
+  /* Replace the tasks of an analysis (another tool's normalised document) with an HTA's, keeping what the analysis
+     recorded on each task whose id is still there (`keep` names those fields, such as SHERPA's type, errors and
+     noCredible). Returns { doc, kept, added, dropped: [{ num, name, recorded }] }: dropped lists the analysed tasks the
+     HTA no longer has. `make` makes an empty task of that tool. */
+  function refresh(analysis, hta, keep, make) {
+    const old = new Map(walk(analysis).map(w => [w.task.id, w])), seen = new Set();
+    let kept = 0, added = 0;
+    const task = h => {
+      const t = make(h.id, h.name), o = old.get(h.id);
+      t.plan = h.plan; t.notes = h.notes; t.links = JSON.parse(JSON.stringify(h.links || {}));
+      const a = attrsOf(h); if (Object.keys(a).length) t.attrs = a;
+      if (o) { kept++; seen.add(h.id); for (const k of keep) t[k] = JSON.parse(JSON.stringify(o.task[k])); } else added++;
+      t.children = h.children.map(task);
+      return t;
+    };
+    const doc = JSON.parse(JSON.stringify(analysis));
+    doc.hta = task(hta.hta);
+    doc.source = { format: FORMAT, title: hta.title, inputsHash: inputsHash(hta) };
+    const recorded = t => keep.some(k => Array.isArray(t[k]) ? t[k].length : !!t[k]);
+    const dropped = [...old.values()].filter(w => !seen.has(w.task.id) && recorded(w.task)).map(w => ({ num: w.num, name: w.task.name, recorded: keep.filter(k => Array.isArray(w.task[k]) ? w.task[k].length : !!w.task[k]) }));
+    return { doc, kept, added, dropped };
+  }
+
+  /* ---------------- example: an RPAS ground control station, responding to a lost datalink ----------------
+     The task SHERPA's example analyses, with the same task ids, so the two open side by side. A generic task, made up for
+     the example from public descriptions of remotely piloted aircraft operation; its times and ratings are illustrative. */
+  function example() {
+    const ws = node => ({ env: 'gcs-container', role: 'pilot', node });
+    const T = (id, name, o = {}) => Object.assign({ id, name }, o);
+    return normalise({
+      format: FORMAT, version: VERSION, title: 'Respond to a lost datalink', system: 'RPAS ground control station, pilot position (generic example)',
+      analyst: '', date: '', marking: '', review: { status: 'Draft', reviewer: '' },
+      scope: 'The pilot\'s response from the datalink lost alert to the link being restored or the aircraft confirmed on its lost-link route, as a basis for error analysis (SHERPA) and for the layout of the add-on datalink display. An illustrative example.',
+      sources: 'Illustrative: public descriptions of remotely piloted aircraft operation. A real analysis would cite procedures, walk-throughs and interviews with crews.',
+      hta: T('t0', 'Respond to a lost datalink', { plan: 'Do 1, then 2. If the link is not back within 30 s do 3 and 4 together; when the link returns do 5.', planType: 'branching', children: [
+        T('t1', 'Detect the lost link', { plan: 'Do 1.1 then 1.2.', planType: 'linear', children: [
+          T('t2', 'Notice the DATALINK LOST alert on the add-on datalink display', { actor: 'Pilot', equipment: 'Add-on datalink display', time: '3', pxc: { p: 'H', c: 'H' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 'lost' }, sysml: 'GcsOperatorStation::gcs::pilotConsole::statusRight' }, notes: 'Not broken down further although P x C is high: it is a single check, and the remedy is in the design (the display is outboard of the primary displays). SHERPA analyses it.' }),
+          T('t3', 'Acknowledge the alert', { actor: 'Pilot', equipment: 'Add-on datalink display (touch)', time: '2', pxc: { p: 'L', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 'lost' } } })] }),
+        T('t4', 'Diagnose the link loss', { plan: 'Do 2.1 and 2.2 in any order, then 2.3 if the line-of-sight link is lost.', planType: 'branching', children: [
+          T('t5', 'Read link quality and which links are up', { actor: 'Pilot', equipment: 'Add-on datalink display', time: '5', pxc: { p: 'H', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 'q' } } }),
+          T('t6', 'Check the aircraft is flying its lost-link route', { actor: 'Pilot', equipment: 'Tactical map display', time: '10', pxc: { p: 'L', c: 'H' }, links: { ws: ws('ws.scr.0'), hmi: { screen: 'map' } } }),
+          T('t7', 'Select the backup satellite link', { actor: 'Pilot', equipment: 'Add-on datalink display (touch)', time: '4', pxc: { p: 'H', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 't1' } } })] }),
+        T('t8', 'Tell the crew and air traffic control', { plan: 'Do 3.1 then 3.2.', planType: 'linear', children: [
+          T('t9', 'Tell the sensor operator', { actor: 'Pilot', equipment: 'Intercom', time: '5', pxc: { p: 'L', c: 'L' } }),
+          T('t10', 'Report the lost link to air traffic control', { actor: 'Pilot', equipment: 'Radio or telephone to ATC', time: '30', pxc: { p: 'L', c: 'H' } })] }),
+        T('t11', 'Restore the link', { plan: 'Do 4.1 then 4.2.', planType: 'linear', children: [
+          T('t12', 'Switch SATCOM on', { actor: 'Pilot', equipment: 'Add-on datalink display (touch)', time: '4', pxc: { p: 'L', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 't1' } } }),
+          T('t13', 'Confirm the link is restored', { actor: 'Pilot', equipment: 'Add-on datalink display', time: '5', pxc: { p: 'L', c: 'L' }, links: { ws: ws('ws.scr.3'), hmi: { screen: 'link', widget: 'l1' } } })] }),
+        T('t14', 'Resume the mission', { plan: 'Do 5.1, then 5.2.', planType: 'linear', children: [
+          T('t15', 'Check aircraft state after the link returns', { actor: 'Pilot', equipment: 'Primary flight display', time: '10', pxc: { p: 'L', c: 'L' } }),
+          T('t16', 'Cancel the lost-link route', { actor: 'Pilot', equipment: 'Tactical map display', time: '5', pxc: { p: 'L', c: 'H' } })] })] })
+    });
+  }
+
+  return { FORMAT, VERSION, PLAN_TYPES, PLAN_ORDER, PXC, REVIEW, REFERENCES, METHOD, ATTRS,
+    newDoc, newTask, normalise, normLinks, normAttrs, walk, find, numOf, isBottom, nextId, addChild, addSibling, remove, indent, outdent, move,
+    canMoveTo, moveTo, numbers, renumber, parseOutline, outline, validate, summary, inputsHash, stamp, stampLine, table, csv, xlsx, docx,
+    reportHtml, sysml, linkText, exportTasks, handOver, takeBack, refresh, example };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HTA;
+
+/* ---------------- Distributed Systems Language (DWL-01 to DWL-11) ----------------
    Shared by the Distributed Systems Modeller (apps/dwl/); no DOM, unit-tested in Node by tests/dwl.test.js. Uses
    core/evidence.js for the inputs hash, core/office.js for Word and Excel and core/sysml.js to read SysML v2 text back
    (inlined before this file by tools/build.py, or required in Node).
@@ -2044,6 +2556,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SYSML;
    within: [configuration ids; empty means all], req, basis, notes }. Element ids are kept when a design is duplicated, so
    two designs in one file compare by id; two analysts' files compare by name.
 
+   Links to the other tools (DWL-11) are kept only once made, so a model without them has the fields above and no more:
+     doc.sources: [{ id, format, title, inputsHash, items: [{ id, label, group }] }]   an HTA, HMI prototype or panel file,
+       with the names of its bottom-level tasks, widgets or controls so links can be picked and checked without the file
+     work.task: { src, id, num, name, time }   the HTA task it comes from, by task id (ids are never reused in an HTA)
+     informs.shown: [{ src, id }]   the widgets ('screen/widget') or panel controls that present the knowledge
+
    How holding is worked out, for one configuration and a set of lost elements (holds):
      1. a system holds its own state; an agent that sends something nobody tells it, and that has no other source,
         is taken as its origin (reported by validate)
@@ -2058,6 +2576,7 @@ const HFE_DWL = (() => {
   const FORMAT = 'hfe-lab/dsys', OLD_FORMAT = 'hfe-lab/dwl', VERSION = 1;   // the first day's name, still opened
   const EV = typeof HFE_EVIDENCE !== 'undefined' ? HFE_EVIDENCE : (typeof require === 'function' ? require('./evidence.js') : null);
   const OF = typeof HFE_OFFICE !== 'undefined' ? HFE_OFFICE : (typeof require === 'function' ? require('./office.js') : null);
+  const HTA = typeof HFE_HTA !== 'undefined' ? HFE_HTA : (typeof require === 'function' ? require('./hta.js') : null);
   const SY = typeof HFE_SYSML !== 'undefined' ? HFE_SYSML : (typeof require === 'function' ? require('./sysml.js') : null);
 
   /* ---------------- vocabulary ---------------- */
@@ -2137,6 +2656,7 @@ const HFE_DWL = (() => {
     const kind = KINDS[e.kind] ? e.kind : 'person', o = { id: str(e.id || id), kind, name: str(e.name), notes: str(e.notes) };
     if (KINDS[kind].drawn) { o.x = numOr(e.x) || 0; o.y = numOr(e.y) || 0; }
     for (const [k, , t] of KINDS[kind].fields) o[k] = field(e[k], t);
+    if (kind === 'work' && e.task && e.task.id) { o.task = {}; for (const k of ['src', 'id', 'num', 'name', 'time']) o.task[k] = str(e.task[k]); }
     return o;
   }
   const DEFAULTS = { performs: { role: 'performs' }, authority: { right: 'decides' }, needs: { essential: true }, commands: { span: 'each' } };
@@ -2147,6 +2667,7 @@ const HFE_DWL = (() => {
     for (const [k, , t] of RELS[type].fields) o[k] = field(r[k] === undefined || (isVocab(t) && !r[k]) ? d[k] : r[k], t);
     o.within = RELS[type].everywhere ? [] : (Array.isArray(r.within) ? r.within.map(str) : r.within ? [str(r.within)] : []);
     o.req = str(r.req); o.basis = BASES[r.basis] ? r.basis : ''; o.notes = str(r.notes);
+    if (type === 'informs' && Array.isArray(r.shown)) { const l = r.shown.filter(x => x && x.src && x.id).map(x => ({ src: str(x.src), id: str(x.id) })); if (l.length) o.shown = l; }
     return o;
   }
   function normDesign(d, i) {
@@ -2167,6 +2688,8 @@ const HFE_DWL = (() => {
     for (const k of ['system', 'analyst', 'date', 'marking', 'scope']) if (j[k] != null) d[k] = str(j[k]);
     if (j.review) d.review = { status: REVIEW.includes(j.review.status) ? j.review.status : 'Draft', reviewer: str(j.review.reviewer) };
     const ul = numOr((j.settings || {}).utilLimit); d.settings = { utilLimit: ul > 0 ? Math.min(100, ul) : 70 };
+    const src = (Array.isArray(j.sources) ? j.sources : []).filter(x => x && SOURCES[x.format] && x.id);
+    if (src.length) d.sources = src.map(x => ({ id: str(x.id), format: x.format, title: str(x.title), inputsHash: str(x.inputsHash), items: (Array.isArray(x.items) ? x.items : []).map(i => ({ id: str(i.id), label: str(i.label), group: str(i.group) })) }));
     if (Array.isArray(j.designs) && j.designs.length) d.designs = j.designs.map(normDesign);
     const top = (l, p) => l.reduce((m, x) => { const r = new RegExp('^' + p + '(\\d+)$').exec(x.id); return r ? Math.max(m, +r[1]) : m; }, 0), li = j.lastId || {};
     const all = k => d.designs.flatMap(x => x[k]);
@@ -2208,6 +2731,98 @@ const HFE_DWL = (() => {
       default: return `${n('from')} gives way to ${n('to')}`;
     }
   }
+
+  /* ---------------- links to the HTA, the HMI Builder and the Panel Builder (DWL-11) ----------------
+     Work can come from the HTA's tasks and stays keyed to them; what a display or panel presents is linked on the Informs
+     relationship, which says both the item and the channel. Opening the file again refreshes the names and shows which links
+     no longer point at anything. Nothing here changes a finding: the needs and who holds what are still the analyst's. */
+  const SOURCES = {
+    'hfe-lab/hta': { name: 'HTA', tool: 'hta', noun: 'task' }, 'hfe-lab/hmi': { name: 'HMI', tool: 'hmi', noun: 'widget' }, 'hfe-lab/panel': { name: 'Panel', tool: 'panel', noun: 'control' }
+  };
+  const PLAIN = ['panel', 'image', 'menu', 'line', 'connector', 'fan', 'vent', 'handle', 'fastener'];   // backgrounds, page menus and fittings present nothing
+  const labelText = w => str(w.label || w.text || w.title || (Array.isArray(w.lines) ? w.lines.filter(Boolean).join(' ') : '') || w.var || '').trim();
+  const itemLabel = w => { const t = labelText(w), k = str(w.type) || 'item'; return t ? `${t} (${k})` : `${k} ${w.id}`; };
+  // what a source file holds that can be linked to
+  function sourceItems(j) {
+    if (j.format === 'hfe-lab/hta') return HTA.walk(j).filter(w => w.depth && HTA.isBottom(w.task)).map(w => ({ id: w.task.id, label: `${w.num} ${w.task.name}`.trim(), group: '' }));
+    if (j.format === 'hfe-lab/hmi') return (j.screens || []).flatMap(s => (s.widgets || []).filter(w => w.id && !PLAIN.includes(w.type)).map(w => ({ id: `${s.id}/${w.id}`, label: itemLabel(w), group: str(s.name || s.id) })));
+    return (j.controls || []).filter(c => c.id && !PLAIN.includes(c.type)).map(c => ({ id: str(c.id), label: itemLabel(c), group: '' }));
+  }
+  // an HMI or panel file saved without its hash: the hash its builder would give it (core/hmi.js and core/panel.js, inputsHash)
+  function designHash(j) { if (!EV) return ''; const o = {}; for (const k of Object.keys(j)) if (!['marking', 'review', 'project', 'inputsHash', 'savedBy'].includes(k)) o[k] = j[k]; return EV.sha256(EV.canonical(o)); }
+  const sourceOf = (doc, id) => (doc.sources || []).find(x => x.id === id) || null;
+  const sourceTitle = j => str(j.format === 'hfe-lab/hta' ? j.title : j.name) || 'Untitled';
+  // the source a file would refresh: the same tool and title
+  const matchSource = (doc, j) => (doc.sources || []).find(x => x.format === j.format && x.title === sourceTitle(j)) || null;
+  /* Adds a file as a source, or refreshes the one it matches (or `into`, when it was renamed). Returns { source, added,
+     renamed: work items brought up to date, gone: links whose task, widget or control is no longer in the file }. */
+  function linkSource(doc, j, into) {
+    if (typeof j === 'string') j = JSON.parse(j);
+    if (!j || !SOURCES[j.format]) throw new Error('That file is not a task analysis, an HMI prototype or a panel from HFE Lab.');
+    if (j.format === 'hfe-lab/hta') { const h = j.inputsHash; j = HTA.normalise(j); j.inputsHash = str(h) || HTA.inputsHash(j); }
+    let s = into ? sourceOf(doc, into) : matchSource(doc, j); const added = !s;
+    if (s && s.format !== j.format) throw new Error(`That is not ${SOURCES[s.format].name === 'Panel' ? 'a panel' : 'an ' + SOURCES[s.format].name} file, so it cannot replace ${s.title}.`);
+    if (!s) { let n = 1; while (sourceOf(doc, 's' + n)) n++; s = { id: 's' + n }; (doc.sources = doc.sources || []).push(s); }
+    Object.assign(s, { format: j.format, title: sourceTitle(j), inputsHash: str(j.inputsHash) || designHash(j), items: sourceItems(j) });
+    const renamed = []; if (j.format === 'hfe-lab/hta') { const T = new Map(HTA.walk(j).map(w => [w.task.id, w])); for (const m of doc.designs) for (const e of m.elements) if (e.task && e.task.src === s.id && T.has(e.task.id)) { if (refreshTask(m, e, T.get(e.task.id))) renamed.push(e.name); } }
+    return { source: s, added, renamed, gone: doc.designs.flatMap(m => brokenLinks(doc, m).filter(b => b.src === s.id)) };
+  }
+  const taskReq = t => 'HTA ' + t.num, taskName = (num, name) => `${num} ${name}`.trim();
+  // brings one work item up to its task: what the analyst has reworded stays
+  function refreshTask(m, e, w) {
+    const o = e.task, n = { src: o.src, id: o.id, num: w.num, name: w.task.name, time: w.task.time }; if (['num', 'name', 'time'].every(k => o[k] === n[k])) return false;
+    if (e.name === taskName(o.num, o.name)) e.name = taskName(n.num, n.name);
+    if (o.time !== n.time && str(e.duration) === o.time) e.duration = numOr(n.time);
+    for (const r of m.rels) if (r.type === 'needs' && r.work === e.id && r.req === taskReq(o)) r.req = taskReq(n);
+    e.task = n; return true;
+  }
+  /* Adds HTA tasks to a design as work: named and timed as in the HTA, performed by its actor (an existing agent of that
+     name, or a new one). `known(name)` gives { name, kind } for a person or system in the shared project, or null. The
+     HTA does not say what each task needs to know or who decides, so neither is made up. Tasks already there are skipped. */
+  function fromHta(doc, m, src, hta, ids, known = () => null) {
+    const have = new Set(m.elements.filter(e => e.task && e.task.src === src.id).map(e => e.task.id)), want = new Set(ids), out = { work: [], agents: [] };
+    const KIND = { person: 'person', team: 'team', system: 'automation', organisation: 'person' };
+    const agent = raw => {
+      const k = known(raw), names = [raw, k && k.name].filter(Boolean).map(norm), hit = ofKind(m, 'person', 'automation', 'team').find(e => names.includes(norm(e.name))); if (hit) return hit;
+      const D = m.elements.filter(e => KINDS[e.kind].drawn), low = D.length ? Math.max(...D.map(e => e.y)) + 340 : 60, x0 = D.length ? Math.min(...D.map(e => e.x)) : 60;
+      const e = addElement(doc, m, { kind: k ? KIND[k.kind] || 'person' : 'person', name: k ? k.name : raw, x: x0 + 400 * (out.agents.length % 3), y: out.agents.length ? out.y + 340 * Math.floor(out.agents.length / 3) : (out.y = low) });
+      out.agents.push(e); return e;
+    };
+    for (const w of HTA.walk(hta)) {
+      const t = w.task; if (!want.has(t.id) || have.has(t.id)) continue;
+      const e = addElement(doc, m, { kind: 'work', name: taskName(w.num, t.name), duration: t.time, notes: [t.equipment && `Equipment: ${t.equipment}.`, t.plan && `Plan: ${t.plan}`, t.notes].filter(Boolean).join(' '), task: { src: src.id, id: t.id, num: w.num, name: t.name, time: t.time } });
+      out.work.push(e); if (t.actor.trim()) addRel(doc, m, { type: 'performs', agent: agent(t.actor.trim()).id, work: e.id });
+    }
+    delete out.y; return out;
+  }
+  // keys work already in the model to a task, keeping its own name and figures
+  function keyWork(doc, e, srcId, id) {
+    const s = sourceOf(doc, srcId), i = s && s.items.find(x => x.id === id); if (!i) throw new Error('That task is not in the linked HTA.');
+    e.task = { src: srcId, id, ...splitTask(i.label), time: '' }; return e.task;
+  }
+  const splitTask = label => { const q = /^([\d.]+) (.*)$/.exec(label) || ['', '', label]; return { num: q[1], name: q[2] }; };
+  // links that no longer point at anything in their source
+  function brokenLinks(doc, m) {
+    const out = [], has = (s, id) => { const x = sourceOf(doc, s); return !!x && x.items.some(i => i.id === id); };
+    for (const e of m.elements) if (e.task && !has(e.task.src, e.task.id)) out.push({ el: e.id, src: e.task.src, id: e.task.id });
+    for (const r of m.rels) for (const l of r.shown || []) if (!has(l.src, l.id)) out.push({ rel: r.id, src: l.src, id: l.id });
+    return out;
+  }
+  function shownText(doc, l) { const s = sourceOf(doc, l.src), i = s && s.items.find(x => x.id === l.id); return !s ? l.id : i ? `${i.group ? i.group + ': ' : ''}${i.label}` : `${l.id}, no longer in ${s.title}`; }
+  // where an item of knowledge is presented: [{ rel, src, id }] over the relationships that carry it
+  const shownFor = (m, k, to) => m.rels.filter(r => r.type === 'informs' && r.what === k && (!to || members(m, r.to).includes(to))).flatMap(r => (r.shown || []).map(l => ({ rel: r.id, ...l })));
+  // how much of each source the design uses: tasks modelled, or widgets and controls that present a linked item
+  function sourceUse(doc, m) {
+    return (doc.sources || []).map(s => {
+      const used = new Set([...m.elements.filter(e => e.task && e.task.src === s.id).map(e => e.task.id), ...m.rels.flatMap(r => (r.shown || []).filter(l => l.src === s.id).map(l => l.id))]);
+      return { source: s, used: s.items.filter(i => used.has(i.id)), unused: s.items.filter(i => !used.has(i.id)), gone: [...used].filter(id => !s.items.some(i => i.id === id)) };
+    });
+  }
+  function removeSource(doc, id) {
+    doc.sources = (doc.sources || []).filter(s => s.id !== id); if (!doc.sources.length) delete doc.sources;
+    for (const m of doc.designs) { for (const e of m.elements) if (e.task && e.task.src === id) delete e.task; for (const r of m.rels) setShown(r, (r.shown || []).filter(l => l.src !== id)); }
+  }
+  function setShown(r, list) { if (list.length) r.shown = list; else delete r.shown; }
 
   /* ---------------- the engine ---------------- */
   const members = (m, id) => { const e = el(m, id); return e && e.kind === 'team' ? m.elements.filter(x => x.team === id && KINDS[x.kind].agent && x.kind !== 'team').map(x => x.id) : [id]; };
@@ -2355,6 +2970,15 @@ const HFE_DWL = (() => {
       }
       if (e.kind === 'team' && !m.elements.some(x => x.team === e.id)) add('warning', `${N(e.id)} has no members.`, { el: e.id });
     }
+    for (const b of brokenLinks(doc, m)) { const s = sourceOf(doc, b.src), what = b.el ? `${N(b.el)}: its task` : `${sentence(m, rel(m, b.rel))}: ${s ? SOURCES[s.format].noun : 'item'} ${b.id}`; add('warning', `${what} is no longer in ${s ? s.title : 'its source file'}.`, b.el ? { el: b.el } : { rel: b.rel }); }
+    for (const e of ofKind(m, 'work')) if (e.task && !m.rels.some(r => r.type === 'needs' && r.work === e.id)) add('info', `${N(e.id)} comes from the HTA and has no knowledge needs stated yet.`, { el: e.id });
+    for (const u of sourceUse(doc, m)) if (u.source.format === 'hfe-lab/hta' && u.unused.length) add('info', `${u.unused.length} of ${u.source.items.length} bottom-level tasks in ${u.source.title} are not in this design: ${u.unused.map(i => i.label.split(' ')[0]).join(', ')}.`);
+    // told something their work does not need: the need may have been left out, and then its loss would not show either
+    const use = (type, a, k) => rels(m, type).some(r => (type === 'informs' ? r.from === a && r.what === k : r.agent === a && m.rels.some(n => n.type === 'needs' && n.work === r.work && n.what === k)));
+    for (const a of ofKind(m, 'person', 'automation')) {
+      const extra = [...new Set(rels(m, 'informs').filter(r => r.to === a.id && !(el(m, r.what) || {}).aboutConfig).map(r => r.what))].filter(k => k && !use('performs', a.id, k) && !use('informs', a.id, k));
+      if (extra.length) add('info', `${N(a.id)} is told ${extra.map(N).join(', ')}, and no work of theirs needs it. A need or a piece of work may be missing.`, { el: a.id });
+    }
     const O = origins(m); for (const q of O) { const [a, k] = q.split('|'), e = el(m, a); if (e && e.kind !== 'system') add('info', `${N(a)} is taken as the origin of ${N(k)}: nobody tells them it and it has no other source.`, { el: a }); }
     const un = rels(m, 'needs').filter(r => !r.req).length, all = rels(m, 'needs').length;
     if (un) add('info', `${un} of ${all} needs have no requirement reference, so findings about them cannot be traced to one.`);
@@ -2400,6 +3024,7 @@ const HFE_DWL = (() => {
     enum def Level { enum perception; enum comprehension; enum projection; }
     enum def Basis { enum assumed; enum estimated; enum measured; }
     metadata def Placed { attribute id : String; attribute x : Real; attribute y : Real; }
+    metadata def Linked { attribute format : String; attribute title : String; attribute hash : String; attribute id : String; attribute label : String; attribute area : String; }
 
     abstract part def Agent;
     part def Person :> Agent;
@@ -2451,6 +3076,7 @@ const HFE_DWL = (() => {
     const seen = new Set(), name = {}; for (const e of m.elements) { let n = e.name.trim() || e.id; if (seen.has(n)) n += ` (${e.id})`; seen.add(n); name[e.id] = n; }
     const ref = id => { const e = el(m, id); return (e && e.team && el(m, e.team) ? q1(name[e.team]) + '.' : '') + q1(name[id] || '?'); };
     const val = (v, t) => t === 'num' ? String(v) : t === 'bool' ? String(!!v) : isVocab(t) ? `${ENUM_NAME.get(t)}::${v}` : q2(v);
+    const linked = (src, id) => { const s = sourceOf(doc, src); if (!s) return ''; const i = s.items.find(x => x.id === id) || {}, f = { format: s.format, title: s.title, hash: s.inputsHash, id, label: i.label, area: i.group }; return `@Linked { ${Object.entries(f).filter(x => x[1]).map(([k, v]) => `${k} = ${q2(v)};`).join(' ')} }`; };
     const L = [], I = '        ';
     const body = (e, ind) => {
       const b = [`@Placed { id = ${q2(e.id)};${e.x != null ? ` x = ${e.x}; y = ${e.y};` : ''} }`];
@@ -2459,6 +3085,7 @@ const HFE_DWL = (() => {
         if (e.kind === 'concern') { if (e[k]) b.push(`attribute :>> ${k === 'by' ? 'raisedBy' : 'regarding'} = ${q2(nm(m, e[k]))};`); continue; }
         if (e[k] !== '' && e[k] != null && e[k] !== false) b.push(`attribute :>> ${k} = ${val(e[k], t)};`);
       }
+      if (e.task) b.push(linked(e.task.src, e.task.id));
       if (e.notes) b.unshift(`doc /* ${e.notes.replace(/\*\//g, '* /')} */`);
       const [kw, T] = SY_KIND[e.kind], kids = e.kind === 'team' ? m.elements.filter(x => x.team === e.id) : [];
       L.push(`${ind}${kw} ${q1(name[e.id])} : ${T} { ${b.join(' ')}${kids.length ? '' : ' }'}`);
@@ -2476,6 +3103,7 @@ const HFE_DWL = (() => {
           if (ty === 'bool') { if (k === 'essential' ? !v : v) b.push(`attribute :>> ${k} = ${!!v};`); } else if (/^el:/.test(ty)) b.push(`ref item :>> ${k} = ${ref(v)};`); else b.push(`attribute :>> ${k} = ${val(v, ty)};`);
         }
         if (r.basis) b.push(`attribute :>> basis = Basis::${r.basis};`); if (r.req) b.push(`attribute :>> tracesTo = ${q2(r.req)};`); if (r.notes) b.push(`attribute :>> note = ${q2(r.notes)};`);
+        for (const l of r.shown || []) b.push(linked(l.src, l.id));
         L.push(`${I}connection ${r.id} : ${SY_REL[t]} connect (${refKeys(r).map(k => ref(r[k])).join(', ')})${b.length ? ` { ${b.join(' ')} }` : ';'}`);
       }
     }
@@ -2498,12 +3126,20 @@ const HFE_DWL = (() => {
     if (host && host.owner && host.owner.doc) doc.scope = host.owner.doc.trim();
     const vals = e => Object.fromEntries(e.children.filter(c => c.value).map(c => [c.name, c.value]));
     const get = (v, t) => !v ? undefined : t === 'num' ? v.num != null ? (/^-/.test(v.text) ? -v.num : v.num) : null : t === 'bool' ? v.text === 'true' : isVocab(t) ? v.text.replace(/^.*::/, '') : v.str != null ? v.str : v.text;
+    // the links to the other tools: the sources come back with the items that were linked, until their files are opened again
+    const links = e => e.meta.filter(x => x.typeRef && x.typeRef.qn === 'DSys::Linked' && SOURCES[x.fields.format] && x.fields.id).map(({ fields: f }) => {
+      doc.sources = doc.sources || []; let s = doc.sources.find(x => x.format === f.format && x.title === str(f.title));
+      if (!s) doc.sources.push(s = { id: 's' + (doc.sources.length + 1), format: f.format, title: str(f.title), inputsHash: str(f.hash), items: [] });
+      if (f.label && !s.items.some(x => x.id === f.id)) s.items.push({ id: f.id, label: f.label, group: str(f.area) });
+      return { src: s.id, id: f.id, label: str(f.label) };
+    });
     es.forEach((e, i) => {
       const P = e.meta.find(x => x.typeRef && x.typeRef.qn === 'DSys::Placed'), f = P ? P.fields : {}, num = v => typeof v === 'string' ? +v.replace(/\s/g, '') : v;
       let k = str(f.id); if (!/^n\d+$/.test(k) || taken.has(k)) k = 'n' + (1000 + i); taken.add(k); id.set(e, k);
       const kind = kindOf[T(e)], v = vals(e), o = { id: k, kind, name: e.name, notes: e.doc ? e.doc.trim() : '', x: f.x != null ? num(f.x) : 60 + (i % 4) * 280, y: f.y != null ? num(f.y) : 60 + Math.floor(i / 4) * 240 };
       for (const [key, , t] of KINDS[kind].fields) if (kind === 'concern') o[key] = get(v[key === 'by' ? 'raisedBy' : 'regarding'], 'text'); else if (key !== 'team') o[key] = get(v[key], t);
       if (e.owner && kindOf[T(e.owner)] === 'team') o.team = e.owner;   // set to its id below
+      if (kind === 'work') { const [l] = links(e); if (l) o.task = { src: l.src, id: l.id, ...splitTask(l.label), time: '' }; }
       m.elements.push(o);
     });
     for (const e of m.elements) {
@@ -2519,6 +3155,7 @@ const HFE_DWL = (() => {
       for (const [k, , t] of RELS[type].fields) if (v[k]) o[k] = /^el:/.test(t) ? find(e, v[k].text) : get(v[k], t);
       if (v.within) o.within = split(v.within.text.replace(/^\(|\)$/g, '')).map(s => find(e, s)).filter(Boolean);
       if (v.tracesTo) o.req = get(v.tracesTo, 'text'); if (v.basis) o.basis = get(v.basis, BASES); if (v.note) o.notes = get(v.note, 'text');
+      if (type === 'informs') o.shown = links(e);
       m.rels.push(o);
     });
     return normalise(doc);
@@ -2542,6 +3179,7 @@ const HFE_DWL = (() => {
     const m = design(doc, info.design), s = summary(m, doc.settings);
     return [['Tool', `${TOOL}, build ${info.build || 'unknown'}`], ['Model', `${doc.title || 'Untitled'}; inputs sha256 ${inputsHash(doc) || 'not computed'}`], ...(EV ? EV.projectRows(doc.project) : []), ['Design', m.name], ['System', doc.system || 'Not recorded'], ['Analyst', doc.analyst || 'Not recorded'], ['Method', METHOD],
       ['Coverage', `${s.people} people, ${s.automation} automated agents, ${s.systems} systems, ${s.channels} channels, ${s.knowledge} items of knowledge, ${s.work} work items, ${s.configs} configurations, ${s.rels} relationships`],
+      ...(doc.sources ? [['Linked files', doc.sources.map(x => `${SOURCES[x.format].name}: ${x.title}${x.inputsHash ? `, inputs ${x.inputsHash.slice(0, 12)}` : ''}`).join('; ')]] : []),
       ['Review status', doc.review.status + (doc.review.reviewer ? `, ${doc.review.reviewer}` : '')], ['Validation status', VALIDATION], ['Protective marking', doc.marking || 'Not set'], ['Generated', when(info)]];
   }
   const stampLine = (doc, info = {}) => `${TOOL} build ${info.build || 'unknown'} · inputs ${(inputsHash(doc) || '—').slice(0, 12)} · ${doc.review.status} · ${when(info).slice(0, 16).replace('T', ' ')} UTC`;
@@ -2565,6 +3203,16 @@ const HFE_DWL = (() => {
     return [['Relationship', 'States', 'Details', 'Configurations', 'Requirement', 'Basis', 'Notes'], ...REL_ORDER.flatMap(t => m.rels.filter(r => r.type === t).map(r => [RELS[t].name, sentence(m, r), RELS[t].fields.map(([k, l, ty]) => [l, show(r[k], ty)]).filter(x => x[1]).map(x => x.join(': ')).join('; '), RELS[t].everywhere ? '' : cfgsOf(m, r), r.req, r.basis ? BASES[r.basis] : '', r.notes]))];
   }
   const elementTable = m => [['Kind', 'Name', 'Details', 'Notes'], ...KIND_ORDER.flatMap(k => ofKind(m, k).map(e => [KINDS[k].name, e.name, KINDS[k].fields.map(([f, l, t]) => [l, e[f] === '' || e[f] == null || e[f] === false ? '' : t === 'bool' ? 'yes' : isVocab(t) ? t[e[f]] : /^el:/.test(t) ? nm(m, e[f]) : str(e[f])]).filter(x => x[1]).map(x => x.join(': ')).join('; '), e.notes]))];
+  // every task, widget and control in the linked files, and what the design uses it for
+  function linkTable(doc, m) {
+    const rows = [['File', 'Task, widget or control', 'Used for']];
+    for (const u of sourceUse(doc, m)) for (const i of [...u.source.items, ...u.gone.map(id => ({ id, label: id, gone: true }))]) {
+      const w = m.elements.filter(e => e.task && e.task.src === u.source.id && e.task.id === i.id).map(e => `Work: ${e.name}`);
+      const k = m.rels.filter(r => (r.shown || []).some(l => l.src === u.source.id && l.id === i.id)).map(r => `${nm(m, r.what)}, to ${nm(m, r.to)}`);
+      rows.push([`${SOURCES[u.source.format].name}: ${u.source.title}`, (i.group ? i.group + ': ' : '') + i.label + (i.gone ? ' (no longer in the file)' : ''), [...new Set([...w, ...k])].join('; ') || 'Nothing in this design']);
+    }
+    return rows;
+  }
   function findingTable(m, opt) { return [['Rating', 'Check', 'Configuration', 'Finding', 'Requirement', 'Concept'], ...findings(m, opt).map(f => [SEV[f.sev], CHECKS[f.check].name, f.cfg ? nm(m, f.cfg) : 'All', f.text, f.req || 'None given', CHECKS[f.check].concept])]; }
   function lossTable(m) { return [['Configuration', 'Element lost', 'Needs lost', 'What goes'], ...configs(m).flatMap(c => losses(m, c).map(l => [cfgName(m, c), l.name, String(l.gaps.length), l.gaps.map(g => `${nm(m, g.agent)}: ${nm(m, g.what)} for ${nm(m, g.work)}`).join('; ')]))]; }
   function utilTable(m) { return [['Person', ...configs(m).map(c => cfgName(m, c))], ...ofKind(m, 'person').map(p => [p.name, ...configs(m).map(c => { const u = utilisation(m, c)[p.id]; return u == null ? 'No timed work' : Math.round(u) + '%'; })])]; }
@@ -2591,6 +3239,7 @@ const HFE_DWL = (() => {
       ...configs(m).map((c, i) => ({ name: sheet(`Authority ${i + 1} ${c ? nm(m, c) : ''}`.trim()), data: authorityTable(m, c), widths: [28, ...cn] })),
       { name: 'Losses', data: lossTable(m), widths: [26, 24, 10, 110] }, { name: 'Utilisation', data: utilTable(m), widths: [26, ...configs(m).map(() => 24)] },
       { name: 'Elements', data: elementTable(m), widths: [18, 28, 60, 40] }, { name: 'Relationships', data: relTable(m), widths: [14, 70, 50, 26, 18, 12, 30] },
+      ...(doc.sources ? [{ name: 'Links', data: linkTable(doc, m), widths: [44, 60, 70] }] : []),
       { name: 'Evidence', data: [['Item', 'Value'], ...stamp(doc, info), ['', ''], ...checkTable().slice(1).map(r => [r[0], `${r[1]} ${r[2]}. ${r[3]}`]), ['', ''], ...REFERENCES.map((r, i) => [String(i + 1), r])], widths: [24, 120] }] });
   }
   // the report's sections, once, for Word and the web page
@@ -2606,7 +3255,9 @@ const HFE_DWL = (() => {
     const o = doc.designs.filter(d => d.id !== m.id);
     o.forEach((d, i) => { const C = compare(m, d, 'id', doc.settings); S.push({ h: `8.${i + 1} Compared with ${d.name}`, ps: [`${C.findings.onlyA.length} findings are in ${m.name} only, ${C.findings.onlyB.length} in ${d.name} only, and ${C.findings.both} in both.`], t: [['Finding', 'In'], ...C.findings.onlyA.map(x => [x, m.name]), ...C.findings.onlyB.map(x => [x, d.name])], w: [12100, 3000] }); });
     S.push({ h: 'Annex A Needs', ps: [], t: needsTable(m), w: [2100, 2100, 1100, 1100, 1300, 900, 2000, 1500, 1000, 2000] }); S.push({ h: 'Annex B Elements', ps: [], t: elementTable(m), w: [2000, 3300, 6000, 3800] }); S.push({ h: 'Annex C Relationships', ps: [], t: relTable(m), w: [1400, 4700, 3600, 1800, 1200, 1000, 1400] });
-    S.push({ h: 'Annex D Checks and their sources', ps: [], t: checkTable(), w: [2200, 4800, 3300, 4800] }); S.push({ h: 'References', ps: REFERENCES });
+    S.push({ h: 'Annex D Checks and their sources', ps: [], t: checkTable(), w: [2200, 4800, 3300, 4800] });
+    if (doc.sources) S.push({ h: 'Annex E Links to the task analysis, displays and panels', ps: ['Work comes from the tasks; displays and panels present the knowledge. An item used for nothing here is not wrong: it may serve another task.'], t: linkTable(doc, m), w: [3600, 5500, 6000] });
+    S.push({ h: 'References', ps: REFERENCES });
     return S;
   }
   function docx(doc, info = {}) {
@@ -2780,6 +3431,7 @@ ${doc.marking ? `<p class="mark">${X(doc.marking)}</p>` : ''}<p class="small">${
 
   return { FORMAT, VERSION, KINDS, KIND_ORDER, RELS, REL_ORDER, SPANS, RIGHTS, ROLES, LEVELS, BASES, REVIEW, CHECKS, REFERENCES, METHOD, VALIDATION, KEYTEXT, LIBRARY, MARK, SEV,
     newDoc, normalise, normElement, normRel, design, el, rel, ofKind, nm, addElement, addRel, removeElement, duplicateDesign, sentence, isVocab, secs,
+    SOURCES, linkSource, matchSource, sourceOf, sourceItems, sourceUse, removeSource, setShown, brokenLinks, shownText, shownFor, fromHta, keyWork, linkTable,
     rels, configs, cfgName, members, origins, holds, gaps, units, utilisation, losses, findings, validate, compare, toSysml, fromSysml,
     inputsHash, stamp, stampLine, summary, headline, holdTable, needsTable, authorityTable, relTable, elementTable, findingTable, lossTable, utilTable, checkTable, agreeTable, csv, csvOf, xlsx, docx, reportHtml, cards, bounds, svg, build, example };
 })();
@@ -2879,7 +3531,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '715bb2417936', K = HFE_DWL;
+const BUILD = '31aa9bb3d5dd', K = HFE_DWL, H = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
@@ -2913,7 +3565,7 @@ function restore(json) { A.doc = K.normalise(json); changed(); }
 $('#undo').onclick = () => { if (!A.undo.length) return; A.redo.push(JSON.stringify(A.doc)); restore(A.undo.pop()); };
 $('#redo').onclick = () => { if (!A.redo.length) return; A.undo.push(JSON.stringify(A.doc)); restore(A.redo.pop()); };
 function setDoc(d, name) {
-  A.doc = K.normalise(d); { const pn = HFE_PROJECT_UI.opened(A.doc.project); if (pn) setTimeout(() => toast(pn), 60); } A.fname = name || A.fname; A.undo = []; A.redo = []; A.des = ''; A.lost = A.trace = A.against = ''; A.other = null; A.add = null; A.sel = {}; A.vb = null; changed(); fit();
+  HTAS.clear(); A.doc = K.normalise(d); { const pn = HFE_PROJECT_UI.opened(A.doc.project); if (pn) setTimeout(() => toast(pn), 60); } A.fname = name || A.fname; A.undo = []; A.redo = []; A.des = ''; A.lost = A.trace = A.against = ''; A.other = null; A.add = null; A.sel = {}; A.vb = null; changed(); fit();
 }
 let saveT = 0;
 /* After a change: refresh every panel except the one being typed in, so the caret stays, and keep the draft. */
@@ -3038,19 +3690,39 @@ function renderSel() {
     P.innerHTML = `<p style="margin:0 0 4px"><b>${esc(K.sentence(m, r))}</b></p><p class="muted" style="margin:0 0 10px">${esc(K.RELS[r.type].hint)}</p>
       <div class="form">${ends(r)}${K.RELS[r.type].fields.map(f => input(r, f)).join('')}</div>
       ${K.RELS[r.type].everywhere || !K.ofKind(m, 'config').length ? '' : `<h4>Holds in</h4><div class="cks">${K.ofKind(m, 'config').map(c => `<label><input type="checkbox" data-within="${c.id}"${!r.within.length || r.within.includes(c.id) ? ' checked' : ''}> ${esc(c.name || '(unnamed)')}</label>`).join('')}</div>`}
+      ${r.type === 'informs' ? shownBox(r) : ''}
       <h4>Evidence</h4><div class="form"><label for="f-req">Requirement</label><input id="f-req" data-k="req" value="${esc(r.req)}" placeholder="Its reference, so findings trace to it"><label for="f-basis">Basis</label><select id="f-basis" data-k="basis">${Object.entries(K.BASES).map(([a, b]) => `<option value="${a}"${a === r.basis ? ' selected' : ''}>${b}</option>`).join('')}</select><label for="f-notes">Notes</label><textarea id="f-notes" data-k="notes" rows="2">${esc(r.notes)}</textarea></div>
       <div class="row"><button class="btn danger" data-act="del-rel">Delete the relationship</button></div>`;
     autoSize(P); return;
   }
   if (!e) { P.innerHTML = '<p class="muted">Select an element or a line on the picture, or an element in the list.</p><p class="muted">Double-click the background to add a person. Drag a channel’s label to bend its line. A line can carry several relationships: click it again for the next.</p>'; return; }
   const Q = K.KINDS[e.kind], mine = m.rels.filter(x => [...K.RELS[x.type].ends.map(z => x[z[0]]), ...x.within, x.corroboration].includes(e.id)), can = K.REL_ORDER.filter(t => K.RELS[t].ends.some(z => z[2].split(',').includes(e.kind)));
-  P.innerHTML = `<p class="muted" style="margin:0 0 8px">${Q.name}. ${esc(Q.hint)}</p><div class="form"><label for="e-name">Name</label><input id="e-name" data-k="name" value="${esc(e.name)}">${Q.fields.map(f => input(e, f)).join('')}<label for="e-notes">Notes</label><textarea id="e-notes" data-k="notes" rows="2" placeholder="Its source, and anything a reviewer needs">${esc(e.notes)}</textarea></div>
+  P.innerHTML = `<p class="muted" style="margin:0 0 8px">${Q.name}. ${esc(Q.hint)}</p><div class="form"><label for="e-name">Name</label><input id="e-name" data-k="name" value="${esc(e.name)}"${ACTOR.includes(e.kind) ? ` list="${HFE_PROJECT_UI.actorList('dl-actors')}"` : ''}>${Q.fields.map(f => input(e, f)).join('')}<label for="e-notes">Notes</label><textarea id="e-notes" data-k="notes" rows="2" placeholder="Its source, and anything a reviewer needs">${esc(e.notes)}</textarea></div>
     <div id="el-more">${elMore(e, mine)}</div>${can.length ? `<div class="add">${addForm(e, can)}</div>` : ''}`;
   autoSize(P);
 }
+const ACTOR = ['person', 'automation', 'team', 'system'];   // kinds the shared project's people and systems cover
+// what presents the knowledge on this relationship: widgets and controls from the linked HMI and panel files
+function shownBox(r) {
+  const S = (A.doc.sources || []).filter(s => s.format !== H.FORMAT), L = r.shown || [];
+  if (!S.length) return '<h4>Shown on</h4><button class="mini" data-act="links">Link an HMI or panel file…</button>';
+  const groups = S.flatMap(s => [...new Set(s.items.map(i => i.group))].map(g => [s, g])), gone = l => !(K.sourceOf(A.doc, l.src) || { items: [] }).items.some(i => i.id === l.id);
+  return `<h4>Shown on</h4>${L.map((l, i) => `<div class="shl${gone(l) ? ' gone' : ''}"><span>${esc(K.shownText(A.doc, l))}</span><button class="mini" data-unshow="${i}" aria-label="Remove ${esc(K.shownText(A.doc, l))}">×</button></div>`).join('')}
+    <select id="add-shown" class="pick" aria-label="Add a widget or control"><option value="">Add a widget or control…</option>${groups.map(([s, g]) => `<optgroup label="${esc(g ? `${g}, ${s.title}` : s.title)}">${s.items.filter(i => i.group === g && !L.some(l => l.src === s.id && l.id === i.id)).map(i => `<option value="${esc(s.id + '|' + i.id)}">${esc(i.label)}</option>`).join('')}</optgroup>`).join('')}</select>`;
+}
+function linkBox(e) {
+  if (e.task) { const s = K.sourceOf(A.doc, e.task.src); return `<h4>HTA task</h4><div class="shl"><span>${esc(`${e.task.num} ${e.task.name}`.trim())}<small class="muted" style="display:block">${esc(s ? s.title : '')}</small></span><button class="mini" data-act="untask" title="Keep the work and break its link to the HTA">Unlink</button></div>`; }
+  if (e.kind === 'work') {
+    const S = (A.doc.sources || []).filter(s => s.format === H.FORMAT), have = new Set(M().elements.filter(x => x.task).map(x => x.task.src + '|' + x.task.id));
+    return S.length ? `<h4>HTA task</h4><select id="add-task" class="pick" aria-label="The HTA task this work is"><option value="">Not linked</option>${S.map(s => `<optgroup label="${esc(s.title)}">${s.items.filter(i => !have.has(s.id + '|' + i.id)).map(i => `<option value="${esc(s.id + '|' + i.id)}">${esc(i.label)}</option>`).join('')}</optgroup>`).join('')}</select>` : '';
+  }
+  if (e.kind !== 'knowledge') return '';
+  const by = new Map(); for (const l of K.shownFor(M(), e.id)) { const t = K.shownText(A.doc, l), n = K.nm(M(), K.rel(M(), l.rel).to); if (!by.has(t)) by.set(t, { rel: l.rel, to: new Set() }); by.get(t).to.add(n); }
+  return by.size ? `<h4>Shown on</h4>${[...by].map(([t, x]) => `<button class="rl" data-r="${x.rel}">${esc(t)}<small>to ${esc([...x.to].join(', '))}</small></button>`).join('')}` : '';
+}
 function elMore(e, mine) {
   const F = FINDS.filter(f => f.els.includes(e.id)), by = K.REL_ORDER.map(t => [t, mine.filter(r => r.type === t)]).filter(x => x[1].length);
-  return `${F.length ? `<h4>Findings</h4><div class="fl">${F.map(f => `<button data-f="${FINDS.indexOf(f)}"><span class="sev ${f.sev}">${K.SEV[f.sev]}</span><span>${f.cfg ? esc(K.nm(M(), f.cfg)) + ': ' : ''}${esc(f.text)}</span></button>`).join('')}</div>` : ''}
+  return `${F.length ? `<h4>Findings</h4><div class="fl">${F.map(f => `<button data-f="${FINDS.indexOf(f)}"><span class="sev ${f.sev}">${K.SEV[f.sev]}</span><span>${f.cfg ? esc(K.nm(M(), f.cfg)) + ': ' : ''}${esc(f.text)}</span></button>`).join('')}</div>` : ''}${linkBox(e)}
     ${by.map(([t, rs]) => `<h4>${K.RELS[t].name}</h4>${rs.map(r => `<button class="rl" data-r="${r.id}">${esc(K.sentence(M(), r))}${r.within.length ? `<small>${esc(relWhere(r))}</small>` : ''}</button>`).join('')}`).join('')}`;
 }
 function addForm(e, can) {
@@ -3058,6 +3730,8 @@ function addForm(e, can) {
   return `<h4 style="margin:0 0 6px">New: ${K.RELS[A.add.type].name.toLowerCase()}</h4><div class="form">${ends(A.add)}</div>${K.ofKind(M(), 'config').length > 1 && !K.RELS[A.add.type].everywhere ? `<label class="muted" style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="add-only"${A.add.only ? ' checked' : ''}> only in ${esc(K.cfgName(M(), A.cfg))}</label>` : ''}<div class="row"><button class="btn primary" data-act="add-rel">Add</button><button class="btn" data-act="add-no">Cancel</button></div>`;
 }
 const PS = $('#p-sel');
+// a need of work that came from the HTA traces to its task until the analyst gives a requirement
+const taskRef = o => { const w = o.type === 'needs' && K.el(M(), o.work); return w && w.task && w.task.num ? 'HTA ' + w.task.num : ''; };
 PS.addEventListener('input', ev => {
   const t = ev.target, o = curRel() || curEl(); if (!o || !t.dataset.k || t.tagName === 'SELECT' || t.type === 'checkbox') return;
   snap(); o[t.dataset.k] = 'num' in t.dataset ? (t.value === '' || !isFinite(+t.value) ? null : +t.value) : t.value; changed('sel');
@@ -3067,6 +3741,8 @@ PS.addEventListener('input', ev => {
 PS.addEventListener('change', ev => {
   const t = ev.target, r = curRel(), e = curEl();
   if (t.id === 'add-type') { A.add = { type: t.value, only: false }; const z = K.RELS[t.value].ends.find(x => x[2].split(',').includes(e.kind)); A.add[z[0]] = e.id; renderSel(); const f = $('.add select'); if (f) f.focus(); return; }
+  if (t.id === 'add-task') { const i = t.value.indexOf('|'); snap(true); K.keyWork(A.doc, e, t.value.slice(0, i), t.value.slice(i + 1)); changed(); return; }
+  if (t.id === 'add-shown') { if (!t.value) return; const i = t.value.indexOf('|'); snap(true); K.setShown(r, [...(r.shown || []), { src: t.value.slice(0, i), id: t.value.slice(i + 1) }]); changed(); const f = $('#add-shown'); if (f) f.focus(); return; }
   if (t.id === 'add-only') { A.add.only = t.checked; return; }
   if (t.dataset.end) { if (A.add) { A.add[t.dataset.end] = t.value; return; } if (t.value) { snap(true); r[t.dataset.end] = t.value; } changed(); return; }
   if (t.dataset.within) {
@@ -3077,14 +3753,17 @@ PS.addEventListener('change', ev => {
   if (t.dataset.k && (t.tagName === 'SELECT' || t.type === 'checkbox')) { snap(true); (r || e)[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; changed(); }
 });
 PS.addEventListener('click', ev => {
-  const b = ev.target.closest('[data-act],[data-r],[data-f]'); if (!b) return;
+  const b = ev.target.closest('[data-act],[data-r],[data-f],[data-unshow]'); if (!b) return;
+  if (b.dataset.unshow) { const r = curRel(); snap(true); K.setShown(r, r.shown.filter((_, i) => i !== +b.dataset.unshow)); return changed(); }
+  if (b.dataset.act === 'links') return showLinks();
+  if (b.dataset.act === 'untask') { snap(true); delete curEl().task; return changed(); }
   if (b.dataset.r) return select({ rel: b.dataset.r });
   if (b.dataset.f) return openFinding(+b.dataset.f);
   if (b.dataset.act === 'del-rel') return delRel(A.sel.rel);
   if (b.dataset.act === 'add-no') { A.add = null; return renderSel(); }
   if (b.dataset.act === 'add-rel') {
     const miss = K.RELS[A.add.type].ends.find(z => !A.add[z[0]]); if (miss) return toast(`Choose what goes in ${miss[1]}. Add the element first if it is not in the list.`);
-    snap(true); const { only, ...o } = A.add, r = K.addRel(A.doc, M(), { ...o, within: only && A.cfg ? [A.cfg] : [] }); A.add = null; A.sel = { rel: r.id }; changed();
+    snap(true); const { only, ...o } = A.add, r = K.addRel(A.doc, M(), { ...o, within: only && A.cfg ? [A.cfg] : [], req: taskRef(o) }); A.add = null; A.sel = { rel: r.id }; changed();
   }
 });
 
@@ -3094,9 +3773,10 @@ const table = (rows, o = {}) => `<div class="sheet" style="overflow:auto"><table
 /* The needs table is the working view: each need, who does the work, and how it reaches them in this configuration. */
 function renderTables() {
   const m = M(), V = $('#view-tab'); if (!m.elements.length) { V.innerHTML = EMPTY; return; }
-  const H = K.holds(m, A.cfg, lost()), G = new Map(K.gaps(m, A.cfg, lost()).map(g => [g.agent + '|' + g.work + '|' + g.what, g])), P = K.rels(m, 'performs', A.cfg).filter(p => p.role === 'performs');
+  const HO = K.holds(m, A.cfg, lost()), G = new Map(K.gaps(m, A.cfg, lost()).map(g => [g.agent + '|' + g.work + '|' + g.what, g])), P = K.rels(m, 'performs', A.cfg).filter(p => p.role === 'performs');
   const N = K.rels(m, 'needs', A.cfg).filter(n => P.some(p => p.work === n.work)).sort((a, b) => a.work.localeCompare(b.work, 'en', { numeric: true }));
-  const how = n => P.filter(p => p.work === n.work).map(p => { const h = H.get(p.agent + '|' + n.what), g = G.get(p.agent + '|' + n.work + '|' + n.what); return `<div${g ? ` style="color:var(${g.why === 'none' ? '--bad' : '--warn'});font-weight:600"` : ''}>${esc(K.nm(m, p.agent))}: ${g && g.why === 'none' ? 'not held' : h && h.via ? `${esc(K.nm(m, h.via))} from ${esc(K.nm(m, h.from))}, ${K.secs(h.age)}` : 'own work'}${g && g.why !== 'none' ? { old: ', too old', uncertain: ', too uncertain', unsupported: ', unsupported' }[g.why] : ''}</div>`; }).join('');
+  const how = n => P.filter(p => p.work === n.work).map(p => { const h = HO.get(p.agent + '|' + n.what), g = G.get(p.agent + '|' + n.work + '|' + n.what); return `<div${g ? ` style="color:var(${g.why === 'none' ? '--bad' : '--warn'});font-weight:600"` : ''}>${esc(K.nm(m, p.agent))}: ${g && g.why === 'none' ? 'not held' : h && h.via ? `${esc(K.nm(m, h.via))} from ${esc(K.nm(m, h.from))}, ${K.secs(h.age)}` : 'own work'}${g && g.why !== 'none' ? { old: ', too old', uncertain: ', too uncertain', unsupported: ', unsupported' }[g.why] : ''}${h && h.via ? shownList(K.shownFor(m, n.what, p.agent).filter(l => { const r = K.rel(m, l.rel); return r.via === h.via && (!r.within.length || r.within.includes(A.cfg)); })) : ''}</div>`; }).join('');
+  const shownList = l => l.length ? `<small class="muted" style="display:block;font-weight:400">${esc(l.map(x => K.shownText(A.doc, x)).join('; '))}</small>` : '';
   const wk = K.ofKind(m, 'work').filter(w => K.rels(m, 'performs', A.cfg).some(p => p.work === w.id)).map(w => w.id);
   V.innerHTML = `<div class="ctools" style="margin:-14px -14px 12px"><label class="muted">Configuration <select data-cfg>${$('#cfg').innerHTML}</select></label><label class="muted">Lose <select data-lost>${$('#lost').innerHTML}</select></label></div><div class="wrap2">
     <h4>What each work item needs, and how it gets there</h4><div class="sheet" style="overflow:auto"><table class="ht"><thead><tr><th>Work</th><th>Needs</th><th>Held by, through, worst-case age</th><th>Oldest, s</th><th>Lowest confidence</th><th>Essential</th><th>Requirement</th></tr></thead><tbody>
@@ -3167,14 +3847,80 @@ $('#p-doc').addEventListener('input', e => {
 });
 let PROBS = [];
 function renderProblems() {
-  PROBS = K.validate(A.doc, M()); const n = s => PROBS.filter(p => p.sev === s).length, c = $('#c-probs');
+  PROBS = [...linkProblems(), ...K.validate(A.doc, M())]; const O = { error: 0, warning: 1, info: 2 }; PROBS.sort((a, b) => O[a.sev] - O[b.sev]);
+  const n = s => PROBS.filter(p => p.sev === s).length, c = $('#c-probs');
   c.textContent = n('error') + n('warning'); c.className = 'cnt' + (n('error') ? ' e' : n('warning') ? ' w' : '');
   $('#p-probs').innerHTML = '<p class="muted" style="margin:0 0 6px">Is the model complete and consistent? What the design would do is under Findings.</p>' + (PROBS.map((p, i) => `<div data-p="${i}"><span class="sev ${p.sev}">${p.sev === 'error' ? '✕' : p.sev === 'warning' ? '!' : 'i'}</span><span>${esc(p.msg)}</span></div>`).join('') || '<p class="muted">No problems.</p>');
 }
-$('#p-probs').addEventListener('click', e => { const r = e.target.closest('[data-p]'); if (!r) return; const p = PROBS[+r.dataset.p]; if (p.rel) select({ rel: p.rel }); else if (p.el) select({ el: p.el }); });
+$('#p-probs').addEventListener('click', e => { const r = e.target.closest('[data-p]'); if (!r) return; const p = PROBS[+r.dataset.p]; if (p.links) showLinks(); else if (p.rel) select({ rel: p.rel }); else if (p.el) select({ el: p.el }); });
 function renderStatus() {
   const s = K.summary(M(), opts()); $('#sb-file').textContent = A.fname;
   $('#sb-cov').textContent = `${plural(s.people + s.automation, 'agent')} · ${plural(s.work, 'work item')} · ${plural(s.rels, 'relationship')} · ${s.red} red, ${s.amber} amber`; $('#sb-hash').textContent = 'inputs ' + K.inputsHash(A.doc).slice(0, 12);
+}
+
+/* ---------------- links to the HTA, displays and panels (DWL-11), and the shared project ----------------
+   A linked file is read once: the model keeps its title, inputs hash and the names of its tasks, widgets or controls. The
+   whole HTA is kept only while the page is open, for choosing tasks. Other tools' work open in this browser is offered too
+   (the drafts they keep in localStorage), so nothing has to be saved first. */
+const HTAS = new Map();   // source id: the HTA, while the page is open
+let LINK_INTO = '', PICK = null;
+const LIVE = [['hfe-lab/hta', ['hfe-hta.draft']], ['hfe-lab/hmi', ['hfe-hmi.draft', 'hfe-lab.hmi']], ['hfe-lab/panel', ['hfe-panel.draft', 'hfe-lab.panel']]];
+function liveDocs() {
+  return LIVE.flatMap(([fmt, keys]) => { for (const k of keys) { try { const d = JSON.parse(store.get(k) || 'null'); if (d && d.doc && d.doc.format === fmt) return [d.doc]; } catch { /* not readable */ } } return []; });
+}
+const stale = s => { const P = HFE_PROJECT_UI.current(); return P ? HFE_PROJECT.staleSource(P, { tool: K.SOURCES[s.format].tool, title: s.title, inputsHash: s.inputsHash }) : null; };
+const dateOf = at => { const d = new Date(at); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+function linkProblems() {
+  const out = [], names = M().elements.filter(e => ACTOR.includes(e.kind) && e.name.trim());
+  for (const s of A.doc.sources || []) { const f = stale(s); if (f) out.push({ sev: 'warning', msg: `${s.title} was saved again in the project (${dateOf(f.at)}) after it was linked here. Open it again under Links.`, links: true }); }
+  const un = new Set(HFE_PROJECT_UI.unknownActors(names.map(e => e.name))); for (const e of names) if (un.has(e.name.trim())) out.push({ sev: 'info', msg: `${e.name} is not in the project’s list of people and systems.`, el: e.id });
+  return out;
+}
+const titleOf = j => (j.format === H.FORMAT ? j.title : j.name) || 'Untitled';
+function showLinks() {
+  PICK = null; const S = K.sourceUse(A.doc, M()), live = liveDocs();
+  $('#lnk-body').innerHTML = `<p class="muted" style="margin:0 0 8px">Work comes from the HTA’s tasks and stays keyed to them. Knowledge is linked to the widget or control that presents it, on the Informs relationship. Links do not change a finding.</p>
+    ${S.length ? `<table class="ht" style="width:100%"><thead><tr><th>Linked file</th><th>Used in this design</th><th></th></tr></thead><tbody>${S.map(u => { const s = u.source, f = stale(s), n = K.SOURCES[s.format].noun; return `<tr><td><b>${esc(s.title)}</b><small class="muted" style="display:block">${K.SOURCES[s.format].name}${s.inputsHash ? ' · inputs ' + s.inputsHash.slice(0, 12) : ''}</small>${f ? `<small class="warnt" style="display:block">Saved again in the project, ${esc(dateOf(f.at))}</small>` : ''}</td><td>${u.used.length} of ${plural(s.items.length, n)}${u.gone.length ? `<small class="warnt" style="display:block">${plural(u.gone.length, n)} no longer in the file</small>` : ''}</td><td style="white-space:nowrap">${s.format === H.FORMAT ? `<button class="mini" data-tasks="${s.id}">Choose tasks…</button> ` : ''}<button class="mini" data-again="${s.id}" title="Open a later version of this file and bring the links up to date">Open again…</button> <button class="mini" data-unlink="${s.id}">Unlink</button></td></tr>`; }).join('')}</tbody></table>` : ''}
+    ${live.length ? `<h4>Open in this browser</h4>${live.map((j, i) => `<div class="shl"><span><b>${esc(titleOf(j))}</b> <span class="muted">${K.SOURCES[j.format].name}</span></span><button class="mini" data-live="${i}">${K.matchSource(A.doc, j) ? 'Bring up to date' : j.format === H.FORMAT ? 'Choose tasks…' : 'Link'}</button></div>`).join('')}` : ''}`;
+  $('#lnk-foot').innerHTML = '<button class="btn" data-l="file">Link a file…</button><button class="btn primary" data-l="close">Close</button>'; $('#links').hidden = false;
+}
+// links a file and says what changed; an HTA goes on to the choice of tasks
+function linkDoc(j, into) {
+  const u = JSON.stringify(A.doc); let r;
+  try { r = K.linkSource(A.doc, j, into); } catch (err) { A.doc = K.normalise(u); toast(err.message); return; }
+  A.undo.push(u); A.redo = []; if (j.format === H.FORMAT) HTAS.set(r.source.id, H.normalise(j)); changed();
+  if (j.format === H.FORMAT && (r.added || !into)) showTasks(r.source.id); else showLinks();
+  toast(r.added ? `Linked ${r.source.title}.` : `${r.source.title} brought up to date${r.renamed.length ? `: ${plural(r.renamed.length, 'work item')} changed` : ''}${r.gone.length ? `${r.renamed.length ? ', ' : ': '}${plural(r.gone.length, 'link')} no longer in the file` : ''}.`, true);
+}
+function showTasks(id) {
+  const s = K.sourceOf(A.doc, id); if (!s) return;
+  if (!HTAS.has(id)) { const j = liveDocs().find(d => d.format === H.FORMAT && titleOf(d) === s.title); if (j) return linkDoc(j); LINK_INTO = id; toast('Open the HTA file to choose its tasks.'); $('#file').click(); return; }
+  PICK = id; const ws = H.walk(HTAS.get(id)).filter(w => w.depth), have = new Set(M().elements.filter(e => e.task && e.task.src === id).map(e => e.task.id));
+  $('#lnk-body').innerHTML = `<p style="margin:0">Each task you tick becomes work in <b>${esc(M().name)}</b>, done by its actor and timed as in <b>${esc(s.title)}</b>. State what each one needs to know, and who decides, afterwards: the HTA does not hold either.</p>
+    <div class="pickl">${ws.map(w => `<label class="${have.has(w.task.id) ? 'have' : ''}" style="padding-left:${(w.depth - 1) * 16}px"><input type="checkbox" value="${esc(w.task.id)}"${have.has(w.task.id) ? ' disabled checked' : H.isBottom(w.task) ? ' checked' : ''}><b>${esc(w.num)}</b> ${esc(w.task.name)}<span class="muted">${esc(w.task.actor)}${have.has(w.task.id) ? ' (in the design)' : ''}</span></label>`).join('')}</div>`;
+  $('#lnk-foot').innerHTML = '<button class="btn" data-l="back">Back</button><button class="btn primary" data-l="add">Add the work</button>'; $('#links').hidden = false;
+}
+$('#x-links').onclick = showLinks;
+$('#links').addEventListener('click', ev => {
+  const b = ev.target.closest('button'), d = b && b.dataset; if (ev.target.id === 'links' || (d && d.l === 'close')) { $('#links').hidden = true; return; } if (!b) return;
+  if (d.l === 'back') return showLinks();
+  if (d.l === 'file' || d.again) { LINK_INTO = d.again || ''; PICK_OTHER = false; $('#file').click(); return; }
+  if (d.live) { const j = liveDocs()[+d.live]; if (j) linkDoc(j); return; }
+  if (d.tasks) return showTasks(d.tasks);
+  if (d.unlink) { snap(true); const t = K.sourceOf(A.doc, d.unlink).title; K.removeSource(A.doc, d.unlink); changed(); showLinks(); return toast(`${t} unlinked. The work and knowledge stay.`, true); }
+  if (d.l === 'add') {
+    const ids = $$('#lnk-body input:checked:not(:disabled)').map(i => i.value), P = HFE_PROJECT_UI.current(); if (!ids.length) return showLinks();
+    snap(true); const r = K.fromHta(A.doc, M(), K.sourceOf(A.doc, PICK), HTAS.get(PICK), ids, n => P && HFE_PROJECT.findActor(P, n)); $('#links').hidden = true; A.sel = { el: r.work[0].id }; A.add = null; changed(); fit(); tab('sel');
+    toast(`Added ${plural(r.work.length, 'work item')}${r.agents.length ? ` and ${r.agents.map(a => a.name).join(', ')}` : ''}. Now state what each needs to know.`, true);
+  }
+});
+/* The HTA Editor's Send to: the HTA comes over in localStorage ('hfe-lab.handoff') and this page opens with ?from=hta */
+function takeHandoff() {
+  let h = null; try { h = JSON.parse(store.get('hfe-lab.handoff') || 'null'); } catch { /* bad JSON */ }
+  if (!h || h.from !== 'hta' || h.to !== 'dwl' || !h.doc || Date.now() - h.at > 10 * 60 * 1000) return false;
+  try { localStorage.removeItem('hfe-lab.handoff'); } catch { /* not available */ }
+  if (K.inputsHash(A.doc) === K.inputsHash(K.example())) setDoc(K.newDoc(h.doc.title), 'untitled.dsys.json');   // not into the example
+  linkDoc(h.doc); return true;
 }
 
 /* ---------------- files and exports ---------------- */
@@ -3200,9 +3946,11 @@ function exportAs(kind) {
   toast('Exported ' + { docx: 'the Word report', xlsx: 'the Excel workbook', csv: 'the findings', html: 'the report page', svg: 'the picture', sysml: 'the design as SysML v2' }[kind]);
 }
 $('#f-save').onclick = save;
-$('#f-open').onclick = () => { PICK_OTHER = false; $('#file').click(); };
+$('#f-open').onclick = () => { PICK_OTHER = false; LINK_INTO = ''; $('#file').click(); };
 function openText(text, name) {
   let j; if (/^\s*\{/.test(text)) { try { j = JSON.parse(text); } catch { throw new Error('That file is not readable JSON.'); } } else { try { j = K.fromSysml(text); } catch (err) { throw new Error(`Could not read it as SysML v2. ${err.message}`); } }
+  if (!PICK_OTHER && j && K.SOURCES[j.format]) { const into = LINK_INTO; LINK_INTO = ''; return linkDoc(j, into); }
+  if (LINK_INTO || !$('#links').hidden) { LINK_INTO = ''; throw new Error('That file is not a task analysis, an HMI prototype or a panel from HFE Lab.'); }
   if (PICK_OTHER) { A.other = K.normalise(j); A.otherName = A.other.analyst || name.replace(/\.(dsys|dwl)\.json$|\.sysml$/, ''); A.against = 'other'; renderCompare(); setView('cmp'); return; }
   snap(true); const u = A.undo; setDoc(j, name.replace(/\.sysml$|\.dwl\.json$/, '.dsys.json')); A.undo = u; toast('Opened ' + name);
 }
@@ -3221,7 +3969,7 @@ $('#report').addEventListener('click', e => { if (e.target.id === 'report') $('#
 
 /* ---------------- keys, theme, help, boot ---------------- */
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { $('#report').hidden = true; menu.hidden = true; return; }
+  if (e.key === 'Escape') { $('#report').hidden = $('#links').hidden = true; menu.hidden = true; return; }
   const mod = e.ctrlKey || e.metaKey, inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName), k = e.key.toLowerCase();
   if (mod && k === 's') { e.preventDefault(); save(); return; }
   if (mod && k === 'o') { e.preventDefault(); $('#f-open').click(); return; }
@@ -3241,9 +3989,9 @@ HFE_GUIDE.mount({ tool: 'dwl', button: '#help', guide: {
   teaser: 'A two-minute guide to modelling distributed sociotechnical systems, and where each step is done here.',
   steps: [
     { title: 'Set the scope', text: 'The operation, the situation and the question. Say what is left out.', where: 'Details tab.', target: '#t-doc' },
-    { title: 'Add the agents and the work', text: 'People, teams and automated agents, then the tasks and decisions, taken from a task analysis. Say who performs each.', where: 'Add an element on the left; add Performs in the Element tab.', target: '#el-add' },
+    { title: 'Add the agents and the work', text: 'People, teams and automated agents, then the tasks and decisions. Take them from the HTA where there is one: the work stays keyed to its tasks and follows them when they change. Say who performs each.', where: 'Links, to choose the tasks of an HTA; or add an element on the left, and Performs in the Element tab.', target: '#x-links' },
     { title: 'State what each work item needs to know', text: 'Item by item, before looking at any screen, with the oldest acceptable age and whether the work can go ahead without it. Give the requirement it comes from.', where: 'Tables view: the needs table.', target: '#v-tab' },
-    { title: 'Add what carries it', text: 'Who tells whom, through which channel, with its worst-case delay. Knowledge nobody passes on is not held.', where: 'Add Informs in the Element tab.', target: '#t-sel' },
+    { title: 'Add what carries it', text: 'Who tells whom, through which channel, with its worst-case delay. Knowledge nobody passes on is not held. Link each one to the HMI widget or panel control that presents it, so a change to the display can be traced to the tasks that rely on it.', where: 'Add Informs in the Element tab, then Shown on.', target: '#t-sel' },
     { title: 'Give out the authority', text: 'Who decides, consents, vetoes, overrides and answers for each piece of work. A person has to answer for automated work.', where: 'Add Authority in the Element tab; check it in the Tables view.', target: '#v-tab' },
     { title: 'Add the configurations', text: 'Levels of automation and degraded modes, what triggers each change, and on what evidence. Say which relationships hold only in some.', where: 'Add a configuration on the left; choose it above the picture.', target: '#cfg' },
     { title: 'Read the findings, then lose things', text: 'Needs that are not met, people who answer for work they cannot influence, and what one lost channel takes away.', where: 'Findings view; Lose, above the picture.', target: '#v-find' },
@@ -3255,9 +4003,10 @@ HFE_GUIDE.mount({ tool: 'dwl', button: '#help', guide: {
   const q = new URLSearchParams(location.search); let d = null; try { d = JSON.parse(store.get('hfe-dwl.draft') || 'null'); } catch { d = null; }
   let ok = false; if (!q.has('example') && d && d.doc) { try { setDoc(d.doc, d.fname); ok = true; } catch { ok = false; } }
   if (!ok) setDoc(K.example(), 'power-line-inspection.dsys.json');
+  if (q.get('from') === 'hta') takeHandoff();
   const v = store.get('hfe-dwl.view'); setView(!q.has('example') && ['pic', 'tab', 'find', 'cmp'].includes(v) ? v : 'pic'); requestAnimationFrame(fit);
 }
-window.__dwlApp = { A, K, M, select, changed, setView, openText, fit };
+window.__dwlApp = { A, K, M, select, changed, setView, openText, fit, showLinks, linkDoc, takeHandoff };
 if (window.HFE_SPLASH) HFE_SPLASH.done();
 </script>
 </body></html>
