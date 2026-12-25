@@ -50,7 +50,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased}
 /* Two columns, the text and the control room. What is left of the window's width is shared equally between the left margin,
    the gap and the right margin (Dylan, 2026-12-25). The figure is as wide as the control room itself. */
-:root{--text:min(520px,42vw);--room:min(44.5vw,900px,96vh);--roomh:calc(var(--room)*.9);--m:calc((100% - var(--text) - var(--room))/3)}
+:root{--text:min(520px,42vw);--room:min(44.5vw,900px,96vh);--roomh:calc(var(--room)*.98);--m:calc((100% - var(--text) - var(--room))/3)}
 body{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
 .wrap{min-height:calc(100vh - 56px);display:grid;grid-template-columns:var(--text) var(--room);justify-content:space-evenly;align-items:start;padding-block:48px}
 @media (min-width:861px){body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)} .foot,.kit{padding-inline:var(--m)}}
@@ -97,7 +97,7 @@ h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;te
 .figure{margin:0;min-width:0}
 @media (min-width:861px){.figure{margin-top:max(0px,calc((100vh - var(--roomh))/2 - 48px))}}   /* centred in the window's height as the page opens */
 canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* room for the drift: at rest the control room itself fills the column */
-@media (max-width:860px){canvas{height:calc((100vw - 40px)*.9)}}
+@media (max-width:860px){canvas{height:calc((100vw - 40px)*.98)}}
 .foot{padding-block:0 24px;font-size:12px;color:var(--faint)}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px}
 .by{display:inline-flex;align-items:center;gap:10px}
@@ -295,7 +295,11 @@ function prepare(scene) {
   scene.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material;
-    if (m.name === 'screen') { displays++; const wall = !/d\d$/.test(o.name); o.material = wall ? wallGlass : glass; if (wall) o.renderOrder = 1; return; }
+    if (m.name === 'screen') { displays++; o.material = glass; return; }
+    // everything stands in front of the slatted wall, so it goes first and its depth is then forgotten: slats seen edge on
+    // can otherwise speck whatever is in front of them
+    if (m.name === 'wall') o.renderOrder = -2;
+    if (m.name === 'slat') { o.renderOrder = -1; o.onAfterRender = r => r.clearDepth(); }
     if (m.aoMap) { m.lightMap = m.aoMap; m.aoMap = null; m.lightMap.colorSpace = THREE.NoColorSpace; m.lightMap.anisotropy = 8; }
     for (const t of [m.map, m.emissiveMap]) if (t) t.anisotropy = 8;
     if (m.userData.glow) m.emissiveIntensity = m.userData.glow * GLOW;
@@ -304,17 +308,18 @@ function prepare(scene) {
   });
 }
 
-// the displays are switched off: dark glass with a faint sheen (Dylan, 2026-12-25)
-const glass = (() => {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-  const g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 200, 128);
-  f.addColorStop(0, '#20272d'); f.addColorStop(.45, '#12161a'); f.addColorStop(.46, '#0d1013'); f.addColorStop(1, '#090b0d');
-  g.fillStyle = f; g.fillRect(0, 0, 256, 128);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return new THREE.MeshBasicMaterial({ map: t });
-})();
-// nothing stands in front of the wall displays, so they are drawn last without a depth test: slats behind, seen edge on, can otherwise speck them
-const wallGlass = glass.clone(); wallGlass.depthTest = false; wallGlass.transparent = true;
-
+// the displays are switched off (Dylan, 2026-12-25): dark glass that reflects a room we do not draw, a wall of tall windows
+// far behind the viewer, so the reflections slide across the glass as the view drifts
+const glass = new THREE.ShaderMaterial({
+  vertexShader: 'varying vec3 P, N; void main() { P = (modelMatrix * vec4(position, 1.0)).xyz; N = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0); }',
+  fragmentShader: `varying vec3 P, N;
+    void main() {
+      vec3 d = normalize(P - cameraPosition), r = reflect(d, normalize(N)); float f = 0.55 + 1.8 * pow(1.0 - abs(dot(d, normalize(N))), 2.0);
+      vec3 q = P + r * ((9000.0 - P.z) / max(r.z, 0.05));                      // where the reflected line of sight meets the far wall
+      float x = q.x / 3700.0 + q.y / 14000.0 + 0.22, w = abs(fract(x) - 0.5) * 2.0;                       // windows 3.7 m apart
+      float pane = smoothstep(0.80, 0.25, w), high = smoothstep(-9000.0, 3500.0, q.y);
+      gl_FragColor = vec4((vec3(0.010, 0.013, 0.016) + vec3(0.055, 0.068, 0.080) * (0.18 + 0.82 * pane) * (0.35 + 0.65 * high)) * f * ${num('sheen', .8).toFixed(2)}, 1.0);
+    }` });
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -337,7 +342,7 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 })().catch(e => console.warn('control room model', e));
 
 let composer = null, dist = 10000;
-const LOOK = new V3(0, num('ty', 1440), num('tz', -1500)), ELEV = rad(num('elev', 21));
+const LOOK = new V3(0, num('ty', 1300), num('tz', -1900)), ELEV = rad(num('elev', 21));
 function size() {
   const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); cam.aspect = w / h;
