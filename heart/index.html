@@ -674,7 +674,7 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', links: 'Link Analysis',
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
     qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
@@ -944,7 +944,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 6bbe743be560</span></footer>
+  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 24f4ce7b69ab</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -1425,10 +1425,14 @@ const HFE_HTA = (() => {
   /* A fresh id: past the highest number in use by any task or anything a tool keeps on its tasks (SHERPA's errors), and
      past every id this document has ever handed out (`lastId`, kept in the file), so a deleted task's id is never given
      to a new one: other tools key their rows to task ids. */
-  function nextId(doc, base) {
+  function highestId(doc) {
     let max = +doc.lastId || 0;
     const see = id => { const m = /^[a-z]+(\d+)$/.exec(id || ''); if (m) max = Math.max(max, +m[1]); };
     walk(doc).forEach(w => { see(w.task.id); (w.task.errors || []).forEach(e => see(e.id)); });
+    return max;
+  }
+  function nextId(doc, base) {
+    const max = highestId(doc);
     doc.lastId = max + 1;
     return base + (max + 1);
   }
@@ -1442,6 +1446,7 @@ const HFE_HTA = (() => {
   }
   function remove(doc, id) {
     const w = find(doc, id); if (!w || !w.parent) return false;
+    doc.lastId = highestId(doc);   // the highest id may be going with this task: remember it, so it is not given out again
     w.parent.children.splice(w.parent.children.indexOf(w.task), 1); return true;
   }
   // make a task the last child of the sibling before it
@@ -3223,9 +3228,7 @@ const HFE_ENV = (() => {
       checks: {
         now: ALL_NOW,
         planned: [
-          'Every display checked for every operator: viewing distance, legibility, gaze and head rotation, off-axis angle (ENV-11)',
           'Display priority and frequency of use, so a high-priority display outside the primary zone fails (ENV-11)',
-          'The outboard and shared displays are drawn but not yet assessed; the four nearest displays are',
           'Occlusion of one display by another, by the console or by the operator’s arms (ENV-11)',
           'Seat recline and push-back clearance to the rear wall, shared passage, door ingress and egress',
           'Baseline against “with new displays” comparison for display creep (PRJ-02)'
@@ -3257,7 +3260,7 @@ const HFE_ENV = (() => {
         // supervisor desk at the back
         { k: 'box', front: 8300, y: 370, z: 0, d: 900, h: 740, w: 3000, mat: 'console' }
       ],
-      checks: { now: ALL_NOW, planned: ['Sightline from each seat to the video wall over the front row and its displays (ISO 11064-3)', 'Viewing distance and character size for the video wall', 'Console spacing and circulation routes', 'Supervisor sightlines to every operator'] },
+      checks: { now: ALL_NOW, planned: ['Sightline from each seat to the video wall over the front row and its displays (ISO 11064-3)', 'Console spacing and circulation routes', 'Supervisor sightlines to every operator'] },
       sources: ['ISO 11064-3 (control room layout) and ISO 11064-4 (workstation layout) for the planned checks', 'Indicative dimensions; 55 inch tiles at their nominal size'],
       reqs: ['ENV-07', 'ENV-08']
     },
@@ -3716,7 +3719,13 @@ const HFE_ENV = (() => {
     if (w.hands) w.hands = { L: w.hands.R, R: w.hands.L };
     return w;
   }
-  return { list: T, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
+  /* the displays built into an environment (ENV-11), with the object tree node each one is drawn at: env.disp.<n> for the
+     fixed displays every seat has, env.disp.s<n> for the shared ones, in the order the template lists them */
+  function displays(E) {
+    const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: `env.disp.${pre}${i + 1}`, name: `${name} ${i + 1}`, shared: !!pre, f }));
+    return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
+  }
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -3814,7 +3823,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '6bbe743be560';
+const BUILD = '24f4ce7b69ab';
 const Q = HFE_HEART, SH = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -4235,7 +4244,11 @@ function takeOther(j, name) {
   const isSherpa = j.format === SH.FORMAT;
   const src = isSherpa ? SH.normalise(j) : HFE_HTA.normalise(j);
   snap(true); const u = A.undo;
-  if (Q.walk(A.doc).length > 1 && Q.overlap(A.doc, src) >= 0.5) {
+  // the same tasks but none of the errors quantified here (a human HAZOP's deviations after a SHERPA's errors, say) is a
+  // different analysis: a new quantification, not an update that would drop them all
+  const theirs = new Set(isSherpa ? SH.walk(src).flatMap(w => w.task.errors.map(e => e.id)) : []), ours = A.doc.items.map(it => it.error).filter(Boolean);
+  const other = isSherpa && ours.length && theirs.size && !ours.some(id => theirs.has(id));
+  if (!other && Q.walk(A.doc).length > 1 && Q.overlap(A.doc, src) >= 0.5) {
     const r = Q.refresh(A.doc, src), keep = A.sel; setDoc(r.doc, A.fname); A.undo = u; if (Q.item(A.doc, keep)) select(keep);
     const lost = r.dropped.filter(x => x.quantified);
     toast(`Updated from ${name}: ${r.kept} errors kept their quantification${r.added ? `, ${r.added} new to quantify` : ''}${lost.length ? `; ${lost.length} quantified error${lost.length > 1 ? 's are' : ' is'} no longer there (${lost.map(x => x.num || x.id).join(', ')}) and ${lost.length > 1 ? 'were' : 'was'} dropped` : ''}.`, true);
@@ -4253,12 +4266,13 @@ function openText(text, name) {
 $('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { openText(await f.text(), f.name); } catch (err) { toast(err.message || 'That file is not a quantification.'); } };
 $('#f-new').onclick = () => { snap(true); const u = A.undo; setDoc(Q.newDoc(), 'untitled.heart.json'); A.undo = u; toast('New quantification. Open a SHERPA analysis or an HTA to bring in the errors and tasks. Undo brings the last one back.'); };
 $('#f-example').onclick = () => { snap(true); const u = A.undo; setDoc(Q.example(), 'lost-datalink.heart.json'); A.undo = u; };
-/* SHERPA's Quantify in HEART: the analysis comes over in localStorage ('hfe-lab.handoff') and this page opens with ?from=sherpa */
+/* Quantify in HEART, from SHERPA or Human HAZOP (its deviations as errors, in SHERPA's format): the analysis comes over in
+   localStorage ('hfe-lab.handoff') and this page opens with ?from=sherpa or ?from=hazop */
 function takeHandoff() {
   let h = null; try { h = JSON.parse(store.get('hfe-lab.handoff') || 'null'); } catch { /* bad JSON */ }
-  if (!h || h.from !== 'sherpa' || h.to !== 'heart' || !h.doc || Date.now() - h.at > 10 * 60 * 1000) return false;
+  if (!h || !['sherpa', 'hazop'].includes(h.from) || h.to !== 'heart' || !h.doc || Date.now() - h.at > 10 * 60 * 1000) return false;
   try { localStorage.removeItem('hfe-lab.handoff'); } catch { /* not available */ }
-  takeOther(h.doc, `SHERPA (${h.doc.title || 'untitled'})`); return true;
+  takeOther(h.doc, `${h.from === 'hazop' ? 'Human HAZOP' : 'SHERPA'} (${h.doc.title || 'untitled'})`); return true;
 }
 const menu = $('#xmenu');
 $('#x-menu').onclick = e => { e.stopPropagation(); if (!menu.hidden) { menu.hidden = true; return; } const r = $('#x-menu').getBoundingClientRect(); menu.style.left = Math.min(r.left, innerWidth - 270) + 'px'; menu.style.top = r.bottom + 4 + 'px'; menu.hidden = false; };
@@ -4311,7 +4325,7 @@ const GUIDE = HFE_GUIDE.mount({ tool: 'heart', button: '#help', guide: {
   const q = new URLSearchParams(location.search); let draft = null;
   if (!q.has('example')) { try { draft = JSON.parse(store.get('hfe-heart.draft') || 'null'); } catch { /* bad draft */ } }
   try { if (draft && draft.doc) setDoc(draft.doc, draft.fname); else setDoc(Q.example(), 'lost-datalink.heart.json'); } catch { setDoc(Q.example(), 'lost-datalink.heart.json'); }
-  if (q.get('from') === 'sherpa') takeHandoff();
+  if (['sherpa', 'hazop'].includes(q.get('from'))) takeHandoff();
   const v = q.get('view') || store.get('hfe-heart.view'); setView(['ws', 'table', 'sum'].includes(v) ? v : 'ws');
 }
 window.__heartApp = { A, Q, setDoc, select, setView, changed, LIVE, chartSvg, exportAs, openText, takeHandoff, GUIDE, showTables };

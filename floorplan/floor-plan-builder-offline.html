@@ -539,7 +539,7 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', links: 'Link Analysis',
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
     qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
@@ -838,7 +838,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-d" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.floor.json</span><span id="sb-xy"></span><span id="sb-sum"></span><span id="sb-rev"></span><span class="sp"></span><span id="sb-hash"></span><span id="sb-build">Build 79ca91e5df52</span></footer>
+  <footer class="status"><span id="sb-file">untitled.floor.json</span><span id="sb-xy"></span><span id="sb-sum"></span><span id="sb-rev"></span><span class="sp"></span><span id="sb-hash"></span><span id="sb-build">Build 4c7b65b6f0d0</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -2216,7 +2216,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '79ca91e5df52';
+const BUILD = '4c7b65b6f0d0';
 const F = HFE_FLOOR;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

@@ -895,7 +895,7 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', links: 'Link Analysis',
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
     qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
@@ -2699,9 +2699,7 @@ const HFE_ENV = (() => {
       checks: {
         now: ALL_NOW,
         planned: [
-          'Every display checked for every operator: viewing distance, legibility, gaze and head rotation, off-axis angle (ENV-11)',
           'Display priority and frequency of use, so a high-priority display outside the primary zone fails (ENV-11)',
-          'The outboard and shared displays are drawn but not yet assessed; the four nearest displays are',
           'Occlusion of one display by another, by the console or by the operator’s arms (ENV-11)',
           'Seat recline and push-back clearance to the rear wall, shared passage, door ingress and egress',
           'Baseline against “with new displays” comparison for display creep (PRJ-02)'
@@ -2733,7 +2731,7 @@ const HFE_ENV = (() => {
         // supervisor desk at the back
         { k: 'box', front: 8300, y: 370, z: 0, d: 900, h: 740, w: 3000, mat: 'console' }
       ],
-      checks: { now: ALL_NOW, planned: ['Sightline from each seat to the video wall over the front row and its displays (ISO 11064-3)', 'Viewing distance and character size for the video wall', 'Console spacing and circulation routes', 'Supervisor sightlines to every operator'] },
+      checks: { now: ALL_NOW, planned: ['Sightline from each seat to the video wall over the front row and its displays (ISO 11064-3)', 'Console spacing and circulation routes', 'Supervisor sightlines to every operator'] },
       sources: ['ISO 11064-3 (control room layout) and ISO 11064-4 (workstation layout) for the planned checks', 'Indicative dimensions; 55 inch tiles at their nominal size'],
       reqs: ['ENV-07', 'ENV-08']
     },
@@ -3192,7 +3190,13 @@ const HFE_ENV = (() => {
     if (w.hands) w.hands = { L: w.hands.R, R: w.hands.L };
     return w;
   }
-  return { list: T, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
+  /* the displays built into an environment (ENV-11), with the object tree node each one is drawn at: env.disp.<n> for the
+     fixed displays every seat has, env.disp.s<n> for the shared ones, in the order the template lists them */
+  function displays(E) {
+    const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: `env.disp.${pre}${i + 1}`, name: `${name} ${i + 1}`, shared: !!pre, f }));
+    return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
+  }
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -3442,6 +3446,18 @@ const HFE_STANDARDS = (() => {
     mil1472: { short: 'MIL-STD-1472H', cite: 'MIL-STD-1472H (15 September 2020), Department of Defense Design Criteria Standard: Human Engineering', verified: 'heading' }
   };
 
+  // read in the standard itself (HMI-06): the same values as core/hmi.js LIMITS, and the tool's own defaults for these checks
+  const M = (g, a, clause, note) => ({ g, a, clause: 'MIL-STD-1472H, ' + clause, verified: 'quote', note: note || '' });
+  const MIL_HMI = {
+    dispRatio: M([3, 6], [2, 10], '5.2.2.12.3', 'Green is the preferred range, amber the acceptable one.'),
+    hmiText: M([15, null], [10, null], '5.17.18.2', 'At least 10′, and should be 15′ or more, at the greatest viewing distance.'),
+    hmiTextFlight: M([24, null], [24, null], '5.17.18.3'), hmiTextMask: M([20, null], [20, null], '5.17.18.9'), hmiTextHud: M([28, null], [28, null], '5.2.2.15.9.1'),
+    hmiContrast: M([10, null], [6, null], '5.2.2.7', 'At least 6:1; 10:1 is preferred.'),
+    hmiTarget: M([15, null], [15, null], '5.1.3.1.17, Figure 3', 'Bare hands. Note 2 adds 5 mm to each dimension for anti-flash gloves.'),
+    hmiGap: M([5, null], [3, null], '5.1.3.1.17, Figure 3', '5 mm when a touch acts at once; 3 mm is enough when it acts on release.'),
+    hmiAlert: M([0, 15], [0, 15], '5.2.3.1.11')
+  };
+
   /* Profiles. `limits` maps a check id to { g, a, clause, verified, note }. A check a profile leaves out uses the tool's
      guidance value. */
   const PROFILES = {
@@ -3465,7 +3481,8 @@ const HFE_STANDARDS = (() => {
       docs: ['mil1472'],
       limits: {
         gazeH: { g: [-15, 15], a: [-35, 35], clause: 'MIL-STD-1472H, Fig. 2 (lines of sight)', verified: 'heading',
-          note: 'Optimum eye rotation ±15°, maximum ±35°, as the tool’s vision plots use. Check the values against the figure in your copy.' }
+          note: 'Optimum eye rotation ±15°, maximum ±35°, as the tool’s vision plots use. Check the values against the figure in your copy.' },
+        ...MIL_HMI
       }
     }
   };
@@ -3520,6 +3537,8 @@ const HFE_STANDARDS = (() => {
       return { from: 'std', clause: L.clause, verified: L.verified, tbc, note: L.note || '', label: L.clause + (tbc ? ' · to be confirmed' : ''),
         text: L.clause + (L.verified === 'heading' ? ' (clause checked, value to be confirmed)' : L.verified === false ? ' (to be confirmed)' : '') };
     }
+    // the display checks have no value of the tool's own: its default is the standard's
+    if (P.id === DEFAULT && MIL_HMI[checkId]) { const m = MIL_HMI[checkId]; return { from: 'tool', clause: m.clause, verified: 'quote', tbc: false, note: m.note, text: m.clause, label: m.clause }; }
     if (P.id === DEFAULT) return { from: 'tool', clause: null, verified: 'tool', tbc: false, note: '', text: 'Tool guidance value', label: 'Tool value' };
     return { from: 'tool', clause: null, verified: false, tbc: true, note: `No ${P.short} value has been added for this check yet, so the tool's guidance value is used.`,
       text: `Tool guidance value; no ${P.short} value yet (to be confirmed)`, label: 'Tool value · to be confirmed' };
@@ -3629,6 +3648,10 @@ const HFE_SOURCES = (() => {
       text: 'HFE Lab guidance values: typical limits for each check, not quoted from one standard. Choose a standards profile in Limits to work to a standard; each limit then shows its clause.' },
     'tool.GEOMETRY': { checked: 'own', use: 'Posture from the workstation geometry',
       text: 'HFE Lab rules: the link-segment manikin, the fit rules and the posture solver, stated in full under Help, About this model.' },
+    'hmi.MIL1472': { checked: 'primary', use: 'Character height, contrast, touch targets, alert position and large displays (HMI checks)',
+      text: 'MIL-STD-1472H (15 September 2020), Department of Defense Design Criteria Standard: Human Engineering: 5.17.18 (character height), 5.2.2.7 (contrast), 5.1.3.1.13 and 5.1.3.1.17 with Figure 3 (touch screens), 5.2.3.1.11 (alert position), 5.2.2.12.3 and Table XIII (large displays), 5.17.25.11 (colour coding).' },
+    'hmi.MEASURE': { checked: 'own', use: 'How the HMI checks measure a prototype',
+      text: 'HFE Lab rules: capital letters 0.72 of the font size; contrast from the drawn colours with 5 % of white added to both for reflected light, not measured on a real display; 5 mm glove allowance as given for anti-flash gloves, used for thicker gloves until a source is found; normal line of sight 15° below horizontal, straight ahead.' },
     'kit.VALUES': { checked: 'unchecked', use: 'Kit mass, thickness, range-of-motion and field-of-view effects',
       text: 'Typical values from public descriptions and photographs, not measured in-service data. Generic kit: not a model of any one in-service item.' },
     'env.GEOMETRY': { checked: 'unchecked', use: 'Environment geometry other than the desk',
@@ -3719,6 +3742,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SOURCE
    A check: { id, group, name, unit, g, a, arm?, measure, explain, src }
      g, a     the tool's guidance limits, green and amber, [low, high] with null for an open end (the Tool guidance
               standards profile; core/standards.js gives a standard's limits instead)
+     dp       decimal places shown (0 when absent)
      arm      measured for each arm; rated by the worse side
      measure  how the value is worked out, in a sentence
      explain  why it matters, in a sentence: the fixed part of each row's note (the page adds what this posture shows)
@@ -3730,6 +3754,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SOURCE
    other limits, headless. */
 const HFE_CHECKS = (() => {
   const LIM = 'tool.LIMITS', GEO = 'tool.GEOMETRY';
+  // group 'HMI' (HMI-06, HMI-08): one row per check and display, for the HMI prototype shown on it, measured by core/hmi.js
+  // check(), which holds the same limits (LIMITS); the least favourable widget of every screen the display can show
+  const HMI = 'hmi.MIL1472', HM = 'hmi.MEASURE';
   const CHECKS = [
     { id: 'viewDist', group: 'Vision', name: 'Viewing distance, eye to screen centre', unit: 'mm', g: [500, 800], a: [400, 1000],
       measure: 'Straight-line distance from the midpoint between the eyes to the centre of the screen.',
@@ -3746,6 +3773,10 @@ const HFE_CHECKS = (() => {
     { id: 'losNormal', group: 'Vision', name: 'Line of sight off the screen normal', unit: '°', g: [0, 15], a: [0, 30],
       measure: 'Angle between the line of sight to the screen centre and the line square to the screen face.',
       explain: 'Viewed obliquely a screen loses contrast and its image is foreshortened.', src: [GEO, LIM] },
+    // a fixed display over 32 in across (a video wall tile), in place of the viewing distance and height checks (ENV-11)
+    { id: 'dispRatio', group: 'Vision', name: 'Viewing distance, in screen diagonals', unit: '×', dp: 1, g: [3, 6], a: [2, 10],
+      measure: 'Distance from the eyes to the centre of a large display divided by its diagonal.',
+      explain: 'Too near and the whole display cannot be taken in; too far and its text is too small.', src: [GEO, HMI] },
     { id: 'arrayEdge', group: 'Vision', name: 'Outermost screen edge, horizontal angle', unit: '°', g: [0, 35], a: [0, 60],
       measure: 'Largest angle in plan from straight ahead to the outer edge of any screen.',
       explain: 'Screens beyond comfortable eye-and-head rotation are read with the trunk turned.', src: [GEO, LIM, 'vision.EYE'] },
@@ -3773,6 +3804,33 @@ const HFE_CHECKS = (() => {
     { id: 'reach', group: 'Upper limb', name: 'Reach shortfall to the hand’s device', unit: 'mm', g: [null, 0], a: [null, 25], arm: true,
       measure: 'How far each hand falls short of its device with the arm as extended as the solve allows.',
       explain: 'A device out of reach makes the user lean or stretch for every use.', src: [GEO, LIM] },
+    { id: 'hmiReach', group: 'HMI', name: 'Reach shortfall to a touch target', unit: 'mm', g: [null, 0], a: [null, 25],
+      measure: 'Distance from the nearer shoulder to the middle of the furthest touch target on the display, less the straight-arm reach to the tip of the index finger.',
+      explain: 'A touch target out of straight-arm reach makes the user lean, unstrap or stand.', src: [GEO, HMI, LIM] },
+    { id: 'hmiText', group: 'HMI', name: 'Character height', unit: '′', dp: 1, g: [15, null], a: [10, null],
+      measure: 'Angle the height of the smallest capital letter on the display subtends at the eye.',
+      explain: 'Characters under about 15 minutes of arc are read slowly and misread at a glance.', src: [HMI, HM] },
+    { id: 'hmiTextFlight', group: 'HMI', name: 'Character height, read in flight', unit: '′', dp: 1, g: [24, null], a: [24, null],
+      measure: 'As character height, for a display read from an ejection seat.',
+      explain: 'Vibration, acceleration and time pressure call for larger characters than a desk does.', src: [HMI, HM] },
+    { id: 'hmiTextMask', group: 'HMI', name: 'Character height, mask worn', unit: '′', dp: 1, g: [20, null], a: [20, null],
+      measure: 'As character height, for a user wearing a mask or visor.',
+      explain: 'A mask or visor blurs and narrows the view, so characters need to be larger.', src: [HMI, HM] },
+    { id: 'hmiTextHud', group: 'HMI', name: 'Character height, head-up display', unit: '′', dp: 1, g: [28, null], a: [28, null],
+      measure: 'As character height, for a head-up display.',
+      explain: 'Head-up symbology is read against the moving outside scene.', src: [HMI, HM] },
+    { id: 'hmiContrast', group: 'HMI', name: 'Contrast ratio of text', unit: ':1', dp: 1, g: [10, null], a: [6, null],
+      measure: 'Lowest luminance ratio between text and what is drawn behind it.',
+      explain: 'Low contrast text is lost first in bright surroundings and to older eyes.', src: [HMI, HM] },
+    { id: 'hmiTarget', group: 'HMI', name: 'Touch target size', unit: 'mm', dp: 1, g: [15, null], a: [15, null],
+      measure: 'Shorter side of the smallest touch target, less the allowance for the gloves worn.',
+      explain: 'A target smaller than the fingertip is missed, more so in gloves or under vibration.', src: [HMI, HM] },
+    { id: 'hmiGap', group: 'HMI', name: 'Touch target separation', unit: 'mm', dp: 1, g: [5, null], a: [3, null],
+      measure: 'Smallest gap between the areas of two touch targets that respond to a touch.',
+      explain: 'Targets that touch are pressed by mistake; 3 mm is enough only when the control acts on release.', src: [HMI, HM] },
+    { id: 'hmiAlert', group: 'HMI', name: 'Alert, angle from the normal line of sight', unit: '°', dp: 1, g: [0, 15], a: [0, 15],
+      measure: 'Largest angle between a warning or caution on the display and the normal line of sight, 15° below horizontal.',
+      explain: 'An alert outside the central field is noticed late or not at all.', src: [HMI, HM] },
     // one row per control of the panel from the Panel Builder (PNL-09): pnlReach#<control id>
     { id: 'pnlReach', group: 'Upper limb', name: 'Reach shortfall to a panel control', unit: 'mm', g: [null, 0], a: [null, 25],
       measure: 'Distance from the nearer shoulder to the point the hand touches, less the straight-arm reach to it.',
@@ -3870,7 +3928,7 @@ const HFE_CHECKS = (() => {
   const RANK = { info: 0, ok: 1, warn: 2, bad: 3 };
 
   const fmt = (v, d = 0) => (v == null || !isFinite(v)) ? '—' : (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('-', '−');
-  const unitTxt = (v, u) => fmt(v) + (u === '°' ? '°' : u ? ` ${u}` : '');
+  const unitTxt = (v, u, d) => fmt(v, d) + (['°', '′', ':1', '×'].includes(u) ? u : u ? ` ${u}` : '');
   function inR(v, r) { return (r[0] == null || v >= r[0] - 1e-9) && (r[1] == null || v <= r[1] + 1e-9); }
   function rate(v, lim) { if (v == null || !isFinite(v)) return 'info'; if (inR(v, lim.g)) return 'ok'; if (inR(v, lim.a)) return 'warn'; return 'bad'; }
   const worst = arr => arr.reduce((a, b) => RANK[b] > RANK[a] ? b : a, 'info');
@@ -3880,7 +3938,7 @@ const HFE_CHECKS = (() => {
       const sL = rate(v && v.L, lim), sR = rate(v && v.R, lim);
       return { status: worst([sL, sR]), text: `L ${fmt(v && v.L)} · R ${fmt(v && v.R)}${c.unit === '°' ? '°' : c.unit ? ' ' + c.unit : ''}` };
     }
-    return { status: rate(v, lim), text: unitTxt(v, c.unit) };
+    return { status: rate(v, lim), text: unitTxt(v, c.unit, c.dp) };
   }
   // the tool's guidance limits, { id: { g, a } }
   const defaults = () => Object.fromEntries(CHECKS.map(c => [c.id, { g: [...c.g], a: [...c.a] }]));
@@ -3893,7 +3951,7 @@ const HFE_CHECKS = (() => {
   const SCREEN_CHECKS = ['viewDist', 'losCentre', 'gazeH', 'topVsEye', 'losNormal'];
   // R: the measured values; ctx: { screens (count), primary (index), armrests, noDesk, offSeat (null or the stance) }
   function applies(c, R, ctx) {
-    if (c.group === 'Vision' || c.id === 'pnlReach') return false;   // per screen and per control: rows() adds them
+    if (c.group === 'Vision' || c.group === 'HMI' || c.id === 'pnlReach') return false;   // per screen, display and control: rows() and the page add them
     if (c.id === 'armrest' && !ctx.armrests) return false;
     if (['deskRange', 'headrest', 'depthRange', 'armRange', 'lumbarRange', 'homeVsElbow', 'rom'].includes(c.id) && R[c.id] == null) return false;
     if (c.group === 'Clearance' && R[c.id] == null) return false;
@@ -3925,7 +3983,7 @@ const HFE_CHECKS = (() => {
       const c = r.base && CHECK[r.base];
       if (!c || r.v === undefined || !lim[c.id] || r.text === 'n/a') return { ...r };
       const n = rateValue(c, r.v, lim[c.id]); let text = n.text;
-      if (c.id === 'pnlReach') text = r.v > 0 ? `${fmt(r.v)} mm short` : `In reach, ${fmt(-r.v)} mm to spare`;
+      if (c.id === 'pnlReach' || c.id === 'hmiReach') text = r.v > 0 ? `${fmt(r.v)} mm short` : `In reach, ${fmt(-r.v)} mm to spare`;
       if (n.status !== r.status) changed.push({ key: r.key, name: r.name, from: r.status, to: n.status });
       return { ...r, status: n.status, text };
     });
@@ -3956,7 +4014,8 @@ if (typeof module !== 'undefined') module.exports = HFE_CHECKS;
        vars:     [{ name, type: 'number' | 'bool' | 'text', init, unit? }]
        screens:  [{ id, name, w, h, bg, widgets: [...] }]          w and h are design pixels
        start:    screen id shown first
-       displays: [{ env, role, node, screen }]                     where screens appear in Workspace Visualiser
+       displays: [{ env, role, node, screen, input?, gloves?, dist? }]   where screens appear in Workspace Visualiser; input
+                  (INPUTS), gloves (GLOVES) and dist (viewing distance, mm) are for the checks, and absent unless set
        scenarios: []                                                reserved for timed scenario playback (HMI-07) }
 
    Widgets: { id, type, x, y, w, h, visibleWhen?, ...type properties (TYPES below) }. A mock-up drawn elsewhere (a PNG or
@@ -3977,17 +4036,19 @@ if (typeof module !== 'undefined') module.exports = HFE_CHECKS;
 
    Hooks for later work, so it fits without changing the format:
      measure()    physical text heights and touch target sizes on a given display (mm, and arcmin at a viewing
-                  distance). The HMI checks (HMI-06: legibility, gloved touch targets, contrast) will compare these
-                  with traced limits; no pass or fail limits are applied here yet.
+                  distance), without limits. check() rates what is drawn (HMI-06, HMI-08): character height, contrast,
+                  touch target size, separation and reach, and where alerts sit, against MIL-STD-1472H.
      scenarios    timed events for scenario playback (HMI-07); kept and validated as a list, not yet played. */
 const HFE_HMI = (() => {
   const FORMAT = 'hfe-lab/hmi', VERSION = 1;
   const FONT = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
   // display colours. Meanings follow the usual coding of MIL-STD-1472H 5.2.2.6: red warning, amber caution, green
   // normal, cyan and white advisory or information.
-  const COLOURS = { green: '#3ccf6e', amber: '#ffb020', red: '#ff4a3d', cyan: '#3fc6ff', white: '#e9eef2', grey: '#8b98a5', magenta: '#ff5ad2', blue: '#4c8dff', black: '#05080b' };
+  const COLOURS = { green: '#3ccf6e', amber: '#ffb020', red: '#ff4a3d', cyan: '#3fc6ff', white: '#e9eef2', grey: '#98a5b2', magenta: '#ff5ad2', blue: '#4c8dff', black: '#05080b' };
   const colour = c => COLOURS[c] || (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : COLOURS.white);
-  const BG = '#0b1219', PANEL = '#131d27', EDGE = '#2c3b4a', DIM = '#6f7f8e', INK = '#dfe7ee';
+  // text in a coding colour on a dark background: red and blue are lightened, or they fall short of 6:1 (MIL-STD-1472H 5.2.2.7)
+  const INKS = { '#ff4a3d': '#ff8a80', '#4c8dff': '#9cc1ff' }, ink = c => INKS[c] || c;
+  const BG = '#0b1219', PANEL = '#131d27', EDGE = '#2c3b4a', DIM = '#97a5b2', INK = '#dfe7ee';
 
   /* ---------------- widget types ----------------
      props: what the Builder's inspector edits. kind: text, num, expr, actions, var, colour, select, items, tracks, bool, image, lines */
@@ -4006,7 +4067,7 @@ const HFE_HMI = (() => {
     slider:  { name: 'Slider', group: 'Controls', w: 240, h: 44, interactive: true, def: { var: '', min: 0, max: 100, step: 1, size: 16 },
                props: [P('var', 'Variable', 'var'), P('min', 'Minimum', 'num'), P('max', 'Maximum', 'num'), P('step', 'Step', 'num'), SIZE, VIS] },
     menu:    { name: 'Menu', group: 'Controls', w: 420, h: 44, interactive: true, def: { items: [{ text: 'One', onClick: '' }, { text: 'Two', onClick: '' }], orient: 'row', size: 16 },
-               props: [P('items', 'Items (text | actions, one a line)', 'items'), P('orient', 'Layout', 'select', { opts: ['row', 'column'] }), SIZE, VIS] },
+               props: [P('items', 'Items (text | actions, one a line)', 'items'), P('orient', 'Layout', 'select', { opts: ['row', 'column'] }), P('gap', 'Gap between items (px)', 'num'), SIZE, VIS] },
     readout: { name: 'Readout', group: 'Indicators', w: 160, h: 70, def: { label: 'Value', var: '', decimals: 0, unit: '', size: 28, colour: 'white' },
                props: [P('label', 'Label', 'text'), P('var', 'Variable', 'var'), P('decimals', 'Decimal places', 'num'), P('unit', 'Unit', 'text'), SIZE, P('colour', 'Colour', 'colour'), VIS] },
     gauge:   { name: 'Dial gauge', group: 'Indicators', w: 160, h: 160, def: { label: 'Gauge', var: '', min: 0, max: 100, warn: null, alarm: null, dir: 'high', unit: '', size: 18 },
@@ -4249,7 +4310,8 @@ const HFE_HMI = (() => {
   // the menu item under x, y in widget coordinates
   function menuItem(w, x, y) {
     const n = (w.items || []).length; if (!n) return -1;
-    const i = Math.floor(w.orient === 'column' ? (y / w.h) * n : (x / w.w) * n);
+    const col = w.orient === 'column', f = col ? (y / w.h) * n : (x / w.w) * n, i = Math.floor(f), dead = Math.max(0, +w.gap || 0) / 2, step = (col ? w.h : w.w) / n;
+    if (dead && ((f - i) * step < dead || (i + 1 - f) * step < dead)) return -1;   // the dead band between items (gap)
     return i >= 0 && i < n ? i : -1;
   }
   // the topmost interactive widget at (x, y) in screen pixels
@@ -4341,6 +4403,15 @@ const HFE_HMI = (() => {
     else if (type === 'arty') { g.arc(x, y, a * 0.45, 0, Math.PI * 2); g.fill(); }
     else if (type) txt(g, type.slice(0, 3).toUpperCase(), x, y + 1, h * 0.42, F[1], 'center', true);
   }
+  // a track's frame: its shape shows the side as well as its colour (MIL-STD-1472H 5.17.25.11, colour is never the only code)
+  function trackFrame(g, x, y, k) {
+    g.beginPath();
+    if (k === 'friend') g.arc(x, y, 8, 0, Math.PI * 2);
+    else if (k === 'hostile') { g.moveTo(x, y - 9); g.lineTo(x + 9, y); g.lineTo(x, y + 9); g.lineTo(x - 9, y); g.closePath(); }
+    else if (k === 'neutral') g.rect(x - 8, y - 8, 16, 16);
+    else { g.moveTo(x - 8, y); g.arc(x, y, 8, Math.PI, 0); g.lineTo(x + 8, y + 8); g.lineTo(x - 8, y + 8); g.closePath(); }
+    g.stroke();
+  }
   // pictures: the page supplies a loader (src → a drawable that is ready, or null while it loads, calling back when it is)
   let loadImage = () => null;
   const setImageLoader = f => { loadImage = f; };
@@ -4368,10 +4439,10 @@ const HFE_HMI = (() => {
       const a = w.align === 'right' ? 'right' : w.align === 'centre' ? 'center' : 'left';
       txt(g, text(w.text, sc), a === 'left' ? w.x + 4 : a === 'right' ? w.x + w.w - 4 : w.x + w.w / 2, w.y + w.h / 2, +w.size || 18, colour(w.colour), a, !!w.bold);
     },
-    button(g, w, sc, en) {
-      const on = !!evaluate(w.activeWhen, sc, false);
+    button(g, w, sc, en, opt) {
+      const on = opt && opt.assess ? opt.lit : !!evaluate(w.activeWhen, sc, false);
       rr(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, 6);
-      g.fillStyle = !en ? '#161e26' : on ? '#1d6fa5' : '#22303d'; g.fill();
+      g.fillStyle = !en ? '#161e26' : on ? '#14527d' : '#22303d'; g.fill();
       g.lineWidth = 2; g.strokeStyle = !en ? '#26313b' : on ? COLOURS.cyan : '#4a5d70'; g.stroke();
       txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 18, !en ? '#55626e' : INK, 'center', true);
     },
@@ -4390,13 +4461,13 @@ const HFE_HMI = (() => {
       g.beginPath(); g.arc(x0 + (x1 - x0) * f, y, 9, 0, Math.PI * 2); g.fillStyle = '#f4f7f9'; g.fill();
       txt(g, `${w.var || ''} ${num(v, (+w.step || 1) < 1 ? 1 : 0)}`, w.x + 10, w.y + w.h * 0.28, +w.size || 16, DIM, 'left');
     },
-    menu(g, w, sc) {
-      const n = (w.items || []).length || 1, col = w.orient === 'column';
+    menu(g, w, sc, en, opt) {
+      const gx = Math.max(2, (+w.gap || 0) / 2), n = (w.items || []).length || 1, col = w.orient === 'column';
       (w.items || []).forEach((it, i) => {
         const bw = col ? w.w : w.w / n, bh = col ? w.h / n : w.h, bx = col ? w.x : w.x + i * bw, by = col ? w.y + i * bh : w.y;
         const go = parseActions(it.onClick).actions.find(a => a.op === 'goto');
-        const on = it.activeWhen ? !!evaluate(it.activeWhen, sc, false) : !!(go && go.screen === sc.screen);
-        rr(g, bx + 2, by + 2, bw - 4, bh - 4, 5); g.fillStyle = on ? '#1d6fa5' : '#1c2733'; g.fill();
+        const on = opt && opt.assess ? opt.lit : it.activeWhen ? !!evaluate(it.activeWhen, sc, false) : !!(go && go.screen === sc.screen), ix = col ? 2 : gx, iy = col ? gx : 2;
+        rr(g, bx + ix, by + iy, bw - 2 * ix, bh - 2 * iy, 5); g.fillStyle = on ? '#14527d' : '#1c2733'; g.fill();
         g.lineWidth = 1.5; g.strokeStyle = on ? COLOURS.cyan : '#3a4a5a'; g.stroke();
         txt(g, text(it.text, sc), bx + bw / 2, by + bh / 2 + 1, +w.size || 16, INK, 'center', on);
       });
@@ -4419,7 +4490,7 @@ const HFE_HMI = (() => {
       if (Number.isFinite(v)) { const a = at(v); g.lineWidth = 3; g.strokeStyle = INK; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); g.stroke(); }
       g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
       const lv = levelOf(w, v), px = +w.size || 18;
-      txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), cx, cy + r * 0.55, px, lv === 'none' ? INK : COLOURS[lv], 'center', true);
+      txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), cx, cy + r * 0.55, px, lv === 'none' ? INK : ink(COLOURS[lv]), 'center', true);
       txt(g, text(w.label, sc), cx, w.y + 12, Math.max(11, px * 0.7), DIM, 'center');
     },
     bar(g, w, sc) {
@@ -4430,26 +4501,26 @@ const HFE_HMI = (() => {
         g.fillStyle = '#1c2732'; g.fillRect(bx, by, bw, bh); g.fillStyle = c; g.fillRect(bx, by + bh * (1 - f), bw, bh * f);
         g.strokeStyle = '#3a4a5a'; g.lineWidth = 1.5; g.strokeRect(bx, by, bw, bh);
         txt(g, text(w.label, sc), w.x + w.w / 2, w.y + px / 2 + 2, px * 0.8, DIM);
-        txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), w.x + w.w / 2, w.y + w.h - px / 2 - 4, px, c, 'center', true);
+        txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), w.x + w.w / 2, w.y + w.h - px / 2 - 4, px, ink(c), 'center', true);
       } else {
         const by = w.y + w.h * 0.55, bh = Math.max(8, w.h * 0.3), bx = w.x + 6, bw = w.w - 12;
         g.fillStyle = '#1c2732'; g.fillRect(bx, by, bw, bh); g.fillStyle = c; g.fillRect(bx, by, bw * f, bh);
         g.strokeStyle = '#3a4a5a'; g.lineWidth = 1.5; g.strokeRect(bx, by, bw, bh);
         txt(g, text(w.label, sc), bx, w.y + w.h * 0.28, px * 0.85, DIM, 'left');
-        txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), bx + bw, w.y + w.h * 0.28, px, c, 'right', true);
+        txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), bx + bw, w.y + w.h * 0.28, px, ink(c), 'right', true);
       }
     },
-    lamp(g, w, sc) {
-      const on = !!evaluate(w.onWhen, sc, false), c = colour(w.colour);
+    lamp(g, w, sc, en, opt) {
+      const on = !!(opt && opt.assess) || !!evaluate(w.onWhen, sc, false), c = colour(w.colour);
       rr(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, 4); g.fillStyle = on ? c : '#131b23'; g.fill();
       g.lineWidth = 2; g.strokeStyle = on ? c : '#34424f'; g.stroke();
-      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 16, on ? '#06090c' : '#4f5d6a', 'center', true);
+      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 16, on ? '#000' : '#4f5d6a', 'center', true);
     },
-    alert(g, w, sc) {
-      const shown = !!evaluate(w.when, sc, false), c = COLOURS[LEVEL[w.level] || 'red'];
+    alert(g, w, sc, en, opt) {
+      const shown = !!(opt && opt.assess) || !!evaluate(w.when, sc, false), c = COLOURS[LEVEL[w.level] || 'red'];
       rr(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, 4);
       if (shown) { g.fillStyle = c; g.fill(); } else { g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = c; g.stroke(); g.setLineDash([]); }
-      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 20, shown ? '#06090c' : c, 'center', true);
+      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 20, shown ? '#000' : c, 'center', true);
     },
     map(g, w, sc) {
       const cx = w.x + w.w / 2, cy = w.y + w.h / 2, R = Math.min(w.w, w.h) / 2 - 18, px = +w.size || 14;
@@ -4464,13 +4535,8 @@ const HFE_HMI = (() => {
       g.save(); g.translate(cx, cy); g.fillStyle = COLOURS.cyan; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 7); g.lineTo(-6, 7); g.closePath(); g.fill(); g.restore();
       for (const t of w.tracks || []) {
         const x = cx + (+t.x || 0) * R, y = cy - (+t.y || 0) * R, k = t.kind || 'unknown', c = { friend: COLOURS.cyan, hostile: COLOURS.red, neutral: COLOURS.green, unknown: COLOURS.amber }[k] || COLOURS.amber;
-        g.strokeStyle = c; g.lineWidth = 2; g.beginPath();
-        if (k === 'friend') g.arc(x, y, 8, 0, Math.PI * 2);
-        else if (k === 'hostile') { g.moveTo(x, y - 9); g.lineTo(x + 9, y); g.lineTo(x, y + 9); g.lineTo(x - 9, y); g.closePath(); }
-        else if (k === 'neutral') g.rect(x - 8, y - 8, 16, 16);
-        else { g.moveTo(x - 8, y); g.arc(x, y, 8, Math.PI, 0); g.lineTo(x + 8, y + 8); g.lineTo(x - 8, y + 8); g.closePath(); }
-        g.stroke();
-        if (t.label) txt(g, String(t.label), x + 12, y - 10, px, c, 'left');
+        g.strokeStyle = c; g.lineWidth = 2; trackFrame(g, x, y, k);
+        if (t.label) txt(g, String(t.label), x + 12, y - 10, px, ink(c), 'left');
       }
     },
     attitude(g, w, sc) {
@@ -4478,7 +4544,7 @@ const HFE_HMI = (() => {
       g.save(); g.beginPath(); g.rect(w.x, w.y, w.w, w.h); g.clip();
       g.translate(cx, cy); g.rotate(-r * Math.PI / 180);
       const big = Math.hypot(w.w, w.h) * 2, hy = p * k;
-      g.fillStyle = '#1f6fc0'; g.fillRect(-big, -big + hy, 2 * big, big); g.fillStyle = '#7b4a1e'; g.fillRect(-big, hy, 2 * big, big);
+      g.fillStyle = '#1a5fa8'; g.fillRect(-big, -big + hy, 2 * big, big); g.fillStyle = '#7b4a1e'; g.fillRect(-big, hy, 2 * big, big);
       g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-big, hy); g.lineTo(big, hy); g.stroke();
       // pitch ladder every 2.5°, numbered every 10°
       g.lineWidth = 1.6;
@@ -4604,7 +4670,7 @@ const HFE_HMI = (() => {
       }
       // the sweep, with a fading trail
       const t = (opt && opt.time) || 0, sweep = (+w.rpm || 0) > 0 ? (t * +w.rpm * 6) % 360 : 0;
-      if (+w.rpm > 0) for (let i = 0; i < 24; i++) {
+      if (+w.rpm > 0 && !(opt && opt.assess)) for (let i = 0; i < 24; i++) {
         const a1 = (sweep - i * 2 - 90) * Math.PI / 180, a0 = a1 - 2.2 * Math.PI / 180;
         g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fillStyle = `rgba(77,255,136,${0.32 * (1 - i / 24)})`; g.fill();
       }
@@ -4616,9 +4682,10 @@ const HFE_HMI = (() => {
         const x = cx + (+tr.x || 0) * R, y = cy - (+tr.y || 0) * R, brg = (Math.atan2(+tr.x || 0, +tr.y || 0) * 180 / Math.PI + 360) % 360;
         const age = +w.rpm > 0 ? ((sweep - brg) % 360 + 360) % 360 : 0, al = 1 - 0.75 * age / 360;
         const c = { friend: COLOURS.cyan, hostile: COLOURS.red, neutral: G, unknown: COLOURS.amber }[tr.kind] || G;
-        g.globalAlpha *= al; g.fillStyle = c; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
-        if (tr.label) txt(g, String(tr.label), x + 9, y - 9, px, c, 'left');
-        g.globalAlpha /= al;
+        g.globalAlpha *= al; g.fillStyle = c; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill();
+        g.globalAlpha /= al;   // the contact fades; its frame and label do not
+        if (tr.kind) { g.strokeStyle = c; g.lineWidth = 1.5; trackFrame(g, x, y, tr.kind); }
+        if (tr.label) txt(g, String(tr.label), x + 12, y - 10, px, ink(c), 'left');
       }
       g.fillStyle = G; g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
       if (range) txt(g, `${range} ${w.unit || ''}`, w.x + 8, w.y + 12, px, G, 'left', true);
@@ -4632,7 +4699,7 @@ const HFE_HMI = (() => {
       g.fillStyle = '#0b2232'; g.fillRect(w.x, w.y, w.w, w.h);
       for (let y = 0; y < w.h; y += cell) for (let x = 0; x < w.w; x += cell) {
         const v = f(x / w.w * 2, y / w.h * 2);
-        if (v > thr) { g.fillStyle = v > thr + 0.55 ? '#3a4a35' : v > thr + 0.25 ? '#33432f' : '#2b3a2a'; g.fillRect(w.x + x, w.y + y, cell + 0.5, cell + 0.5); }
+        if (v > thr) { g.fillStyle = v > thr + 0.55 ? '#33422f' : v > thr + 0.25 ? '#303f2d' : '#2b3a2a'; g.fillRect(w.x + x, w.y + y, cell + 0.5, cell + 0.5); }
         else if (v > thr - 0.07) { g.fillStyle = '#123247'; g.fillRect(w.x + x, w.y + y, cell + 0.5, cell + 0.5); }
       }
       // grid with lettered columns and numbered rows
@@ -4640,22 +4707,23 @@ const HFE_HMI = (() => {
       g.strokeStyle = 'rgba(200,220,235,.18)'; g.lineWidth = 1;
       for (let i = 1; i < n; i++) { g.beginPath(); g.moveTo(w.x + i * gw, w.y); g.lineTo(w.x + i * gw, w.y + w.h); g.stroke(); }
       for (let j = 1; j < rowsN; j++) { g.beginPath(); g.moveTo(w.x, w.y + j * gh); g.lineTo(w.x + w.w, w.y + j * gh); g.stroke(); }
-      for (let i = 0; i < n; i++) txt(g, String.fromCharCode(65 + (i % 26)), w.x + i * gw + gw / 2, w.y + px * 0.8, px * 0.8, 'rgba(200,220,235,.6)');
-      for (let j = 0; j < rowsN; j++) txt(g, String(j + 1), w.x + 6, w.y + j * gh + gh / 2, px * 0.8, 'rgba(200,220,235,.6)', 'left');
+      for (let i = 0; i < n; i++) txt(g, String.fromCharCode(65 + (i % 26)), w.x + i * gw + gw / 2, w.y + px * 0.8, px * 0.8, 'rgba(225,238,248,.95)');
+      for (let j = 0; j < rowsN; j++) txt(g, String(j + 1), w.x + 6, w.y + j * gh + gh / 2, px * 0.8, 'rgba(225,238,248,.95)', 'left');
       const P = (a, b) => [w.x + (+a || 0) * w.w, w.y + (+b || 0) * w.h], cells = l => String(l).split(',').map(x => x.trim());
       const nums = a => a.join(' ').split(/\s+/).filter(Boolean).map(Number);
-      // areas (polygons), routes (lines) and units (symbols)
+      // areas (polygons), routes (lines) and units (symbols); names in a coding colour sit on a dark plate, to be read over land
+      const plate = (t, x, y, s) => { g.fillStyle = 'rgba(5,10,15,.7)'; g.fillRect(x, y - s * 0.65, t.length * s * 0.68 + 8, s * 1.3); };
       if (evaluate(w.zonesWhen, sc, true)) for (const l of w.zones || []) {
         const c = cells(l), name = c[0], col = colour(c[1]), pts = nums(c.slice(2)); if (pts.length < 6) continue;
         g.beginPath(); for (let i = 0; i + 1 < pts.length; i += 2) { const [x, y] = P(pts[i], pts[i + 1]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath();
         g.globalAlpha *= 0.18; g.fillStyle = col; g.fill(); g.globalAlpha /= 0.18; g.setLineDash([8, 5]); g.strokeStyle = col; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
-        const [lx, ly] = P(pts[0], pts[1]); txt(g, name, lx + 6, ly + px, px, col, 'left', true);
+        const [lx, ly] = P(pts[0], pts[1]); plate(name, lx + 2, ly + px, px); txt(g, name, lx + 6, ly + px, px, ink(col), 'left', true);
       }
       if (evaluate(w.routesWhen, sc, true)) for (const l of w.routes || []) {
         const c = cells(l), col = colour(c[0]), lab = c[1], pts = nums(c.slice(2)); if (pts.length < 4) continue;
         g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i + 1 < pts.length; i += 2) { const [x, y] = P(pts[i], pts[i + 1]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
         for (let i = 0; i + 1 < pts.length; i += 2) { const [x, y] = P(pts[i], pts[i + 1]); g.fillStyle = col; g.fillRect(x - 4, y - 4, 8, 8); }
-        const [x, y] = P(pts[pts.length - 2], pts[pts.length - 1]); if (lab) txt(g, lab, x + 8, y - 8, px * 0.9, col, 'left');
+        const [x, y] = P(pts[pts.length - 2], pts[pts.length - 1]); if (lab) { plate(lab, x + 6, y - 8, px * 0.9); txt(g, lab, x + 8, y - 8, px * 0.9, ink(col), 'left'); }
       }
       if (evaluate(w.unitsWhen, sc, true)) for (const l of w.units || []) {
         const c = cells(l), [x, y] = P(c[0], c[1]); symbol(g, x, y, c[3] || 'unknown', c[4] || '', px * 1.6);
@@ -4664,7 +4732,7 @@ const HFE_HMI = (() => {
       if (w.title) { const t = text(w.title, sc), tw = Math.min(w.w - 8, Math.max(px * 6, t.length * px * 0.62 + px)); g.fillStyle = 'rgba(5,10,15,.7)'; g.fillRect(w.x + w.w - tw - 4, w.y + 4, tw, px * 1.6); txt(g, t, w.x + w.w - 4 - tw / 2, w.y + 4 + px * 0.8, px * 0.9, '#e9eef2', 'center', true); }
       g.strokeStyle = '#2c3b4a'; g.lineWidth = 2; g.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
     },
-    table(g, w, sc) {
+    table(g, w, sc, en, opt) {
       const px = +w.size || 15, rh = tableRow(w), cols = String(w.columns || '').split('|').map(c => c.trim()), n = Math.max(1, cols.length), cw = w.w / n;
       const sel = w.var ? +sc[w.var] : 0;
       g.fillStyle = '#0f171f'; g.fillRect(w.x, w.y, w.w, w.h);
@@ -4672,9 +4740,9 @@ const HFE_HMI = (() => {
       cols.forEach((c, i) => txt(g, c, w.x + i * cw + 8, w.y + rh / 2 + 1, px * 0.85, COLOURS.cyan, 'left', true));
       (w.rows || []).forEach((r, j) => {
         const y = w.y + rh * (j + 1); if (y + rh > w.y + w.h + 1) return;
-        if (sel === j + 1) { g.fillStyle = '#1d4f78'; g.fillRect(w.x, y, w.w, rh); } else if (j % 2) { g.fillStyle = '#131e28'; g.fillRect(w.x, y, w.w, rh); }
+        if (sel === j + 1 || (opt && opt.assess && w.var)) { g.fillStyle = '#0e2b42'; g.fillRect(w.x, y, w.w, rh); } else if (j % 2) { g.fillStyle = '#131e28'; g.fillRect(w.x, y, w.w, rh); }
         String(r).split('|').forEach((c, i) => { const t = text(c.trim(), sc), hot = /^(RED|HOSTILE|HOS|ALERT|LOST|FAIL|NO GO|U\/S)/i.test(t), warn = /^(AMBER|DEGRADED|DELAYED|LOW)/i.test(t), good = /^(GREEN|OK|READY|ON TASK|GO)$/i.test(t);
-          txt(g, t, w.x + i * cw + 8, y + rh / 2 + 1, px, hot ? COLOURS.red : warn ? COLOURS.amber : good ? COLOURS.green : INK, 'left'); });
+          txt(g, t, w.x + i * cw + 8, y + rh / 2 + 1, px, hot ? ink(COLOURS.red) : warn ? COLOURS.amber : good ? COLOURS.green : INK, 'left'); });
       });
       g.strokeStyle = '#2c3b4a'; g.lineWidth = 1.5; g.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
     },
@@ -4716,6 +4784,210 @@ const HFE_HMI = (() => {
     return { x: (u * disp.wMm - F.offX) / F.mmPerPx, y: ((1 - v) * disp.hMm - F.offY) / F.mmPerPx };
   }
 
+  /* ---------------- checks against MIL-STD-1472H (HMI-06, HMI-08) ----------------
+     Limits read in the standard itself (15 September 2020, distribution A). The workspace rates the same measures through
+     core/checks.js (ids in `check`), where they can be edited; tests/hmi.test.js holds the two in step.
+     g: green at or above (or, for angles, at or below); a: amber to here, red beyond. */
+  const STD = 'MIL-STD-1472H';
+  const LIMITS = {
+    text:       { check: 'hmiText', name: 'Character height', unit: '′', g: 15, a: 10, src: STD + ' 5.17.18.2' },
+    textFlight: { check: 'hmiTextFlight', name: 'Character height, read in flight', unit: '′', g: 24, a: 24, src: STD + ' 5.17.18.3' },
+    textMask:   { check: 'hmiTextMask', name: 'Character height, mask worn', unit: '′', g: 20, a: 20, src: STD + ' 5.17.18.9' },
+    textHud:    { check: 'hmiTextHud', name: 'Character height, head-up display', unit: '′', g: 28, a: 28, src: STD + ' 5.2.2.15.9.1' },
+    contrast:   { check: 'hmiContrast', name: 'Contrast ratio', unit: ':1', g: 10, a: 6, src: STD + ' 5.2.2.7' },
+    target:     { check: 'hmiTarget', name: 'Touch target size', unit: ' mm', g: 15, a: 15, src: STD + ' 5.1.3.1.17, Figure 3' },
+    gap:        { check: 'hmiGap', name: 'Touch target separation', unit: ' mm', g: 5, a: 3, src: STD + ' 5.1.3.1.17, Figure 3' },
+    alert:      { check: 'hmiAlert', name: 'Alert, angle from normal line of sight', unit: '°', g: 15, a: 15, max: true, src: STD + ' 5.2.3.1.11' },
+    reach:      { check: 'hmiReach', name: 'Touch target reach', unit: ' mm', g: 0, a: 25, max: true, src: STD + ' 5.1.3.1.13' },
+    colour:     { check: null, name: 'Colour coding', unit: '', src: STD + ' 5.17.25.11' }
+  };
+  // Figure 3 note 2 adds 5 mm to each dimension for cotton anti-flash gloves. It gives nothing for thicker gloves, so the
+  // same 5 mm is used for them and marked to be confirmed.
+  const GLOVES = { bare: { name: 'bare hands', add: 0 }, antiflash: { name: 'anti-flash gloves', add: 5 }, other: { name: 'gloves', add: 5, tbc: true } };
+  const INPUTS = { touch: 'Touch', cursor: 'Cursor or keys', none: 'Display only' };
+  const LARGE = 812.8;   // a display over 32 in (81.28 cm) across the diagonal is a large display (5.2.2.8 d)
+  // how a display is operated: as set, or by touch unless it is a large display
+  const inputOf = (x, disp) => (x && INPUTS[x.input] ? x.input : Math.hypot(disp.wMm, disp.hMm) > LARGE ? 'cursor' : 'touch');
+
+  /* contrast ratio of two colours as luminances, brighter over darker (3.2.14). The luminances are relative (sRGB), with 5 %
+     of white added to both for light reflected from the screen (the WCAG 2 convention, an assumption: the standard measures
+     the real display in its real lighting). */
+  function rgba(c) {
+    c = String(c || '').trim(); let m;
+    if ((m = /^#([0-9a-f]{3,8})$/i.exec(c))) {
+      let h = m[1]; if (h.length < 6) h = [...h].map(x => x + x).join('');
+      return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).concat(h.length === 8 ? parseInt(h.slice(6), 16) / 255 : 1);
+    }
+    if ((m = /^rgba?\(([^)]+)\)$/i.exec(c))) { const v = m[1].split(',').map(Number); return [v[0], v[1], v[2], v[3] == null ? 1 : v[3]]; }
+    return [255, 255, 255, 1];
+  }
+  const lum = c => { const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const over = (c, b) => [0, 1, 2].map(i => c[i] * c[3] + b[i] * (1 - c[3]));
+  function contrast(a, b) { const x = lum(Array.isArray(a) ? a : rgba(a)) + 0.05, y = lum(Array.isArray(b) ? b : rgba(b)) + 0.05; return Math.max(x, y) / Math.min(x, y); }
+
+  /* A canvas context that records instead of drawing: every filled shape and every piece of text, with its size, colour and
+     place. The checks read what is really drawn (a readout's small label, a tape's numbers), not a widget's nominal size. */
+  function recorder() {
+    const fills = [], texts = [], stack = [], INF = 1e9;
+    let m = [1, 0, 0, 1, 0, 0], clip = [-INF, -INF, INF, INF], path = [], who = null;
+    const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+    const at = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    const box = P => { const b = [INF, INF, -INF, -INF]; for (const s of P) for (const [x, y] of s) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
+    const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+    const col = () => { const c = rgba(g.fillStyle); c[3] *= g.globalAlpha; return c; };
+    const put = P => fills.push({ who, P, box: meet(box(P), clip), c: col() });
+    const quad = (x, y, w, h) => [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)];
+    const sub = () => path[path.length - 1] || (path.push([]), path[0]);
+    const nop = () => {};
+    const g = {
+      globalAlpha: 1, fillStyle: '#000', strokeStyle: '#000', font: '10px x', textAlign: 'left', textBaseline: 'alphabetic', lineWidth: 1, lineCap: 'butt',
+      save() { stack.push([m, clip, g.globalAlpha, g.fillStyle, g.font, g.textAlign]); },
+      restore() { const s = stack.pop(); if (s) [m, clip, g.globalAlpha, g.fillStyle, g.font, g.textAlign] = s; },
+      setTransform(a, b, c, d, e, f) { m = [a, b, c, d, e, f]; }, translate(x, y) { m = mul(m, [1, 0, 0, 1, x, y]); }, scale(x, y) { m = mul(m, [x, 0, 0, y, 0, 0]); },
+      rotate(a) { const c = Math.cos(a), s = Math.sin(a); m = mul(m, [c, s, -s, c, 0, 0]); },
+      beginPath() { path = []; }, moveTo(x, y) { path.push([at(x, y)]); }, lineTo(x, y) { sub().push(at(x, y)); }, closePath: nop,
+      rect(x, y, w, h) { path.push(quad(x, y, w, h)); }, arcTo(x1, y1) { sub().push(at(x1, y1)); },   // a rounded corner counts as square
+      arc(x, y, r, a0, a1) { g.ellipse(x, y, r, r, 0, a0, a1); },
+      ellipse(x, y, rx, ry, rot, a0, a1) { const s = sub(); for (let i = 0; i <= 16; i++) { const a = a0 + (a1 - a0) * i / 16; s.push(at(x + rx * Math.cos(a), y + ry * Math.sin(a))); } },
+      fill() { if (path.length) put(path); }, clip() { if (path.length) clip = meet(clip, box(path)); }, fillRect(x, y, w, h) { put([quad(x, y, w, h)]); },
+      fillText(t, x, y) {
+        t = String(t); if (!t.trim()) return;
+        const px = parseFloat(/([\d.]+)px/.exec(g.font)[1]), w = t.length * px * 0.56, x0 = g.textAlign === 'center' ? x - w / 2 : g.textAlign === 'right' ? x - w : x;
+        const pts = [0.05, 0.28, 0.5, 0.72, 0.95].map(f => at(x0 + w * f, y)), c = pts[2];
+        if (c[0] < clip[0] || c[0] > clip[2] || c[1] < clip[1] || c[1] > clip[3]) return;   // out of sight, such as a tape's next number
+        texts.push({ who, t, px: px * Math.hypot(m[0], m[1]), c: col(), pts, n: fills.length });
+      },
+      drawImage(im, x, y, w, h) { const P = [quad(x, y, w, h)]; fills.push({ who, P, box: meet(box(P), clip), c: null }); },
+      stroke: nop, strokeRect: nop, setLineDash: nop, strokeText: nop, clearRect: nop, measureText: t => ({ width: String(t).length * 8 })
+    };
+    return { g, fills, texts, of: w => { who = w; } };
+  }
+  const inside = (P, x, y) => P.some(s => { let c = false; for (let i = 0, j = s.length - 1; i < s.length; j = i++) if ((s[i][1] > y) !== (s[j][1] > y) && x < (s[j][0] - s[i][0]) * (y - s[i][1]) / (s[j][1] - s[i][1]) + s[i][0]) c = !c; return c; });
+
+  // the screens a display can show: its first one and every one its controls lead to
+  function reachable(doc, first) {
+    const seen = [], todo = [screenOf(doc, first).id];
+    while (todo.length) {
+      const id = todo.shift(); if (seen.includes(id)) continue; seen.push(id);
+      for (const w of screenOf(doc, id).widgets) for (const src of [w.onClick, ...(w.type === 'menu' ? (w.items || []).map(i => i.onClick) : [])])
+        for (const a of parseActions(src).actions) if (a.op === 'goto' && doc.screens.some(s => s.id === a.screen)) todo.push(a.screen);
+    }
+    return seen;
+  }
+  const widgetName = w => { const t = String(w.text || w.label || w.title || (w.type === 'menu' ? (w.items || []).map(i => i.text).join(', ') : '') || '').trim(); return `${TYPES[w.type].name}${t ? ` “${t.length > 28 ? t.slice(0, 27) + '…' : t}”` : ' ' + w.id}`; };
+  // the press areas of a widget in design pixels: a menu's items and a selecting table's rows are targets of their own
+  function targetsOf(w) {
+    const gap = Math.max(0, +w.gap || 0), box = (x, y, bw, bh, label) => ({ widget: w.id, type: w.type, label, x, y, w: bw, h: bh });
+    if (w.type === 'table') {
+      if (!w.var) return [];
+      const rh = tableRow(w), out = []; (w.rows || []).forEach((r, i) => { if (w.y + rh * (i + 2) <= w.y + w.h + 1) out.push(box(w.x, w.y + rh * (i + 1), w.w, rh, `row ${i + 1}`)); }); return out;
+    }
+    if (w.type === 'menu') {
+      const it = w.items || [], n = it.length || 1, col = w.orient === 'column', bw = col ? w.w : w.w / n, bh = col ? w.h / n : w.h;
+      return it.map((t, i) => (col ? box(w.x, w.y + i * bh + gap / 2, w.w, bh - gap, t.text) : box(w.x + i * bw + gap / 2, w.y, bw - gap, w.h, t.text)));
+    }
+    return TYPES[w.type].interactive && !(w.type === 'alert' && !w.onClick) ? [box(w.x, w.y, w.w, w.h, '')] : [];
+  }
+  /* What one screen draws, in design pixels: text (smallest and least contrast per widget), press areas, the closest pair of
+     them, alerts, and states shown by colour alone. Values are the prototype's initial ones; lamps are lit, alerts shown,
+     buttons and menu items taken both lit and unlit, and controls enabled. A hidden widget is measured over what is under it
+     when it shows: the widgets visible at the start and those with the same condition. */
+  function assess(doc, screenId, state) {
+    const s = screenOf(doc, screenId), st = state || initState(doc), scope = scopeOf(st, s.id), text_ = [], targets = [], alerts = [], colourOnly = [];
+    const vis = w => !!evaluate(w.visibleWhen, scope, true), key = w => String(w.visibleWhen || '').trim(), together = (a, b) => vis(a) && vis(b) || (key(a) && key(a) === key(b));
+    const R = recorder(), W = new Map(s.widgets.map(w => [w.id, w])), bg = rgba(s.bg || BG);
+    for (const w of s.widgets) {
+      R.of(w.id);
+      if (w.type === 'image') { if (w.src) R.g.drawImage(null, w.x, w.y, w.w, w.h); continue; }
+      for (const lit of w.type === 'menu' || (w.type === 'button' && w.activeWhen) ? [false, true] : [w.type !== 'button']) {
+        R.g.save(); R.g.beginPath(); R.g.rect(w.x, w.y, w.w, w.h); R.g.clip();
+        try { DRAW[w.type](R.g, w, scope, true, { assess: true, lit }); } catch (e) { /* as render(): a widget that cannot draw is skipped */ }
+        R.g.restore();
+      }
+      const c = { x: w.x + w.w / 2, y: w.y + w.h / 2 };
+      if (w.type === 'alert') alerts.push({ widget: w.id, level: w.level || 'warning', ...c });
+      if (w.type === 'lamp' && (w.colour === 'red' || w.colour === 'amber')) alerts.push({ widget: w.id, level: w.colour === 'red' ? 'warning' : 'caution', ...c });
+      if (w.type === 'lamp' && !String(w.text || '').trim()) colourOnly.push({ widget: w.id, why: 'has no text, so only its colour says what it means' });
+      targets.push(...targetsOf(w));
+    }
+    for (const t of R.texts) {
+      const me = W.get(t.who); let cr = Infinity, picture = false;
+      for (const [x, y] of t.pts) {
+        let b = bg.slice(0, 3);
+        for (let i = 0; i < t.n && b; i++) {
+          const f = R.fills[i]; if (x < f.box[0] || x > f.box[2] || y < f.box[1] || y > f.box[3]) continue;
+          if (f.who !== t.who && !together(W.get(f.who), me)) continue;
+          if (inside(f.P, x, y)) b = f.c ? over(f.c, b || [0, 0, 0]) : null;
+        }
+        if (!b) { picture = true; break; }
+        cr = Math.min(cr, contrast(over(t.c, b), b));
+      }
+      text_.push({ widget: t.who, t: t.t, px: t.px, contrast: picture ? null : cr, x: t.pts[2][0], y: t.pts[2][1] });
+    }
+    let gap = null;
+    for (let i = 0; i < targets.length; i++) for (let j = i + 1; j < targets.length; j++) {
+      const a = targets[i], b = targets[j]; if (a.widget !== b.widget && !together(W.get(a.widget), W.get(b.widget))) continue;
+      const d = Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
+      a.gap = Math.min(a.gap == null ? Infinity : a.gap, d); if (!gap || d < gap.px) gap = { px: d, a, b };
+      b.gap = Math.min(b.gap == null ? Infinity : b.gap, d);
+    }
+    return { screen: s.id, text: text_, targets, gap, alerts, colourOnly, pictures: s.widgets.some(w => w.type === 'image' && w.src) };
+  }
+
+  /* check(doc, x, disp): one display entry x ({ screen, input?, dist?, gloves? }) on a display
+       disp { wMm, hMm, distMm?, gloves?, mask?, flight?, hud?, eye?, los?, shoulders?, reach? }
+     eye, los (unit vector along the normal line of sight) and shoulders are { u, v, n } in mm from the display's centre: u to
+     the reader's right, v up the face, n out of it; reach is the straight arm to the fingertip. The workspace sends them, so
+     distance, angle and reach are taken for each widget. Without them distMm is used, and what needs them is left out.
+     Returns { screens, input, gloves, worst: { <limit>: finding }, findings (every widget's worst per limit, worst first),
+     skipped: [what could not be checked and why] }; a finding is { limit, v, status, screen, widget, name, text, src }. */
+  const rank = { bad: 0, warn: 1, ok: 2 };
+  function rate(k, v) { const L = LIMITS[k], e = 1e-6; return L.max ? (v <= L.g + e ? 'ok' : v <= L.a + e ? 'warn' : 'bad') : v >= L.g - e ? 'ok' : v >= L.a - e ? 'warn' : 'bad'; }
+  function check(doc, x, disp, opt = {}) {
+    const input = inputOf(x, disp), touch = input === 'touch', gl = GLOVES[(x && x.gloves) || disp.gloves] || GLOVES.bare, skipped = [], all = [];
+    const textKey = disp.hud ? 'textHud' : disp.flight ? 'textFlight' : disp.mask ? 'textMask' : 'text', E = disp.eye, dist0 = (x && +x.dist) || disp.distMm;
+    const screens = reachable(doc, x && x.screen), minus = (a, b) => ({ u: a.u - b.u, v: a.v - b.v, n: a.n - b.n }), len = a => Math.hypot(a.u, a.v, a.n);
+    const r1 = v => String(Math.round(v * 10) / 10).replace('-', '−'), lo = v => r1(Math.floor(v * 10 + 1e-6) / 10);   // lo: a value just short of a limit never reads as the limit
+    for (const id of screens) {
+      const s = screenOf(doc, id), A = (opt.assess || assess)(doc, id), F = fit(s, disp), W = new Map(s.widgets.map(w => [w.id, w]));
+      const at = (px, py) => ({ u: F.offX + px * F.mmPerPx - disp.wMm / 2, v: disp.hMm / 2 - F.offY - py * F.mmPerPx, n: 0 });
+      const add = (k, wid, v, text, status) => all.push({ limit: k, v, status: status || rate(k, v), screen: id, widget: wid, name: widgetName(W.get(wid)), text, src: LIMITS[k].src });
+      for (const t of A.text) {
+        const d = E && !(x && +x.dist) ? len(minus(at(t.x, t.y), E)) : dist0, mm = t.px * CAP * F.mmPerPx;
+        if (d > 0) { const v = arcmin(mm, d); add(textKey, t.widget, v, `“${t.t}” is ${lo(v)}′ (${r1(mm)} mm at ${Math.round(d)} mm)`); }
+        if (t.contrast != null) add('contrast', t.widget, t.contrast, `“${t.t}” is ${lo(t.contrast)}:1`);
+      }
+      if (touch) {
+        for (const t of A.targets) {
+          const wmm = t.w * F.mmPerPx, hmm = t.h * F.mmPerPx, v = Math.min(wmm, hmm) - gl.add, nm = t.label ? `${t.label}: ` : '';
+          add('target', t.widget, v, `${nm}${r1(wmm)} × ${r1(hmm)} mm${gl.add ? `, ${r1(v)} mm left after ${gl.add} mm for ${gl.name}` : ''}`);
+          if (t.gap != null) add('gap', t.widget, t.gap * F.mmPerPx, `${nm}${r1(t.gap * F.mmPerPx)} mm to the next target`);
+          if (disp.shoulders && disp.reach > 0) {
+            const p = at(t.x + t.w / 2, t.y + t.h / 2), short = Math.min(...disp.shoulders.map(q => len(minus(p, q)))) - disp.reach;
+            add('reach', t.widget, short, `${nm}${short > 0 ? `${Math.ceil(short)} mm out of reach` : `${Math.floor(-short)} mm to spare`}`);
+          }
+        }
+      }
+      if (E && disp.los) for (const a of A.alerts) {
+        if (a.level === 'advisory') continue;
+        const q = minus(at(a.x, a.y), E), v = Math.acos(Math.min(1, Math.max(-1, (q.u * disp.los.u + q.v * disp.los.v + q.n * disp.los.n) / len(q)))) * 180 / Math.PI;
+        add('alert', a.widget, v, `${a.level === 'warning' ? 'Warning' : 'Caution'} ${r1(Math.ceil(v * 10 - 1e-6) / 10)}° from the normal line of sight`, a.level === 'caution' && rate('alert', v) === 'bad' ? 'warn' : undefined);
+      }
+      for (const c of A.colourOnly) add('colour', c.widget, null, `It ${c.why}`, 'warn');
+      if (A.pictures) skipped.push(`${s.name}: text inside a picture is not read`);
+    }
+    if (!(dist0 > 0) && !E) skipped.push('Character height needs a viewing distance: open Workspace Visualiser, or enter one');
+    if (!E || !disp.los) skipped.push('Alert position needs the operator: open Workspace Visualiser');
+    if (touch && !(disp.shoulders && disp.reach > 0)) skipped.push('Reach needs the operator: open Workspace Visualiser');
+    if (!touch) skipped.push(`Touch targets and reach: this display is set to ${INPUTS[input].toLowerCase()}`);
+    if (touch && gl.tbc) skipped.push(`The standard's 5 mm glove allowance is for anti-flash gloves. It gives none for thicker ones, so this is to be confirmed`);
+    // one finding per widget and limit: the worst
+    const sev = (p, q) => rank[p.status] - rank[q.status] || (LIMITS[p.limit].max ? q.v - p.v : p.v - q.v), best = new Map();
+    for (const f of all) { const k = f.limit + '|' + f.screen + '|' + f.widget, o = best.get(k); if (!o || sev(f, o) < 0) best.set(k, f); }
+    const order = Object.keys(LIMITS), findings = [...best.values()].sort((p, q) => rank[p.status] - rank[q.status] || order.indexOf(p.limit) - order.indexOf(q.limit) || sev(p, q)), worst = {};
+    for (const f of all) if (!worst[f.limit] || sev(f, worst[f.limit]) < 0) worst[f.limit] = f;
+    return { screens, input, gloves: gl, worst, findings, skipped };
+  }
 
   /* ---------------- presets ----------------
      Ready-made screens to start from. Flight and sensor screens follow common, public display conventions (attitude in
@@ -4938,7 +5210,7 @@ const HFE_HMI = (() => {
     ['Protective marking', doc.marking || 'Not set'], ...((EVD() && EVD().projectRows(doc.project)) || [])];
 
   return { FORMAT, VERSION, REVIEW, DETAILS, cleanDetails, design, inputsHash, detailRows, TYPES, COLOURS, colour, newDoc, blankScreen, create, normalise, validate, example, screenOf, displayKey, current,
-    parseExpr, evaluate, names, parseActions, initState, run, hit, press, visible, text, render, measure, pixelAt, fit, menuItem, setImageLoader, animated, symbol, PRESETS, addPreset };
+    parseExpr, evaluate, names, parseActions, initState, run, hit, press, visible, text, render, measure, pixelAt, fit, menuItem, LIMITS, GLOVES, INPUTS, inputOf, contrast, reachable, targetsOf, assess, check, setImageLoader, animated, symbol, PRESETS, addPreset };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HMI;
 
@@ -7556,7 +7828,7 @@ const HFE_SOLVER = (() => {
   function handPose(hk, spec = {}) {
     const sk = spec.base ? { ...hk, base: spec.base } : hk, ix = hk.dofIndex, n = hk.dofs.length, D = hk.digits;
     const lim = hk.dofs.map(d => d.lim), cl = (i, v) => clamp(v, lim[i][0], lim[i][1]);
-    const fromPose = P => { const q = new Array(n).fill(0); D.forEach((g, i) => (i === 0 ? [P[3] * 0.6, P[3], P[3] * 0.8] : P.slice(0, 3).map(a => a * (1 + (i - 2) * 0.04))).forEach((a, k) => { q[ix[g.flex[k]]] = cl(ix[g.flex[k]], a * D2R); })); return q; };
+    const fromPose = P => { const q = new Array(n).fill(0); D.forEach((g, i) => (i === 0 ? [P[3] * 0.6, P[3], P[3] * 0.8] : (i === 1 && P[4] != null ? P.slice(4, 7) : P.slice(0, 3)).map(a => a * (1 + (i - 2) * 0.04))).forEach((a, k) => { q[ix[g.flex[k]]] = cl(ix[g.flex[k]], a * D2R); })); return q; };
     let q = fromPose(spec.pose || [14, 28, 14, 10]), cost = 0;
     const shape = spec.shape ? sdf(spec.shape) : null, pad = hk.pad;
     const phal = (g, k) => ({ seg: g.segs[k], a: v3(), b: hk.segs[hk.index[g.segs[k]]].end });
@@ -8577,6 +8849,22 @@ function kitLim(sk, lim = {}) {
   }
   return lim;
 }
+/* A hand pressing something with the index finger (HMI-08, PNL-09): W.hands holds 'hmi:<display>:<widget>' for a touch target
+   of the HMI shown there, or 'pnl:<control>' for a control of the panel from the Panel Builder. The hand
+   carries on the line of the forearm, wrist straight, with the fingertip on the target; the elbow and the hand are found
+   together in a few passes. A target that is not in the scene leaves the hand resting. */
+const isPress = id => /^(hmi|pnl):/.test(id || '');
+function pressTarget(id, W, G, Sv, side, HL, env) {
+  let t = null;
+  try { if (id.startsWith('hmi:')) t = HMI3D.pressPoint(id, W, G); else { const q = PNL3D.points(), c = q && q.list.find(x => x.id === id.slice(4)); if (c) t = { p: c.p.clone(), n: c.n, node: 'pnl.' + c.id }; } } catch { t = null; }
+  if (!t) return null;
+  // the index finger is shorter than the hand, and lies to its thumb side
+  const wristFor = d => { const across = new V3().crossVectors(d, YAX).normalize(); return t.p.clone().addScaledVector(d, -INDEX.reach * HL).addScaledVector(across, side * INDEX.off * HL); };
+  let d = new V3().subVectors(t.p, Sv).normalize(), Wt = wristFor(d);
+  for (let i = 0; i < 4; i++) { d = new V3().subVectors(t.p, armIK(Sv, Wt, G.Lu, G.Lf, side, env).E).normalize(); Wt = wristFor(d); }
+  return { Wt, tip: Wt.clone().addScaledVector(d, HL), tilt: Math.asin(clamp(d.y, -1, 1)), node: t.node, point: t.p };
+}
+const INDEX = { reach: 0.88, off: 0.135 };   // the pressing fingertip from the wrist, of the hand's length: along and across it
 function solve(M, W, ov) {
   KIT_M = M;
   const G = {}, R = {};
@@ -8704,11 +8992,12 @@ function solve(M, W, ov) {
   for (const side of [-1, 1]) {
     const Sv = new V3(Sh.x, Sh.y, side * ghZ);
     const id = W.hands[side < 0 ? 'L' : 'R'];
-    const ob = id === '' ? null : (objs.find(x => x.o.id === id) || kbFirst || null);
-    let t0 = ob ? ob.hand(side, Sv) : null;
+    const press = isPress(id) ? pressTarget(id, W, { E, scr, arms: { [-1]: { S: Sv }, [1]: { S: Sv } }, Lu, Lf }, Sv, side, HL, trunkEnv) : null;   // a fingertip on a touch target or panel control
+    const ob = id === '' || isPress(id) ? null : (objs.find(x => x.o.id === id) || kbFirst || null);
+    let t0 = press || (ob ? ob.hand(side, Sv) : null);
     // a gripped handle is held in line with the forearm: grip again with the elbow that the first grip gives
     if (t0 && t0.basis) t0 = ob.hand(side, Sv, (ov && ov.arms ? ov.arms[side] : armIK(Sv, t0.Wt, Lu, Lf, side, trunkEnv)).E);
-    const t = t0 ? { ...t0, floor: t0.floor != null ? t0.floor : ob.o.base != null ? ob.o.base : deskY } : { Wt: new V3(Sh.x + 260, deskY + 30, side * 150), tip: new V3(Sh.x + 260 + 0.6 * HL, deskY + 20, side * 150), tilt: 0 };
+    const t = press || (t0 ? { ...t0, floor: t0.floor != null ? t0.floor : ob.o.base != null ? ob.o.base : deskY } : { Wt: new V3(Sh.x + 260, deskY + 30, side * 150), tip: new V3(Sh.x + 260 + 0.6 * HL, deskY + 20, side * 150), tilt: 0 });
     const ik = ov && ov.arms ? ov.arms[side] : armIK(Sv, t.Wt, Lu, Lf, side, trunkEnv);
     const El = ik.E, Wr = ik.W, Sa = ik.S || Sv;   // the whole-body solver's shoulder follows trunk twist and side bend
     const elbow = deg(new V3().subVectors(Sa, El).angleTo(new V3().subVectors(Wr, El)));
@@ -8718,7 +9007,7 @@ function solve(M, W, ov) {
     // wrist extension: for a gripped handle, from the hand's frame (fingers rotated towards the back of the hand)
     const fa = new V3().subVectors(Wr, El).normalize();
     const wrist = t.basis ? deg(Math.atan2(fa.dot(t.basis.x), -fa.dot(t.basis.y))) : deg(t.tilt) - slope;
-    arms[side] = { S: Sa, E: El, W: Wr, hand: t, elbow, shFlex, shAbd, wrist, reach: ik.short, obj: ob ? ob.o.id : null, pose: ob ? ob.o.type : 'rest' };
+    arms[side] = { S: Sa, E: El, W: Wr, hand: t, elbow, shFlex, shAbd, wrist, reach: ik.short, obj: ob ? ob.o.id : null, press: press ? { id, node: press.node } : null, pose: press ? 'press' : ob ? ob.o.type : 'rest' };
   }
   R.homeVsElbow = kbFirst ? ((kbFirst.o.base != null ? kbFirst.o.base : deskY) + kbFirst.o.homeRowH) - (seatY + M.elbowrestheight) : null;
   for (const k of ['elbow', 'shFlex', 'shAbd', 'wrist', 'reach']) R[k] = { L: arms[-1][k], R: arms[1][k] };
@@ -8759,6 +9048,14 @@ function solve(M, W, ov) {
   Object.assign(G, { arms, ghZ, reachH });
   return { G, R };
 }
+// the screen checks' values for a display with world points P (screenWorld), seen from the eye at Ev
+function displayFrom(P, Ev) {
+  const toEye = new V3().subVectors(Ev, P.centre), hd = Math.hypot(P.centre.x - Ev.x, P.centre.z - Ev.z);
+  return {
+    viewDist: toEye.length(), losCentre: deg(Math.atan2(Ev.y - P.centre.y, hd)), gazeH: deg(Math.atan2(P.centre.z - Ev.z, P.centre.x - Ev.x)),
+    topVsEye: P.top.y - Ev.y, losNormal: deg(toEye.normalize().angleTo(P.normal))
+  };
+}
 // The head and the screen checks for one screen layout. The head inclines to look at the main screen (headMode 'auto')
 // or is set by hand. Shared by solve() and the placement map, which moves one screen and keeps the rest of the posture.
 // K holds the trunk frame from solve(): neck pivot C (C0 before recline), recline dR, and the eye and head centre (E0, Hc0).
@@ -8780,12 +9077,7 @@ function headAndScreens(W, scr, K) {
   const Ez = E.z || 0, Ev = new V3(E.x, E.y, Ez);
   let edgeMax = 0, angL = 0, angR = 0;
   const screens = scr.list.map(s => {
-    const P = s.P, toEye = new V3().subVectors(Ev, P.centre);
-    const hd = Math.hypot(P.centre.x - E.x, P.centre.z - Ez);
-    const res = {
-      viewDist: toEye.length(), losCentre: deg(Math.atan2(E.y - P.centre.y, hd)), gazeH: deg(Math.atan2(P.centre.z - Ez, P.centre.x - E.x)),
-      topVsEye: P.top.y - E.y, losNormal: deg(toEye.normalize().angleTo(P.normal))
-    };
+    const P = s.P, res = displayFrom(P, Ev);
     for (const e of [P.left, P.right]) { const a = deg(Math.atan2(e.z - Ez, e.x - E.x)); edgeMax = Math.max(edgeMax, Math.abs(a)); angL = Math.min(angL, a); angR = Math.max(angR, a); }
     return res;
   });
@@ -8866,12 +9158,33 @@ function shapeOf(Mx, fLocal, rLocal, id, extra) {
   const inv = Mx.clone().invert(), v = new V3(), c = new V3().applyMatrix4(Mx);
   return { id, shape: p => fLocal(v.set(p[0], p[1], p[2]).applyMatrix4(inv)), bound: rLocal == null ? null : { c: [c.x, c.y, c.z], r: rLocal }, ...extra };
 }
+// the environment's frame, and one seat's frame in it (r), in the active seat's coordinates
+function envMatrix(E, role, W, r) {
+  const M4 = () => new THREE.Matrix4(), sa = role.mirror ? -1 : 1;
+  const m = M4().makeTranslation(-envRoleX(E, role, W), 0, -sa * role.z).multiply(M4().makeScale(1, 1, sa));
+  return r ? m.multiply(M4().makeTranslation(envRoleX(E, r, W), 0, r.z)).multiply(M4().makeScale(1, 1, r.mirror ? -1 : 1)) : m;
+}
+const dispMatrix = (f, front) => new THREE.Matrix4().makeTranslation(f.front != null ? front - f.front : (f.x || 0), f.y, f.z || 0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-rad(f.tilt || 0), -Math.PI / 2 + rad(f.yaw || 0), 0, 'YXZ')));
+/* The displays built into the environment that the active seat can see (ENV-11): its own fixed displays and the shared
+   ones, each with its world points as a screen has (screenWorld). { node, name, size, shared, w, h, P } */
+let envDispCache = { key: null, list: [] };
+function envDisplays(W) {
+  const E = envNow(); if (!E.shell) return [];
+  const key = JSON.stringify([S.env, W.deskDepth]); if (envDispCache.key === key) return envDispCache.list;
+  const role = envRole(E), front = envFront(E.shell), Gm = envMatrix(E, role, W), Rm = envMatrix(E, role, W, role);
+  const list = HFE_ENV.displays(E).map(d => {
+    const { f } = d, m = (d.shared ? Gm : Rm).clone().multiply(dispMatrix(f, front)), flip = m.determinant() < 0 ? -1 : 1, P = (x, y, z) => new V3(x, y, z).applyMatrix4(m);
+    return { ...d, w: f.w, h: f.h, P: { centre: P(0, 0, 2.5), top: P(0, f.h / 2, 2.5), bottom: P(0, -f.h / 2, 2.5), left: P(-flip * f.w / 2, 0, 2.5), right: P(flip * f.w / 2, 0, 2.5), normal: P(0, 0, 1).sub(P(0, 0, 0)).normalize() } };
+  });
+  envDispCache = { key, list };
+  return list;
+}
 let envObsCache = { key: null, list: [] };
 function envObstacles(W) {
   const E = envNow(), sh = E.shell; if (!sh) return [];
   const key = JSON.stringify([S.env, W.deskDepth]); if (envObsCache.key === key) return envObsCache.list;
-  const M4 = () => new THREE.Matrix4(), role = envRole(E), I = sh.internal, sa = role.mirror ? -1 : 1, front = envFront(sh), ax = envRoleX(E, role, W);
-  const Gm = M4().makeTranslation(-ax, 0, -sa * role.z).multiply(M4().makeScale(1, 1, sa));
+  const M4 = () => new THREE.Matrix4(), role = envRole(E), I = sh.internal, front = envFront(sh), ax = envRoleX(E, role, W);
+  const Gm = envMatrix(E, role, W);
   const out = [], X = { group: 'env' };
   if (sh.kind === 'tube') {
     // the curved wall: inside the tube is free (the shape's distance is the depth into the wall)
@@ -8897,7 +9210,7 @@ function envObstacles(W) {
       const c = Q.reduce((s, q) => s.map((v, i) => v + q[i] / Q.length), [0, 0, 0]), rr = Math.max(...Q.map(q => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]))) + f.r;
       out.push(shapeOf(P.clone().multiply(M4().makeTranslation(...c)), p => { const g = { x: p.x + c[0], y: p.y + c[1], z: p.z + c[2] }; return Math.min(...segs.map(([a, b]) => cap(g, a, b))) - f.r; }, rr, id, X));
     } else if (f.k === 'disp') {
-      const m = P.clone().multiply(M4().makeTranslation(x, f.y, f.z || 0)).multiply(M4().makeRotationFromEuler(new THREE.Euler(-rad(f.tilt || 0), -Math.PI / 2 + rad(f.yaw || 0), 0, 'YXZ'))).multiply(M4().makeTranslation(0, 0, -20));
+      const m = P.clone().multiply(dispMatrix(f, front)).multiply(M4().makeTranslation(0, 0, -20));
       out.push(obbOf(m, [f.w + 24, f.h + 24, 44], id, X));
     } else if (f.k === 'cyl') {
       const along = f.axis === 'z' || f.axis === 'x', h = along ? f.len : f.y1 - f.y0, r = f.r;
@@ -8915,7 +9228,7 @@ function envObstacles(W) {
     }
   };
   (E.fixtures || []).forEach(f => fix(f, Gm));
-  for (const r of E.roles) { const so = r.mirror ? -1 : 1, P = Gm.clone().multiply(M4().makeTranslation(envRoleX(E, r, W), 0, r.z)).multiply(M4().makeScale(1, 1, so)); (E.roleFixtures || []).forEach(f => fix(f, P)); }
+  for (const r of E.roles) { const P = envMatrix(E, role, W, r); (E.roleFixtures || []).forEach(f => fix(f, P)); }
   // only what is within reach of the seat (3 m) matters
   const list = out.filter(o => o.h ? HFE_SOLVER.pointBox([0, 900, 0], o) < 3000 : !o.bound || Math.hypot(o.bound.c[0], o.bound.c[1] - 900, o.bound.c[2]) - o.bound.r < 3000);
   envObsCache = { key, list };
@@ -8926,7 +9239,7 @@ function objectBoxes(W, G) {
   const out = [];
   for (const ob of G.objs || []) {
     const d = ob.dims; if (!d) continue;
-    const held = ['L', 'R'].filter(k => W.hands[k] === ob.o.id || (W.hands[k] !== '' && ob.o.type === 'keyboard' && !W.objects.some(o => o.id === W.hands[k])));
+    const held = ['L', 'R'].filter(k => W.hands[k] === ob.o.id || (W.hands[k] !== '' && !isPress(W.hands[k]) && ob.o.type === 'keyboard' && !W.objects.some(o => o.id === W.hands[k])));
     if (ob.wheel) {
       // the rim as a torus round the wheel's axis (the spokes and hub are left out)
       const wl = ob.wheel, n = new V3(Math.cos(wl.t), -Math.sin(wl.t), 0), q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), n);
@@ -8952,7 +9265,13 @@ function chairBoxes(W, G) {
 // soft tissue gives where body parts press together (a forearm against the abdomen, a hand on a thigh): the solver lets
 // self-contact pairs overlap by this much (mm), within the capsules' accuracy, before it moves them (tool convention)
 const SELF_GIVE = -3;
-function sceneObstacles(W, G) { return [...deskBoxes(W, G), ...screenBoxes(G), ...objectBoxes(W, G), ...chairBoxes(W, G), ...envObstacles(W)]; }
+function sceneObstacles(W, G) {
+  const L = allObstacles(W, G);
+  // a pressing hand touches the display or panel it presses, and may pass in front of the ones beside it
+  const on = [-1, 1].filter(s => G.arms && G.arms[s] && G.arms[s].press).map(s => 'hand' + (s < 0 ? 'L' : 'R'));
+  return on.length ? L.map(o => (/^(screen\.|env\.fixture)/.test(o.id) ? { ...o, skip: [...(o.skip || []), ...on] } : o)) : L;
+}
+function allObstacles(W, G) { return [...deskBoxes(W, G), ...screenBoxes(G), ...objectBoxes(W, G), ...chairBoxes(W, G), ...envObstacles(W)]; }
 const screenBoxes = G => G.scr.list.map(s => {
   const P = s.P, n = [P.normal.x, P.normal.y, P.normal.z], ux = new V3().subVectors(P.right, P.left).normalize(), uy = new V3().subVectors(P.top, P.bottom).normalize();
   const depth = 40 + s.s, c = [P.centre.x - n[0] * (depth / 2 - s.s), P.centre.y - n[1] * (depth / 2 - s.s), P.centre.z - n[2] * (depth / 2 - s.s)];
@@ -9246,9 +9565,34 @@ function evaluate(R, W, G, M) {
     push(CHECK.pnlReach, 'pnlReach#' + q.id, `Panel ${PP.name}: ${q.label}, reach`, v, { side: sh[0] <= sh[1] ? 'L' : 'R' });
     const r = rows[rows.length - 1]; r.text = v > 0 ? `${fmt(v)} mm short` : `In reach, ${fmt(-v)} mm to spare`;
   }
+  rows.push(...fixedRows(W, G));
+  let HR = []; try { HR = HMI3D.rows(M, W, G); } catch { HR = []; }
+  for (const h of offSeat(W) === 'prone' ? [] : HR) { push(CHECK[h.check], h.key, h.name, h.v, { note: h.note }); if (h.text) rows[rows.length - 1].text = h.text; }
   rows.forEach(r => { if (!r.note) r.note = noteFor(r.base, r.key, R, W, G, r.status); });
   return rows;
 }
+/* The displays built into the environment, from the active seat (ENV-11): the screen checks for one up to 32 in across, and
+   distance in diagonals, gaze and viewing angle for a larger one (MIL-STD-1472H 5.2.2.12.3). More than four shared displays
+   (a video wall) give one row a check, for the worst of them. A shared display that faces away from the seat or lies behind it
+   serves someone else, and is not rated. */
+const FIXED = 'Fixed displays';
+function fixedRows(W, G) {
+  const all = envDisplays(W); if (!all.length || offSeat(W) === 'prone') return [];
+  const Ev = new V3(G.E.x, G.E.y, G.E.z || 0), out = [];
+  const L = all.map(d => { const m = displayFrom(d.P, Ev); m.dispRatio = m.viewDist / (d.size * 25.4); return { ...d, m }; }).filter(d => !d.shared || (Math.abs(d.m.gazeH) < 90 && d.m.losNormal < 60));
+  const ids = d => d.size > 32 ? ['dispRatio', 'gazeH', 'losNormal'] : HFE_CHECKS.SCREEN_CHECKS;
+  const row = (d, id, key, name, note) => { const c = CHECK[id], r = HFE_CHECKS.rateValue(c, d.m[id], S.lim[id]); out.push({ key, base: id, group: FIXED, name, status: r.status, text: r.text, note, v: d.m[id] }); };
+  const low = id => CHECK[id].name.charAt(0).toLowerCase() + CHECK[id].name.slice(1), shared = L.filter(d => d.shared), wall = shared.length > 4;
+  for (const d of L) if (!d.shared || !wall) for (const id of ids(d)) row(d, id, `${id}#${d.node}`, `${d.name}: ${low(id)}`, fixedNote(id, d.m[id]));
+  if (wall) for (const id of [...new Set(shared.flatMap(ids))]) {
+    const over = v => { const s = S.lim[id]; return HFE_CHECKS.RANK[HFE_CHECKS.rate(v, s)] * 1e6 + Math.abs(v - ((s.g[0] ?? s.g[1]) + (s.g[1] ?? s.g[0])) / 2); };   // the worst: its status, then the furthest from the middle of the green range
+    const d = shared.filter(q => ids(q).includes(id)).reduce((a, b) => over(b.m[id]) > over(a.m[id]) ? b : a);
+    row(d, id, `${id}#env.disp.shared`, `Shared displays (${shared.length}), ${low(id)}`, `Worst of them: ${d.name}. ${fixedNote(id, d.m[id])}`.trim());
+  }
+  return out;
+}
+const fixedNote = (id, v) => id === 'losCentre' ? (v < 0 ? 'Display centre is above eye level.' : '') : id === 'topVsEye' ? (v > 0 ? 'Its top is above eye level; the head tilts back to read it.' : '')
+  : id === 'gazeH' ? (Math.abs(v) > 35 ? 'Needs head rotation, not just eye movement.' : '') : id === 'losNormal' ? (v > 15 ? 'Its face does not point at the eyes from this seat.' : '') : '';
 // the fingers and thumbs (20 joints a hand, solved onto the controls by core/solver.js through core/bodylib.js): reported
 // for information, outside the joint range check, whose result reads the body's joints only
 function handRomNote(G) {
@@ -9260,6 +9604,7 @@ function handRomNote(G) {
 function noteFor(id, key, R, W, G, st) {
   const up10 = x => Math.ceil(x / 10) * 10;
   const si = key && key.includes('#') && id !== null ? +key.split('#')[1] : null;
+  if (HFE_CHECKS.SCREEN_CHECKS.includes(id) && !R.screens[si]) return '';   // a fixed display: fixedRows() writes its note
   switch (id) {
     case 'viewDist': return si === G.scr.primary ? `The screens span ${fmt(R.arraySpan)}° horizontally.` : '';
     case 'losCentre': return R.screens[si].losCentre < 0 ? 'Screen centre is above eye level.' : '';
@@ -10811,7 +11156,8 @@ const BODY = (() => {
   // joint slightly extended and the middle joints flexed, DIP at two thirds of PIP (core/solver.js, COUPLE). No check
   // reads finger angles, so these are set by eye to a curved typing hand; others reach no further than their pose
   const REACH = { keyboard: [-15, 80, 53, 18] };
-  const POSES = { keyboard: [24, 48, 24, 14], mouse: [14, 30, 16, 8], tbThumb: [18, 38, 20, 22], tbFinger: [10, 36, 22, 10], phone: [52, 68, 38, 30], doc: [6, 12, 6, 6], rest: [14, 28, 14, 10] };
+  const POSES = { keyboard: [24, 48, 24, 14], mouse: [14, 30, 16, 8], tbThumb: [18, 38, 20, 22], tbFinger: [10, 36, 22, 10], phone: [52, 68, 38, 30], doc: [6, 12, 6, 6], rest: [14, 28, 14, 10],
+    press: [62, 78, 40, 18, -14, -12, -10] };   // pressing: the index finger (the last three) straight, the others folded
   const arr = p => Array.isArray(p) ? p : [p.x, p.y, p.z];
   // a grasp shape in the solver's terms (arrays, world mm): a handle { c, a, r }, a body { kind: 'ellipsoid', c, u, r } or a union
   const solverShape = g => g.kind === 'union' ? { kind: 'union', parts: g.parts.map(solverShape) }
@@ -10887,9 +11233,9 @@ const BODY = (() => {
         }));
       } else {
         // without the solver (the landing page): the pose's angles at each joint in the hand frame, distal joints first
-        const arm = G.arms && G.arms[s], pose = (arm && arm.pose) || 'rest', [mcp, pip, dip, thf] = POSES[pose] || POSES.rest;
+        const arm = G.arms && G.arms[s], pose = (arm && arm.pose) || 'rest', P0 = POSES[pose] || POSES.rest, thf = P0[3];
         Lk.fingers.forEach((fg, i) => {
-          const ang = i === 0 ? [thf * 0.6, thf, thf * 0.8] : [mcp, pip, dip].map(a => a * (1 + (i - 2) * 0.04));
+          const ang = i === 0 ? [thf * 0.6, thf, thf * 0.8] : (i === 1 && P0[4] != null ? P0.slice(4, 7) : P0.slice(0, 3)).map(a => a * (1 + (i - 2) * 0.04));
           for (let n = 1; n <= 3; n++) {
             // local -> rotated about joints n..1 (distal first): p' = q (p - j) + j, composed
             let q = new Q(), t = new V();
@@ -12631,7 +12977,7 @@ function syncWsControls() {
   const scr = SC.list.slice(0, n).map(s => `${s.size}″ ${s.aspect}${s.orient === 'portrait' ? ' portrait' : ''}${+s.curve ? ' ' + s.curve + 'R' : ''}`);
   const lay = { row: 'side by side', stack: 'stacked', tiers: `in rows of ${SC.cols || 3}`, custom: 'custom positions' }[SC.layout];
   const objs = W.objects.map(o => objName(o, W.objects) + (o.type === 'keyboard' ? ` (${KB[o.kb].label.toLowerCase()})` : ''));
-  const hand = s => { const o = W.objects.find(x => x.id === W.hands[s]); return o ? objName(o, W.objects).toLowerCase() : 'resting'; };
+  const hand = s => { if (isPress(W.hands[s])) return pressName(W.hands[s]).toLowerCase(); const o = W.objects.find(x => x.id === W.hands[s]); return o ? objName(o, W.objects).toLowerCase() : 'resting'; };
   $('#layout-sum').innerHTML = `<b>${n} screen${n > 1 ? 's' : ''}</b>${n > 1 ? ', ' + lay : ''}: ${esc(scr.join(', '))}<br><b>Desk:</b> ${esc(objs.join(', ') || 'nothing')}<br><b>Hands:</b> left on ${esc(hand('L'))}, right on ${esc(hand('R'))}`;
 }
 
@@ -12738,7 +13084,7 @@ function renderCfg() {
     }
     h += `<div class="sec">Add an object</div>${propBrowser()}`;
     // the hands and the objects already on the desk sit beside the plan (docked: above the library), one open at a time
-    const opts = [['', 'Resting (no object)'], ...W.objects.map(o => [o.id, objName(o, W.objects)])];
+    const opts = [['', 'Resting (no object)'], ...W.objects.map(o => [o.id, objName(o, W.objects)]), ...pressOptions(W)];
     if (cfgObj && !W.objects.some(o => o.id === cfgObj)) cfgObj = null;
     list = `<div class="sec">Hands</div><div class="fgrid">${fSel('Left hand uses', 'data-h="L"', opts, W.hands.L, 'h-L')}${fSel('Right hand uses', 'data-h="R"', opts, W.hands.R, 'h-R')}</div>`;
     list += `<div class="sec">Objects on the desk <span class="u">${W.objects.length}</span></div>`;
@@ -12976,6 +13322,10 @@ function svgPt(ev) { const svg = $('#plan'), pt = svg.createSVGPoint(); pt.x = e
 /* ---------------- UI: standards profile (CHK-03, CHK-06) ----------------
    Chosen on the start screen or in the Limits tab. Choosing one replaces the limits with that profile's, so edits made
    under another profile are dropped (the toast says so). */
+// the touch targets and panel controls a hand can press, as options after the desk objects; one no longer there stays listed
+const pressAll = () => { const out = []; try { out.push(...HMI3D.targets().map(t => [t.id, 'Press, ' + t.label])); const P = PNL3D.points(); if (P) out.push(...P.list.map(q => ['pnl:' + q.id, `Press, panel: ${q.label}`])); } catch { /* not ready */ } return out; };
+const pressName = id => (pressAll().find(o => o[0] === id) || [id, 'Press, not in this scene'])[1];
+function pressOptions(W) { const L = pressAll(); for (const s of ['L', 'R']) if (isPress(W.hands[s]) && !L.some(o => o[0] === W.hands[s])) L.push([W.hands[s], pressName(W.hands[s])]); return L; }
 function syncStandard() {
   const P = HFE_STANDARDS.get(S.standard);
   const opts = HFE_STANDARDS.list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.local ? ' (local file)' : ''}</option>`).join('');
@@ -13098,8 +13448,7 @@ function addObject(type, model) {
   if (type === 'keyboard') Object.assign(o, { kb: 'full', homeRowH: (md && md.homeRowH) || 30, tilt: 4 });
   if (type === 'wheel') Object.assign(o, { x: 330, z: 0, base: W.deskH + 150, tilt: (md && md.tilt) || 30 });
   W.objects.push(o);
-  if (!W.objects.some(x => x.id === W.hands.L)) W.hands.L = id;
-  if (!W.objects.some(x => x.id === W.hands.R)) W.hands.R = id;
+  for (const s of ['L', 'R']) if (!isPress(W.hands[s]) && !W.objects.some(x => x.id === W.hands[s])) W.hands[s] = id;
 }
 function bind() {
   $('#pop').addEventListener('change', e => { S.pop = e.target.value; S.custom = null; update(); });
@@ -13308,7 +13657,7 @@ function bind() {
     else if (b.dataset.add) { addObject(b.dataset.add, b.dataset.model); cfgObj = W.objects[W.objects.length - 1].id; update(); renderCfg(); }
     else if (b.dataset.rm) {
       W.objects = W.objects.filter(o => o.id !== b.dataset.rm);
-      for (const s of ['L', 'R']) if (!W.objects.some(o => o.id === W.hands[s])) W.hands[s] = (W.objects.find(o => o.type === 'keyboard') || W.objects[0] || { id: '' }).id;
+      for (const s of ['L', 'R']) if (!isPress(W.hands[s]) && !W.objects.some(o => o.id === W.hands[s])) W.hands[s] = (W.objects.find(o => o.type === 'keyboard') || W.objects[0] || { id: '' }).id;
       update(); renderCfg();
     }
   });
@@ -13358,7 +13707,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'f384c715728b' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: 'ea4f16ac2e6b' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 /* ---------------- sources and credits (VAL-01, VAL-06) ----------------
    core/sources.js is the register: how far each source was checked, validation per method, and every credit. The panels
@@ -13433,10 +13782,18 @@ function subjectText() {
   return `${P.label}, ${how}, stature ${fmt(M.stature)} mm`;
 }
 function kitText() { const fx = kitFx(), lo = HFE_KIT.loadouts[S.kit] || HFE_KIT.loadouts.none; return fx.items.length ? `${lo.name} (${fmt(fx.massKg, 1)} kg)` : 'None'; }
+// checks added since projects could be saved are left out while their limits are unedited (a project then gets the profile's
+// when it opens), so older projects keep their inputs hash
+const LATER_CHECKS = ['dispRatio', ...CHECKS.filter(c => c.group === 'HMI').map(c => c.id)];
+function savedLim() {
+  const P = profileLim(), out = { ...S.lim };
+  for (const id of LATER_CHECKS) if (JSON.stringify(out[id]) === JSON.stringify(P[id])) delete out[id];
+  return out;
+}
 function projectNow(results = lastRows) {
   return HFE_EVIDENCE.project({ title: S.project.title, marking: S.project.marking, saved: new Date().toISOString(), tool: { ...TOOL },
     env: S.env, manikin: { pop: S.pop, pct: S.pct, method: S.method, wpct: S.wpct, custom: S.custom || currentManikin().vals, customEdited: !!S.custom },
-    ws: S.ws, lim: S.lim, kit: S.kit, look: S.look, population: { pol: POPA.pol }, results, annotations: ANNSET.state(),
+    ws: S.ws, lim: savedLim(), kit: S.kit, look: S.look, population: { pol: POPA.pol }, results, annotations: ANNSET.state(),
     standard: S.standard === HFE_STANDARDS.DEFAULT ? null : S.standard,   // left out for the default, so older projects keep their inputs hash
     hmi: HMI3D.doc ? HFE_HMI.design(HMI3D.doc) : null, panel: PNL3D.doc ? HFE_PANEL.design(PNL3D.doc) : null,   // the HMI prototype and the panel are part of the design (PRJ-04); their marking, review and project tag are not (PRJ-09)
     options: S.project.options || [], option: S.project.option || '',   // saved design options: not inputs
@@ -14946,7 +15303,7 @@ var XC = null;
   }
 
   /* ---------- the targets ---------- */
-  const ENV_IN = n => n === 'env.fixtures' || n.startsWith('env.shell.walls') || n.startsWith('env.shell.door');
+  const ENV_IN = n => n === 'env.fixtures' || n.startsWith('env.disp.') || n.startsWith('env.shell.walls') || n.startsWith('env.shell.door');
   function sceneTargets() {
     const T = [], add = (gid, label, root, test, handsOk) => {
       const list = []; root.updateMatrixWorld(true);
@@ -15937,7 +16294,6 @@ function visEyeFrame(G) {
 // the visible scene as triangles in world coordinates, an object table and the display faces to assess
 function visGather() {
   const tris = [], ids = [], objs = [], keyIx = new Map(), targets = new Map(), v = new THREE.Vector3(), m = new THREE.Matrix4(), mi = new THREE.Matrix4();
-  let envDisp = 0;
   const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   const nodeOfObj = o => { for (let p = o; p; p = p.parent) if (p.userData && p.userData.node) return p.userData.node; return ''; };
   for (const g of [groups.body, groups.ws, groups.env, groups.cad]) {
@@ -15950,10 +16306,10 @@ function visGather() {
       if (node.startsWith('man.kit.')) { const it = BODY.kit.items[node.slice(8)]; if (it && it.rigid && it.rigid.bone === 'head') return; }
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!mat || mat.visible === false || (mat.transparent && mat.opacity < 0.5)) return;
-      const face = mat === MATS.screen || mat === MATS.envDisplay;
+      const face = mat === MATS.screen || mat === MATS.envDisplay || !!o.userData.hmiKey;
       let key = node, cls, label = node, target = false;
       if (face && /^ws\.scr\.\d+$/.test(node)) { key = node + '#face'; cls = 'display'; label = 'Screen ' + (+node.split('.')[2] + 1); target = true; }
-      else if (face && node === 'env.fixtures') { key = 'env.disp.' + envDisp; cls = 'display'; label = 'Environment display ' + (++envDisp); target = true; }
+      else if (face && /^env\.disp\./.test(node)) { key = node + '#face'; cls = 'display'; label = treeLabel(node); target = true; }
       else if (face) { key = node + '#face'; cls = 'display'; label = 'Display, ' + node; }
       else cls = node.startsWith('man.kit') ? 'kit' : node.startsWith('man') ? 'body' : node.startsWith('env.shell') ? 'structure' : node.startsWith('env') ? 'equipment' : node.startsWith('cad.') ? 'cad' : 'workstation';
       if (!face) label = treeLabel(node);
@@ -18032,10 +18388,11 @@ window.__capture = CAPN;
    Every record of the chosen dataset is fitted to the workstation with the same rules as the fit buttons,
    solved and rated with the current limits. Results are proportions accommodated per check, per screen and
    overall, with 95 % confidence intervals, plus a principal-component boundary family. */
-const POPA_GROUPS = [...new Set(CHECKS.map(c => c.group)), 'Desk objects'];
+// HMI rows (contrast and target size do not vary with the person) and fixed displays are counted only when ticked
+const POPA_GROUPS = [...new Set(CHECKS.map(c => c.group)), 'Desk objects', FIXED], POPA_LATER = ['HMI', FIXED];
 const POPA = {
   pol: { scope: 'family', seat: 'kb', footrest: true, desk: true, adjust: true, screen: false, share: 50,
-    groups: Object.fromEntries(POPA_GROUPS.map(g => [g, g !== 'Strength'])), family: true, k: 3, p: 90 },
+    groups: Object.fromEntries(POPA_GROUPS.filter(g => !POPA_LATER.includes(g)).map(g => [g, g !== 'Strength'])), family: true, k: 3, p: 90 },
   last: null, base: null, busy: false, cancel: false
 };
 const POPA_SEAT = { kb: 'Fit seat to keyboard: home row at elbow height', legs: 'Fit seat to legs: seat at popliteal height plus shoe', fixed: 'Seat height fixed at the current setting' };
@@ -18986,11 +19343,16 @@ function buildEnv(G, W) {
     }
   }
   // fixtures: racks, pedestals, video walls, pipes, canopy. Shared ones in the shell frame, role ones at every seat.
+  const dispNode = new Map(HFE_ENV.displays(E).map(d => [d.f, d.node])), hmiFaces = [];
   const addFix = (f, par, node) => {
     const m = HFE_ENV.object(THREE, f.front != null ? { ...f, x: front - f.front } : f, envMat, { RoundedBox: RoundedBoxGeometry });
-    const nd = f.slot && node === 'env.fixtures' ? 'env.slot.' + f.slot : node;
+    const nd = node !== 'env.fixtures' ? node : f.slot ? 'env.slot.' + f.slot : dispNode.get(f) || node;
     par.add(tag(m, nd)); m.userData.slot = f.slot || undefined;
     if (f.slot) { const ex = PNL3D.slotExample(E, f, nd); if (ex) { m.add(ex); examples.push(ex); } } m.traverse(o => { if (o !== m) o.userData.layer = 'ENV'; });
+    if (f.k === 'disp' && node === 'env.fixtures' && HMI3D.shows(nd)) {   // an HMI prototype on this display (HMI-03)
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h), MATS.envDisplay); face.position.z = 2.6; Object.assign(face.userData, { layer: 'ENV', hmiNode: nd, hmiAspect: f.w / f.h });
+      m.add(face); HMI3D.dress(face); hmiFaces.push(face);
+    }
   };
   const examples = [];   // example panels in the slots (PNL3D.slotExample)
   (E.fixtures || []).forEach(f => addFix(f, g, 'env.fixtures'));
@@ -19007,6 +19369,7 @@ function buildEnv(G, W) {
     }
     seat.userData.node = active ? 'env.fixtures' : 'env.station.' + r.id; g.add(seat);
   }
+  if (hmiFaces.length) { g.updateMatrixWorld(true); hmiFaces.forEach(HMI3D.unmirror); }
   // a panel's face reads left to right on a mirrored seat too
   if (examples.length) { g.updateMatrixWorld(true); for (const ex of examples) if (ex.matrixWorld.determinant() < 0) ex.scale.z = -1; }
 }
@@ -19020,7 +19383,7 @@ function onTheme() { syncThemeButtons(); makeMats(); makeCube(); update(); }
 new MutationObserver(onTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 /* ---------------- workspace shell: object browser, menus, splitters, full screen ---------------- */
-const VIS = { hidden: new Set(), collapsed: new Set(['man', 'ws.chair', 'ws.desk', 'ws.scr', 'ws.obj', 'zones', 'ann', 'ann.dims', 'ann.checks', 'ann.sight', 'env.shell', 'env.slot']) };
+const VIS = { hidden: new Set(), collapsed: new Set(['man', 'ws.chair', 'ws.desk', 'ws.scr', 'ws.obj', 'zones', 'ann', 'ann.dims', 'ann.checks', 'ann.sight', 'env.shell', 'env.slot', 'env.disp']) };
 try { const v = JSON.parse(localStorage.getItem('swf-vis') || 'null'); if (v) { VIS.hidden = new Set(v.hidden || []); if (v.collapsed) VIS.collapsed = new Set(v.collapsed); } } catch { /* storage blocked */ }
 const saveVis = () => { try { localStorage.setItem('swf-vis', JSON.stringify({ hidden: [...VIS.hidden], collapsed: [...VIS.collapsed] })); } catch { /* storage blocked */ } };
 // the three overlay toggles in the viewport header own these branches of the tree
@@ -19199,7 +19562,8 @@ function treeNodes() {
     add('env', E.name, 'folder', E.roles.length > 1 ? envRole(E).name.split(' (')[0] : '');
     add('env.shell', E.shell.kind === 'tube' ? 'Fuselage' : 'Enclosure', 'part', E.shell.kind === 'tube' ? `⌀${I.diameter} × ${I.length}` : `${I.length} × ${I.width} × ${I.height}`);
     add('env.shell.walls', E.shell.kind === 'tube' ? 'Wall and bulkheads' : E.shell.ceiling === false ? 'Walls' : 'Walls and ceiling', 'part'); add('env.shell.floor', 'Floor', 'part'); if (E.shell.door) add('env.shell.door', 'Door', 'part');
-    if ((E.fixtures || []).length || (E.roleFixtures || []).length) add('env.fixtures', 'Fittings and displays', 'part', XC && XC.on ? 'exact clearance' : 'not assessed');
+    if ((E.fixtures || []).length || (E.roleFixtures || []).length) add('env.fixtures', 'Fittings', 'part', XC && XC.on ? 'exact clearance' : 'not assessed');
+    { const D = HFE_ENV.displays(E); if (D.length) { add('env.disp', 'Fixed displays', 'folder', String(D.length)); D.forEach(d => add(d.node, d.name, 'screen', `${d.size}″`)); } }
     // panel slots (ENV-15): mounts the panel tool's panels fill; the other seats' slots go with their console copies
     if ((E.panelSlots || []).length) {
       const P = PNL3D.doc && PNL3D.doc.placement && PNL3D.doc.placement.env === E.id ? PNL3D.doc.placement.slot : null;
@@ -19479,8 +19843,9 @@ const SYSLINK = (() => {
    with the same drawing code as the Builder. A click on a screen (a press without a drag) is turned into the screen's
    pixel and pressed; variables are shared with an open Builder over the 'hfe-lab' BroadcastChannel (messages are listed
    in apps/hmi/index.src.html). The prototype comes live from the Builder, from localStorage when this page is opened with
-   ?hmi (Show in 3D), or from a saved .hmi.json file (File menu), for air-gapped use. Nothing here changes a check
-   result: the HMI is only what the screens show. */
+   ?hmi (Show in 3D), or from a saved .hmi.json file (File menu), for air-gapped use. Its displays are the workstation's
+   screens (ws.scr.<n>) and the ones built into the environment (env.disp.<n>). What each shows is checked from the eye and
+   shoulders of the manikin (rows(), HMI-06 and HMI-08), and a hand can be put on a touch target (press point, HMI-08). */
 const HMI3D = (() => {
   let doc = null, state = null, chan = null, pubT = 0;
   const tex = new Map();   // display key -> { canvas, g, texture, mat, flip, aspect }
@@ -19534,6 +19899,9 @@ const HMI3D = (() => {
     if (!a) { a = new THREE.MeshBasicMaterial({ map: m.map, toneMapped: false, side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); glass.set(m, a); }
     return a;
   }
+  const shows = node => !!entry(node);
+  // a face drawn in a mirrored frame (a shared display seen from a mirrored seat) gets the mirrored texture
+  function unmirror(face) { const t = [...tex.values()].find(t => t.mat === face.material); if (t && face.matrixWorld.determinant() < 0) { face.material = t.flip; face.userData.hmiFlip = true; } }
   function dressCopies(root) {
     if (!doc) return;
     root.updateWorldMatrix(true, true);
@@ -19556,8 +19924,62 @@ const HMI3D = (() => {
   // the displays of this scene, for the Builder: physical size and viewing distance of each screen
   function displays() {
     const L = window.__last; if (!L || !L.G || !L.G.scr) return [];
-    return L.G.scr.list.map((s, i) => ({ node: 'ws.scr.' + i, label: `Screen ${i + 1}, ${S.ws.screens.list[i].size}″ ${S.ws.screens.list[i].aspect}${MOUNT_NOTE[S.ws.screens.list[i].mount] || ''}`, wMm: s.w, hMm: s.h,
-      distMm: L.R && L.R.screens && L.R.screens[i] ? L.R.screens[i].viewDist : null }));
+    return places(S.ws, L.G).map(p => ({ node: p.node, label: p.label, ...situation(p, L.M, S.ws, L.G) }));
+  }
+  /* ---- the checks (HMI-06, HMI-08) ---- */
+  // every display of this scene: { node, name, label, w, h, hud, P } with its world points
+  const places = (W, G) => [...G.scr.list.map((s, i) => { const q = W.screens.list[i]; return { node: 'ws.scr.' + i, name: `Screen ${i + 1}`, label: `Screen ${i + 1}, ${q.size}″ ${q.aspect}${MOUNT_NOTE[q.mount] || ''}`, w: s.w, h: s.h, hud: q.bezel === 'hud', P: s.P }; }),
+    ...envDisplays(W).map(d => ({ node: d.node, name: d.name, label: `${d.name}, ${d.size}″`, w: d.w, h: d.h, hud: false, P: d.P }))];
+  // what the user wears, as the checks need it: gloves (HFE_HMI.GLOVES) and a mask or visor over the eyes
+  function worn() {
+    const it = (HFE_KIT.loadouts[HFE_KIT.resolve(S.kit)] || { items: [] }).items, on = re => it.some(i => re.test(i));
+    return { gloves: on(/anti-flash-gauntlets/) ? 'antiflash' : on(/glove/) ? 'other' : 'bare', mask: on(/hmd-helmet|eod-helmet/) };
+  }
+  // a display as the user has it: its size, and the eye, normal line of sight and shoulders from its centre (HFE_HMI.check)
+  function situation(p, M, W, G) {
+    const u = new V3().subVectors(p.P.right, p.P.left).normalize(), v = new V3().subVectors(p.P.top, p.P.bottom).normalize(), n = p.P.normal, c = p.P.centre;
+    const dir = d => ({ u: d.dot(u), v: d.dot(v), n: d.dot(n) }), at = q => dir(new V3(q.x, q.y, q.z || 0).sub(c)), eye = at(G.E), a = rad(15);
+    return { wMm: p.w, hMm: p.h, distMm: Math.hypot(eye.u, eye.v, eye.n), eye, los: dir(new V3(Math.cos(a), -Math.sin(a), 0)),
+      shoulders: [-1, 1].map(sd => at(G.arms[sd].S)), reach: G.Lu + G.Lf + INDEX.reach * M.handlength, hud: p.hud, flight: /^eject/.test(W.chair), ...worn() };
+  }
+  // what a screen draws does not depend on who looks at it: worked out once per prototype
+  let seen = { doc: null, m: new Map() };
+  const assessed = (d, id) => { if (seen.doc !== d) seen = { doc: d, m: new Map() }; if (!seen.m.has(id)) seen.m.set(id, HFE_HMI.assess(d, id)); return seen.m.get(id); };
+  // the check rows of the displays that show an HMI: [{ key, check, name, v, text, note }]
+  function rows(M, W, G) {
+    if (!doc) return [];
+    const out = [];
+    for (const p of places(W, G)) {
+      const x = entry(p.node); if (!x) continue;
+      const r = HFE_HMI.check(doc, x, situation(p, M, W, G), { assess: assessed });
+      for (const [k, f] of Object.entries(r.worst)) {
+        const L = HFE_HMI.LIMITS[k]; if (!L.check) continue;
+        const more = r.findings.filter(q => q.limit === k && q.status !== 'ok').length;
+        const v = k === 'reach' ? Math.ceil(f.v) : L.max ? Math.ceil(f.v * 10 - 1e-6) / 10 : Math.floor(f.v * 10 + 1e-6) / 10;
+        out.push({ key: `${L.check}#${p.node}`, check: L.check, name: `HMI on ${p.name}: ${L.name.charAt(0).toLowerCase() + L.name.slice(1)}`, v,
+          text: k === 'reach' ? (v > 0 ? `${fmt(v)} mm short` : `In reach, ${fmt(-v)} mm to spare`) : null,
+          note: `${HFE_HMI.screenOf(doc, f.screen).name}, ${f.name}: ${f.text}.${more > 1 ? ` ${more} widgets are outside the green range.` : ''}${k === 'target' && r.gloves.tbc ? ' Glove allowance to be confirmed.' : ''}` });
+      }
+    }
+    return out;
+  }
+  // the touch targets a hand can be put on, and where the one named is: hmi:<node>:<widget>, with a menu item or table row as
+  // a further :<n> (0 when left out)
+  function targets() {
+    const out = []; if (!doc) return out;
+    const nodes = [...S.ws.screens.list.slice(0, S.ws.screens.count).map((s, i) => ['ws.scr.' + i, `Screen ${i + 1}`]), ...HFE_ENV.displays(envNow()).map(d => [d.node, d.name])];
+    for (const [node, name] of nodes) {
+      const x = entry(node); if (!x) continue;
+      const s = HFE_HMI.screenOf(doc, x.screen);
+      for (const w of s.widgets) HFE_HMI.targetsOf(w).forEach((t, i) => out.push({ id: `hmi:${node}:${w.id}${i ? ':' + i : ''}`, label: `${name}: ${t.label || w.text || w.var || w.id}`, node, screen: s, box: t }));
+    }
+    return out;
+  }
+  function pressPoint(id, W, G) {
+    const t = targets().find(q => q.id === id), p = t && places(W, G).find(q => q.node === t.node); if (!p) return null;
+    const F = HFE_HMI.fit(t.screen, { wMm: p.w, hMm: p.h }), u = new V3().subVectors(p.P.right, p.P.left).normalize(), v = new V3().subVectors(p.P.top, p.P.bottom).normalize();
+    const px = F.offX + (t.box.x + t.box.w / 2) * F.mmPerPx - p.w / 2, py = p.h / 2 - F.offY - (t.box.y + t.box.h / 2) * F.mmPerPx;
+    return { p: p.P.centre.clone().addScaledVector(u, px).addScaledVector(v, py), n: p.P.normal, node: t.node };
   }
   function publish() {
     pubT = 0; if (!chan) return;
@@ -19569,13 +19991,13 @@ const HMI3D = (() => {
   function faceAt(ev) {
     const r = renderer.domElement.getBoundingClientRect(); ptr.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
     ray.setFromCamera(ptr, cam);
-    const faces = []; groups.ws.traverse(o => { if (o.userData.hmiKey && o.visible) faces.push(o); });
+    const faces = []; for (const g of [groups.ws, groups.env]) g.traverse(o => { if (o.userData.hmiKey && o.visible) faces.push(o); });
     if (!faces.length) return null;
     const hit = ray.intersectObjects(faces, false)[0]; if (!hit || !hit.uv) return null;
     // something nearer (the manikin's hand, another screen's bezel) gets in the way
     const near = ray.intersectObjects([groups.body, groups.ws], true).find(h => h.object.visible);
     if (near && near.object !== hit.object && near.distance < hit.distance - 1) return null;
-    return { key: hit.object.userData.hmiKey, aspect: hit.object.userData.hmiAspect, uv: hit.uv };
+    return { key: hit.object.userData.hmiKey, aspect: hit.object.userData.hmiAspect, uv: hit.object.userData.hmiFlip ? { x: 1 - hit.uv.x, y: hit.uv.y } : hit.uv };
   }
   function press(ev) {
     const f = faceAt(ev); if (!f) return false;
@@ -19617,7 +20039,7 @@ const HMI3D = (() => {
     if (chan) chan.postMessage({ type: 'hmi-ping-builder' });
   }
   const labelFor = node => { const x = entry(node); return x ? ` · HMI: ${HFE_HMI.screenOf(doc, x.screen).name}` : ''; };
-  return { dress, dressCopies, onGlass, set, clear, changed, publish, boot, labelFor, displays, press, get doc() { return doc; }, get state() { return state; } };
+  return { dress, dressCopies, shows, unmirror, rows, targets, pressPoint, onGlass, set, clear, changed, publish, boot, labelFor, displays, press, get doc() { return doc; }, get state() { return state; } };
 })();
 
 /* ---------------- panels from the Panel Builder (PNL-05) ----------------
@@ -19761,7 +20183,7 @@ const PNL3D = (() => {
     let list = null, key = '';
     if (doc && here()) {
       const Mw = groups.pnl.matrixWorld; cur = doc;
-      list = doc.controls.filter(c => HFE_PANEL.isControl(c)).map(c => { const t = HFE_PANEL.touchPoint(c); return { id: c.id, label: c.label || (HFE_PANEL.TYPES[c.type] || {}).name || c.type, grasp: !!t.grasp, p: P3(t.u, t.v, t.n).applyMatrix4(Mw) }; });
+      list = doc.controls.filter(c => HFE_PANEL.isControl(c)).map(c => { const t = HFE_PANEL.touchPoint(c); return { id: c.id, label: c.label || (HFE_PANEL.TYPES[c.type] || {}).name || c.type, grasp: !!t.grasp, p: P3(t.u, t.v, t.n).applyMatrix4(Mw), n: P3(0, 0, 1).sub(P3(0, 0, 0)).transformDirection(Mw) }; });
       cur = null;
       key = doc.name + '|' + list.map(q => `${q.id}:${q.grasp ? 1 : 0}:${q.p.toArray().map(x => Math.round(x * 10)).join(',')}`).join(';');
     }

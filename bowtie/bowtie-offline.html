@@ -613,7 +613,7 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', links: 'Link Analysis',
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
     qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
@@ -901,7 +901,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.bowtie.json</span><span id="sb-p"></span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 0adcece6d45d</span></footer>
+  <footer class="status"><span id="sb-file">untitled.bowtie.json</span><span id="sb-p"></span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build a7798982b937</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -1386,10 +1386,14 @@ const HFE_HTA = (() => {
   /* A fresh id: past the highest number in use by any task or anything a tool keeps on its tasks (SHERPA's errors), and
      past every id this document has ever handed out (`lastId`, kept in the file), so a deleted task's id is never given
      to a new one: other tools key their rows to task ids. */
-  function nextId(doc, base) {
+  function highestId(doc) {
     let max = +doc.lastId || 0;
     const see = id => { const m = /^[a-z]+(\d+)$/.exec(id || ''); if (m) max = Math.max(max, +m[1]); };
     walk(doc).forEach(w => { see(w.task.id); (w.task.errors || []).forEach(e => see(e.id)); });
+    return max;
+  }
+  function nextId(doc, base) {
+    const max = highestId(doc);
     doc.lastId = max + 1;
     return base + (max + 1);
   }
@@ -1403,6 +1407,7 @@ const HFE_HTA = (() => {
   }
   function remove(doc, id) {
     const w = find(doc, id); if (!w || !w.parent) return false;
+    doc.lastId = highestId(doc);   // the highest id may be going with this task: remember it, so it is not given out again
     w.parent.children.splice(w.parent.children.indexOf(w.task), 1); return true;
   }
   // make a task the last child of the sibling before it
@@ -3747,7 +3752,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '0adcece6d45d';
+const BUILD = 'a7798982b937';
 const B = HFE_BOWTIE, HT = HFE_HTA, HQ = HFE_HEART;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

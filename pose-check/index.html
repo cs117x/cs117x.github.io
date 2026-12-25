@@ -1210,7 +1210,7 @@ const HFE_SOLVER = (() => {
   function handPose(hk, spec = {}) {
     const sk = spec.base ? { ...hk, base: spec.base } : hk, ix = hk.dofIndex, n = hk.dofs.length, D = hk.digits;
     const lim = hk.dofs.map(d => d.lim), cl = (i, v) => clamp(v, lim[i][0], lim[i][1]);
-    const fromPose = P => { const q = new Array(n).fill(0); D.forEach((g, i) => (i === 0 ? [P[3] * 0.6, P[3], P[3] * 0.8] : P.slice(0, 3).map(a => a * (1 + (i - 2) * 0.04))).forEach((a, k) => { q[ix[g.flex[k]]] = cl(ix[g.flex[k]], a * D2R); })); return q; };
+    const fromPose = P => { const q = new Array(n).fill(0); D.forEach((g, i) => (i === 0 ? [P[3] * 0.6, P[3], P[3] * 0.8] : (i === 1 && P[4] != null ? P.slice(4, 7) : P.slice(0, 3)).map(a => a * (1 + (i - 2) * 0.04))).forEach((a, k) => { q[ix[g.flex[k]]] = cl(ix[g.flex[k]], a * D2R); })); return q; };
     let q = fromPose(spec.pose || [14, 28, 14, 10]), cost = 0;
     const shape = spec.shape ? sdf(spec.shape) : null, pad = hk.pad;
     const phal = (g, k) => ({ seg: g.segs[k], a: v3(), b: hk.segs[hk.index[g.segs[k]]].end });
@@ -2342,7 +2342,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_POSEVA
 </script>
 <script>
 (() => {
-const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', BUILD = 'd8f04ca1fe6e';
+const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', BUILD = 'cf3edfa118fb';
 const MANIKIN = {"stature": 1754.0, "sittingheight": 917.0, "eyeheightsitting": 808.0, "shoulderheightsitting": 600.0, "cervicaleheightsitting": 692.0, "elbowrestheight": 235.0, "shoulderelbowlength": 368.0, "radialestylionlength": 271.0, "handlength": 190.0, "poplitealheight": 402.0, "kneeheightsitting": 560.0, "buttockkneelength": 615.0, "buttockpopliteallength": 474.0, "thighclearance": 190.0, "lateralmalleolusheight": 74.0, "footlength": 274.0, "footbreadthhorizontal": 114.0, "biacromialbreadth": 443.0, "bideltoidbreadth": 553.0, "hipbreadthsitting": 435.0, "buttockdepth": 253.0, "chestdepth": 282.0, "abdominalextensiondepthsitting": 280.0, "headlength": 205.0, "headbreadth": 156.0, "tragiontopofhead": 130.0, "weightkg": 101.4};
 const $ = s => document.querySelector(s);
 const C = HFE_CAPTURE, V = HFE_POSEVAL, E = HFE_ERGO;

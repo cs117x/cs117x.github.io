@@ -201,10 +201,10 @@ svg.i{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .runbar{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:var(--ok);color:#fff;padding:2px 10px;border-radius:10px;font-size:11.5px;font-weight:600;z-index:3}
 /* inspector */
 .insp{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--rule-strong)}
-.tabs{display:flex;gap:2px;padding:0 6px;background:var(--header);border-bottom:1px solid var(--rule);flex:none;overflow-x:auto}
-.tabs button{border:0;background:transparent;padding:7px 5px;font-size:12px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs{display:flex;gap:0;padding:0 4px;background:var(--header);border-bottom:1px solid var(--rule);flex:none;overflow-x:auto}
+.tabs button{border:0;background:transparent;padding:7px 4px;font-size:11.5px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
 .tabs button[aria-selected="true"]{border-bottom-color:var(--accent);font-weight:600}
-.tabs .cnt{display:inline-block;min-width:18px;padding:0 5px;margin-left:3px;border-radius:9px;background:var(--info-bg);font-size:11px;text-align:center}
+.tabs .cnt{display:inline-block;min-width:16px;padding:0 4px;margin-left:2px;border-radius:9px;background:var(--info-bg);font-size:11px;text-align:center}
 .tabs .cnt.e{background:var(--bad-bg);color:var(--bad)}.tabs .cnt.w{background:var(--warn-bg);color:var(--warn)}
 .tp{flex:1;min-height:0;overflow:auto;padding:10px 12px}
 .form{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 8px;align-items:center}
@@ -238,6 +238,13 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .dcard .form{grid-template-columns:86px minmax(0,1fr)}
 .dcard .meta{color:var(--muted);font-size:11.5px;margin-top:6px}
 .muted{color:var(--muted)}
+.chk{border-top:1px solid var(--rule);padding:5px 0}
+.chk summary{cursor:pointer;display:flex;gap:7px;align-items:baseline}
+.chk summary .nm{flex:1;min-width:0}.chk summary .v{font-variant-numeric:tabular-nums;white-space:nowrap}
+.chk .g{font-weight:700;width:12px;flex:none}.g.bad{color:var(--bad)}.g.warn{color:var(--warn)}.g.ok{color:var(--ok,#2e7d4f)}
+.chk .lim{color:var(--muted);font-size:11.5px;margin:3px 0 3px 19px}
+.chk button.f{display:block;width:100%;text-align:left;border:0;background:none;padding:3px 4px 3px 19px;border-radius:3px;cursor:pointer;color:inherit;font:inherit;font-size:12px}
+.chk button.f:hover{background:var(--field-hover)}
 .probs div{display:flex;gap:8px;padding:4px;border-radius:3px;cursor:pointer}
 .probs div:hover{background:var(--field-hover)}
 .probs .sev{font-weight:700;width:14px;flex:none}
@@ -491,7 +498,7 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', links: 'Link Analysis',
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
     qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
@@ -757,15 +764,17 @@ const HFE_PROJECT_UI = (() => {
         <button role="tab" id="t-w" aria-selected="true" aria-controls="p-w">Widget</button>
         <button role="tab" id="t-v" aria-selected="false" aria-controls="p-v">Variables <span class="cnt" id="c-v">0</span></button>
         <button role="tab" id="t-d" aria-selected="false" aria-controls="p-d">Displays <span class="cnt" id="c-d">0</span></button>
+        <button role="tab" id="t-c" aria-selected="false" aria-controls="p-c">Checks <span class="cnt" id="c-c">0</span></button>
         <button role="tab" id="t-p" aria-selected="false" aria-controls="p-p">Problems <span class="cnt" id="c-p">0</span></button>
       </div>
       <div class="tp" id="p-w" role="tabpanel"></div>
       <div class="tp" id="p-v" role="tabpanel" hidden></div>
       <div class="tp" id="p-d" role="tabpanel" hidden></div>
+      <div class="tp" id="p-c" role="tabpanel" hidden></div>
       <div class="tp probs" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Edit</span><span class="sp"></span><span id="sb-build">Build 236e50699434</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Edit</span><span class="sp"></span><span id="sb-build">Build 4c3f4de3106b</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -798,7 +807,10 @@ hdg = (hdg + 10) % 360    values can be expressions</pre>
     <p>Text can show variables: <code>MODE {mode}</code>, <code>{alt:0} ft</code>.</p>
     <h3>Linking to Workspace Visualiser</h3>
     <p>On the <b>Displays</b> tab, choose the environment, seat and display that each screen appears on. <b>Show in 3D</b> opens Workspace Visualiser there. While both are open in tabs of this site, changes appear in 3D as you make them, and presses on the 3D displays change the same variables here. Air-gapped, save the file and use <b>File, Load HMI prototype</b> in Workspace Visualiser.</p>
-    <p>The <b>Displays</b> tab also measures the screen on its display: the height of each piece of text in millimetres and minutes of arc at the viewing distance, and the size of each touch target. Checks of these against standards (legibility, gloved touch targets, contrast) and timed scenarios are planned.</p>
+    <p>The <b>Displays</b> tab also measures the screen on its display: the height of each piece of text in millimetres and minutes of arc at the viewing distance, and the size of each touch target. Timed scenarios are planned.</p>
+    <h3>Checks</h3>
+    <p>The <b>Checks</b> tab rates every screen each display can show against MIL-STD-1472H: character height at the eye, contrast of text with what is behind it, the size, separation and reach of touch targets, how far warnings and cautions sit from the normal line of sight, and states shown by colour alone. Press a finding to select its widget. Distance, gloves, masks, alert angle and reach come from the manikin in an open Workspace Visualiser, so another manikin or loadout changes the result.</p>
+    <p>Contrast is worked out from the drawn colours with 5 % added for reflected light. It is a design check, not a measurement of a display in its lighting. The standard gives a glove allowance for anti-flash gloves only: other gloves use the same 5 mm, to be confirmed. Lit lamps, shown alerts and the starting values of variables are checked; text inside a picture is not.</p>
     <h3>Keys</h3>
     <p><kbd>Delete</kbd> remove · arrows nudge (<kbd>Shift</kbd> for 8 px) · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save · <kbd>Esc</kbd> deselect</p>
     <p style="font-size:12px">Prototype. Colours follow the usual coding (red warning, amber caution, green normal, cyan and white advisory).</p>
@@ -1032,7 +1044,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDEN
        vars:     [{ name, type: 'number' | 'bool' | 'text', init, unit? }]
        screens:  [{ id, name, w, h, bg, widgets: [...] }]          w and h are design pixels
        start:    screen id shown first
-       displays: [{ env, role, node, screen }]                     where screens appear in Workspace Visualiser
+       displays: [{ env, role, node, screen, input?, gloves?, dist? }]   where screens appear in Workspace Visualiser; input
+                  (INPUTS), gloves (GLOVES) and dist (viewing distance, mm) are for the checks, and absent unless set
        scenarios: []                                                reserved for timed scenario playback (HMI-07) }
 
    Widgets: { id, type, x, y, w, h, visibleWhen?, ...type properties (TYPES below) }. A mock-up drawn elsewhere (a PNG or
@@ -1053,17 +1066,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDEN
 
    Hooks for later work, so it fits without changing the format:
      measure()    physical text heights and touch target sizes on a given display (mm, and arcmin at a viewing
-                  distance). The HMI checks (HMI-06: legibility, gloved touch targets, contrast) will compare these
-                  with traced limits; no pass or fail limits are applied here yet.
+                  distance), without limits. check() rates what is drawn (HMI-06, HMI-08): character height, contrast,
+                  touch target size, separation and reach, and where alerts sit, against MIL-STD-1472H.
      scenarios    timed events for scenario playback (HMI-07); kept and validated as a list, not yet played. */
 const HFE_HMI = (() => {
   const FORMAT = 'hfe-lab/hmi', VERSION = 1;
   const FONT = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
   // display colours. Meanings follow the usual coding of MIL-STD-1472H 5.2.2.6: red warning, amber caution, green
   // normal, cyan and white advisory or information.
-  const COLOURS = { green: '#3ccf6e', amber: '#ffb020', red: '#ff4a3d', cyan: '#3fc6ff', white: '#e9eef2', grey: '#8b98a5', magenta: '#ff5ad2', blue: '#4c8dff', black: '#05080b' };
+  const COLOURS = { green: '#3ccf6e', amber: '#ffb020', red: '#ff4a3d', cyan: '#3fc6ff', white: '#e9eef2', grey: '#98a5b2', magenta: '#ff5ad2', blue: '#4c8dff', black: '#05080b' };
   const colour = c => COLOURS[c] || (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : COLOURS.white);
-  const BG = '#0b1219', PANEL = '#131d27', EDGE = '#2c3b4a', DIM = '#6f7f8e', INK = '#dfe7ee';
+  // text in a coding colour on a dark background: red and blue are lightened, or they fall short of 6:1 (MIL-STD-1472H 5.2.2.7)
+  const INKS = { '#ff4a3d': '#ff8a80', '#4c8dff': '#9cc1ff' }, ink = c => INKS[c] || c;
+  const BG = '#0b1219', PANEL = '#131d27', EDGE = '#2c3b4a', DIM = '#97a5b2', INK = '#dfe7ee';
 
   /* ---------------- widget types ----------------
      props: what the Builder's inspector edits. kind: text, num, expr, actions, var, colour, select, items, tracks, bool, image, lines */
@@ -1082,7 +1097,7 @@ const HFE_HMI = (() => {
     slider:  { name: 'Slider', group: 'Controls', w: 240, h: 44, interactive: true, def: { var: '', min: 0, max: 100, step: 1, size: 16 },
                props: [P('var', 'Variable', 'var'), P('min', 'Minimum', 'num'), P('max', 'Maximum', 'num'), P('step', 'Step', 'num'), SIZE, VIS] },
     menu:    { name: 'Menu', group: 'Controls', w: 420, h: 44, interactive: true, def: { items: [{ text: 'One', onClick: '' }, { text: 'Two', onClick: '' }], orient: 'row', size: 16 },
-               props: [P('items', 'Items (text | actions, one a line)', 'items'), P('orient', 'Layout', 'select', { opts: ['row', 'column'] }), SIZE, VIS] },
+               props: [P('items', 'Items (text | actions, one a line)', 'items'), P('orient', 'Layout', 'select', { opts: ['row', 'column'] }), P('gap', 'Gap between items (px)', 'num'), SIZE, VIS] },
     readout: { name: 'Readout', group: 'Indicators', w: 160, h: 70, def: { label: 'Value', var: '', decimals: 0, unit: '', size: 28, colour: 'white' },
                props: [P('label', 'Label', 'text'), P('var', 'Variable', 'var'), P('decimals', 'Decimal places', 'num'), P('unit', 'Unit', 'text'), SIZE, P('colour', 'Colour', 'colour'), VIS] },
     gauge:   { name: 'Dial gauge', group: 'Indicators', w: 160, h: 160, def: { label: 'Gauge', var: '', min: 0, max: 100, warn: null, alarm: null, dir: 'high', unit: '', size: 18 },
@@ -1325,7 +1340,8 @@ const HFE_HMI = (() => {
   // the menu item under x, y in widget coordinates
   function menuItem(w, x, y) {
     const n = (w.items || []).length; if (!n) return -1;
-    const i = Math.floor(w.orient === 'column' ? (y / w.h) * n : (x / w.w) * n);
+    const col = w.orient === 'column', f = col ? (y / w.h) * n : (x / w.w) * n, i = Math.floor(f), dead = Math.max(0, +w.gap || 0) / 2, step = (col ? w.h : w.w) / n;
+    if (dead && ((f - i) * step < dead || (i + 1 - f) * step < dead)) return -1;   // the dead band between items (gap)
     return i >= 0 && i < n ? i : -1;
   }
   // the topmost interactive widget at (x, y) in screen pixels
@@ -1417,6 +1433,15 @@ const HFE_HMI = (() => {
     else if (type === 'arty') { g.arc(x, y, a * 0.45, 0, Math.PI * 2); g.fill(); }
     else if (type) txt(g, type.slice(0, 3).toUpperCase(), x, y + 1, h * 0.42, F[1], 'center', true);
   }
+  // a track's frame: its shape shows the side as well as its colour (MIL-STD-1472H 5.17.25.11, colour is never the only code)
+  function trackFrame(g, x, y, k) {
+    g.beginPath();
+    if (k === 'friend') g.arc(x, y, 8, 0, Math.PI * 2);
+    else if (k === 'hostile') { g.moveTo(x, y - 9); g.lineTo(x + 9, y); g.lineTo(x, y + 9); g.lineTo(x - 9, y); g.closePath(); }
+    else if (k === 'neutral') g.rect(x - 8, y - 8, 16, 16);
+    else { g.moveTo(x - 8, y); g.arc(x, y, 8, Math.PI, 0); g.lineTo(x + 8, y + 8); g.lineTo(x - 8, y + 8); g.closePath(); }
+    g.stroke();
+  }
   // pictures: the page supplies a loader (src → a drawable that is ready, or null while it loads, calling back when it is)
   let loadImage = () => null;
   const setImageLoader = f => { loadImage = f; };
@@ -1444,10 +1469,10 @@ const HFE_HMI = (() => {
       const a = w.align === 'right' ? 'right' : w.align === 'centre' ? 'center' : 'left';
       txt(g, text(w.text, sc), a === 'left' ? w.x + 4 : a === 'right' ? w.x + w.w - 4 : w.x + w.w / 2, w.y + w.h / 2, +w.size || 18, colour(w.colour), a, !!w.bold);
     },
-    button(g, w, sc, en) {
-      const on = !!evaluate(w.activeWhen, sc, false);
+    button(g, w, sc, en, opt) {
+      const on = opt && opt.assess ? opt.lit : !!evaluate(w.activeWhen, sc, false);
       rr(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, 6);
-      g.fillStyle = !en ? '#161e26' : on ? '#1d6fa5' : '#22303d'; g.fill();
+      g.fillStyle = !en ? '#161e26' : on ? '#14527d' : '#22303d'; g.fill();
       g.lineWidth = 2; g.strokeStyle = !en ? '#26313b' : on ? COLOURS.cyan : '#4a5d70'; g.stroke();
       txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 18, !en ? '#55626e' : INK, 'center', true);
     },
@@ -1466,13 +1491,13 @@ const HFE_HMI = (() => {
       g.beginPath(); g.arc(x0 + (x1 - x0) * f, y, 9, 0, Math.PI * 2); g.fillStyle = '#f4f7f9'; g.fill();
       txt(g, `${w.var || ''} ${num(v, (+w.step || 1) < 1 ? 1 : 0)}`, w.x + 10, w.y + w.h * 0.28, +w.size || 16, DIM, 'left');
     },
-    menu(g, w, sc) {
-      const n = (w.items || []).length || 1, col = w.orient === 'column';
+    menu(g, w, sc, en, opt) {
+      const gx = Math.max(2, (+w.gap || 0) / 2), n = (w.items || []).length || 1, col = w.orient === 'column';
       (w.items || []).forEach((it, i) => {
         const bw = col ? w.w : w.w / n, bh = col ? w.h / n : w.h, bx = col ? w.x : w.x + i * bw, by = col ? w.y + i * bh : w.y;
         const go = parseActions(it.onClick).actions.find(a => a.op === 'goto');
-        const on = it.activeWhen ? !!evaluate(it.activeWhen, sc, false) : !!(go && go.screen === sc.screen);
-        rr(g, bx + 2, by + 2, bw - 4, bh - 4, 5); g.fillStyle = on ? '#1d6fa5' : '#1c2733'; g.fill();
+        const on = opt && opt.assess ? opt.lit : it.activeWhen ? !!evaluate(it.activeWhen, sc, false) : !!(go && go.screen === sc.screen), ix = col ? 2 : gx, iy = col ? gx : 2;
+        rr(g, bx + ix, by + iy, bw - 2 * ix, bh - 2 * iy, 5); g.fillStyle = on ? '#14527d' : '#1c2733'; g.fill();
         g.lineWidth = 1.5; g.strokeStyle = on ? COLOURS.cyan : '#3a4a5a'; g.stroke();
         txt(g, text(it.text, sc), bx + bw / 2, by + bh / 2 + 1, +w.size || 16, INK, 'center', on);
       });
@@ -1495,7 +1520,7 @@ const HFE_HMI = (() => {
       if (Number.isFinite(v)) { const a = at(v); g.lineWidth = 3; g.strokeStyle = INK; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92); g.stroke(); }
       g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.fillStyle = INK; g.fill();
       const lv = levelOf(w, v), px = +w.size || 18;
-      txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), cx, cy + r * 0.55, px, lv === 'none' ? INK : COLOURS[lv], 'center', true);
+      txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), cx, cy + r * 0.55, px, lv === 'none' ? INK : ink(COLOURS[lv]), 'center', true);
       txt(g, text(w.label, sc), cx, w.y + 12, Math.max(11, px * 0.7), DIM, 'center');
     },
     bar(g, w, sc) {
@@ -1506,26 +1531,26 @@ const HFE_HMI = (() => {
         g.fillStyle = '#1c2732'; g.fillRect(bx, by, bw, bh); g.fillStyle = c; g.fillRect(bx, by + bh * (1 - f), bw, bh * f);
         g.strokeStyle = '#3a4a5a'; g.lineWidth = 1.5; g.strokeRect(bx, by, bw, bh);
         txt(g, text(w.label, sc), w.x + w.w / 2, w.y + px / 2 + 2, px * 0.8, DIM);
-        txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), w.x + w.w / 2, w.y + w.h - px / 2 - 4, px, c, 'center', true);
+        txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), w.x + w.w / 2, w.y + w.h - px / 2 - 4, px, ink(c), 'center', true);
       } else {
         const by = w.y + w.h * 0.55, bh = Math.max(8, w.h * 0.3), bx = w.x + 6, bw = w.w - 12;
         g.fillStyle = '#1c2732'; g.fillRect(bx, by, bw, bh); g.fillStyle = c; g.fillRect(bx, by, bw * f, bh);
         g.strokeStyle = '#3a4a5a'; g.lineWidth = 1.5; g.strokeRect(bx, by, bw, bh);
         txt(g, text(w.label, sc), bx, w.y + w.h * 0.28, px * 0.85, DIM, 'left');
-        txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), bx + bw, w.y + w.h * 0.28, px, c, 'right', true);
+        txt(g, num(v, 0) + (w.unit ? ' ' + w.unit : ''), bx + bw, w.y + w.h * 0.28, px, ink(c), 'right', true);
       }
     },
-    lamp(g, w, sc) {
-      const on = !!evaluate(w.onWhen, sc, false), c = colour(w.colour);
+    lamp(g, w, sc, en, opt) {
+      const on = !!(opt && opt.assess) || !!evaluate(w.onWhen, sc, false), c = colour(w.colour);
       rr(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, 4); g.fillStyle = on ? c : '#131b23'; g.fill();
       g.lineWidth = 2; g.strokeStyle = on ? c : '#34424f'; g.stroke();
-      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 16, on ? '#06090c' : '#4f5d6a', 'center', true);
+      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 16, on ? '#000' : '#4f5d6a', 'center', true);
     },
-    alert(g, w, sc) {
-      const shown = !!evaluate(w.when, sc, false), c = COLOURS[LEVEL[w.level] || 'red'];
+    alert(g, w, sc, en, opt) {
+      const shown = !!(opt && opt.assess) || !!evaluate(w.when, sc, false), c = COLOURS[LEVEL[w.level] || 'red'];
       rr(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, 4);
       if (shown) { g.fillStyle = c; g.fill(); } else { g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = c; g.stroke(); g.setLineDash([]); }
-      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 20, shown ? '#06090c' : c, 'center', true);
+      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 20, shown ? '#000' : c, 'center', true);
     },
     map(g, w, sc) {
       const cx = w.x + w.w / 2, cy = w.y + w.h / 2, R = Math.min(w.w, w.h) / 2 - 18, px = +w.size || 14;
@@ -1540,13 +1565,8 @@ const HFE_HMI = (() => {
       g.save(); g.translate(cx, cy); g.fillStyle = COLOURS.cyan; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 7); g.lineTo(-6, 7); g.closePath(); g.fill(); g.restore();
       for (const t of w.tracks || []) {
         const x = cx + (+t.x || 0) * R, y = cy - (+t.y || 0) * R, k = t.kind || 'unknown', c = { friend: COLOURS.cyan, hostile: COLOURS.red, neutral: COLOURS.green, unknown: COLOURS.amber }[k] || COLOURS.amber;
-        g.strokeStyle = c; g.lineWidth = 2; g.beginPath();
-        if (k === 'friend') g.arc(x, y, 8, 0, Math.PI * 2);
-        else if (k === 'hostile') { g.moveTo(x, y - 9); g.lineTo(x + 9, y); g.lineTo(x, y + 9); g.lineTo(x - 9, y); g.closePath(); }
-        else if (k === 'neutral') g.rect(x - 8, y - 8, 16, 16);
-        else { g.moveTo(x - 8, y); g.arc(x, y, 8, Math.PI, 0); g.lineTo(x + 8, y + 8); g.lineTo(x - 8, y + 8); g.closePath(); }
-        g.stroke();
-        if (t.label) txt(g, String(t.label), x + 12, y - 10, px, c, 'left');
+        g.strokeStyle = c; g.lineWidth = 2; trackFrame(g, x, y, k);
+        if (t.label) txt(g, String(t.label), x + 12, y - 10, px, ink(c), 'left');
       }
     },
     attitude(g, w, sc) {
@@ -1554,7 +1574,7 @@ const HFE_HMI = (() => {
       g.save(); g.beginPath(); g.rect(w.x, w.y, w.w, w.h); g.clip();
       g.translate(cx, cy); g.rotate(-r * Math.PI / 180);
       const big = Math.hypot(w.w, w.h) * 2, hy = p * k;
-      g.fillStyle = '#1f6fc0'; g.fillRect(-big, -big + hy, 2 * big, big); g.fillStyle = '#7b4a1e'; g.fillRect(-big, hy, 2 * big, big);
+      g.fillStyle = '#1a5fa8'; g.fillRect(-big, -big + hy, 2 * big, big); g.fillStyle = '#7b4a1e'; g.fillRect(-big, hy, 2 * big, big);
       g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-big, hy); g.lineTo(big, hy); g.stroke();
       // pitch ladder every 2.5°, numbered every 10°
       g.lineWidth = 1.6;
@@ -1680,7 +1700,7 @@ const HFE_HMI = (() => {
       }
       // the sweep, with a fading trail
       const t = (opt && opt.time) || 0, sweep = (+w.rpm || 0) > 0 ? (t * +w.rpm * 6) % 360 : 0;
-      if (+w.rpm > 0) for (let i = 0; i < 24; i++) {
+      if (+w.rpm > 0 && !(opt && opt.assess)) for (let i = 0; i < 24; i++) {
         const a1 = (sweep - i * 2 - 90) * Math.PI / 180, a0 = a1 - 2.2 * Math.PI / 180;
         g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a0, a1); g.closePath(); g.fillStyle = `rgba(77,255,136,${0.32 * (1 - i / 24)})`; g.fill();
       }
@@ -1692,9 +1712,10 @@ const HFE_HMI = (() => {
         const x = cx + (+tr.x || 0) * R, y = cy - (+tr.y || 0) * R, brg = (Math.atan2(+tr.x || 0, +tr.y || 0) * 180 / Math.PI + 360) % 360;
         const age = +w.rpm > 0 ? ((sweep - brg) % 360 + 360) % 360 : 0, al = 1 - 0.75 * age / 360;
         const c = { friend: COLOURS.cyan, hostile: COLOURS.red, neutral: G, unknown: COLOURS.amber }[tr.kind] || G;
-        g.globalAlpha *= al; g.fillStyle = c; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
-        if (tr.label) txt(g, String(tr.label), x + 9, y - 9, px, c, 'left');
-        g.globalAlpha /= al;
+        g.globalAlpha *= al; g.fillStyle = c; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill();
+        g.globalAlpha /= al;   // the contact fades; its frame and label do not
+        if (tr.kind) { g.strokeStyle = c; g.lineWidth = 1.5; trackFrame(g, x, y, tr.kind); }
+        if (tr.label) txt(g, String(tr.label), x + 12, y - 10, px, ink(c), 'left');
       }
       g.fillStyle = G; g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
       if (range) txt(g, `${range} ${w.unit || ''}`, w.x + 8, w.y + 12, px, G, 'left', true);
@@ -1708,7 +1729,7 @@ const HFE_HMI = (() => {
       g.fillStyle = '#0b2232'; g.fillRect(w.x, w.y, w.w, w.h);
       for (let y = 0; y < w.h; y += cell) for (let x = 0; x < w.w; x += cell) {
         const v = f(x / w.w * 2, y / w.h * 2);
-        if (v > thr) { g.fillStyle = v > thr + 0.55 ? '#3a4a35' : v > thr + 0.25 ? '#33432f' : '#2b3a2a'; g.fillRect(w.x + x, w.y + y, cell + 0.5, cell + 0.5); }
+        if (v > thr) { g.fillStyle = v > thr + 0.55 ? '#33422f' : v > thr + 0.25 ? '#303f2d' : '#2b3a2a'; g.fillRect(w.x + x, w.y + y, cell + 0.5, cell + 0.5); }
         else if (v > thr - 0.07) { g.fillStyle = '#123247'; g.fillRect(w.x + x, w.y + y, cell + 0.5, cell + 0.5); }
       }
       // grid with lettered columns and numbered rows
@@ -1716,22 +1737,23 @@ const HFE_HMI = (() => {
       g.strokeStyle = 'rgba(200,220,235,.18)'; g.lineWidth = 1;
       for (let i = 1; i < n; i++) { g.beginPath(); g.moveTo(w.x + i * gw, w.y); g.lineTo(w.x + i * gw, w.y + w.h); g.stroke(); }
       for (let j = 1; j < rowsN; j++) { g.beginPath(); g.moveTo(w.x, w.y + j * gh); g.lineTo(w.x + w.w, w.y + j * gh); g.stroke(); }
-      for (let i = 0; i < n; i++) txt(g, String.fromCharCode(65 + (i % 26)), w.x + i * gw + gw / 2, w.y + px * 0.8, px * 0.8, 'rgba(200,220,235,.6)');
-      for (let j = 0; j < rowsN; j++) txt(g, String(j + 1), w.x + 6, w.y + j * gh + gh / 2, px * 0.8, 'rgba(200,220,235,.6)', 'left');
+      for (let i = 0; i < n; i++) txt(g, String.fromCharCode(65 + (i % 26)), w.x + i * gw + gw / 2, w.y + px * 0.8, px * 0.8, 'rgba(225,238,248,.95)');
+      for (let j = 0; j < rowsN; j++) txt(g, String(j + 1), w.x + 6, w.y + j * gh + gh / 2, px * 0.8, 'rgba(225,238,248,.95)', 'left');
       const P = (a, b) => [w.x + (+a || 0) * w.w, w.y + (+b || 0) * w.h], cells = l => String(l).split(',').map(x => x.trim());
       const nums = a => a.join(' ').split(/\s+/).filter(Boolean).map(Number);
-      // areas (polygons), routes (lines) and units (symbols)
+      // areas (polygons), routes (lines) and units (symbols); names in a coding colour sit on a dark plate, to be read over land
+      const plate = (t, x, y, s) => { g.fillStyle = 'rgba(5,10,15,.7)'; g.fillRect(x, y - s * 0.65, t.length * s * 0.68 + 8, s * 1.3); };
       if (evaluate(w.zonesWhen, sc, true)) for (const l of w.zones || []) {
         const c = cells(l), name = c[0], col = colour(c[1]), pts = nums(c.slice(2)); if (pts.length < 6) continue;
         g.beginPath(); for (let i = 0; i + 1 < pts.length; i += 2) { const [x, y] = P(pts[i], pts[i + 1]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath();
         g.globalAlpha *= 0.18; g.fillStyle = col; g.fill(); g.globalAlpha /= 0.18; g.setLineDash([8, 5]); g.strokeStyle = col; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
-        const [lx, ly] = P(pts[0], pts[1]); txt(g, name, lx + 6, ly + px, px, col, 'left', true);
+        const [lx, ly] = P(pts[0], pts[1]); plate(name, lx + 2, ly + px, px); txt(g, name, lx + 6, ly + px, px, ink(col), 'left', true);
       }
       if (evaluate(w.routesWhen, sc, true)) for (const l of w.routes || []) {
         const c = cells(l), col = colour(c[0]), lab = c[1], pts = nums(c.slice(2)); if (pts.length < 4) continue;
         g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i + 1 < pts.length; i += 2) { const [x, y] = P(pts[i], pts[i + 1]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
         for (let i = 0; i + 1 < pts.length; i += 2) { const [x, y] = P(pts[i], pts[i + 1]); g.fillStyle = col; g.fillRect(x - 4, y - 4, 8, 8); }
-        const [x, y] = P(pts[pts.length - 2], pts[pts.length - 1]); if (lab) txt(g, lab, x + 8, y - 8, px * 0.9, col, 'left');
+        const [x, y] = P(pts[pts.length - 2], pts[pts.length - 1]); if (lab) { plate(lab, x + 6, y - 8, px * 0.9); txt(g, lab, x + 8, y - 8, px * 0.9, ink(col), 'left'); }
       }
       if (evaluate(w.unitsWhen, sc, true)) for (const l of w.units || []) {
         const c = cells(l), [x, y] = P(c[0], c[1]); symbol(g, x, y, c[3] || 'unknown', c[4] || '', px * 1.6);
@@ -1740,7 +1762,7 @@ const HFE_HMI = (() => {
       if (w.title) { const t = text(w.title, sc), tw = Math.min(w.w - 8, Math.max(px * 6, t.length * px * 0.62 + px)); g.fillStyle = 'rgba(5,10,15,.7)'; g.fillRect(w.x + w.w - tw - 4, w.y + 4, tw, px * 1.6); txt(g, t, w.x + w.w - 4 - tw / 2, w.y + 4 + px * 0.8, px * 0.9, '#e9eef2', 'center', true); }
       g.strokeStyle = '#2c3b4a'; g.lineWidth = 2; g.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
     },
-    table(g, w, sc) {
+    table(g, w, sc, en, opt) {
       const px = +w.size || 15, rh = tableRow(w), cols = String(w.columns || '').split('|').map(c => c.trim()), n = Math.max(1, cols.length), cw = w.w / n;
       const sel = w.var ? +sc[w.var] : 0;
       g.fillStyle = '#0f171f'; g.fillRect(w.x, w.y, w.w, w.h);
@@ -1748,9 +1770,9 @@ const HFE_HMI = (() => {
       cols.forEach((c, i) => txt(g, c, w.x + i * cw + 8, w.y + rh / 2 + 1, px * 0.85, COLOURS.cyan, 'left', true));
       (w.rows || []).forEach((r, j) => {
         const y = w.y + rh * (j + 1); if (y + rh > w.y + w.h + 1) return;
-        if (sel === j + 1) { g.fillStyle = '#1d4f78'; g.fillRect(w.x, y, w.w, rh); } else if (j % 2) { g.fillStyle = '#131e28'; g.fillRect(w.x, y, w.w, rh); }
+        if (sel === j + 1 || (opt && opt.assess && w.var)) { g.fillStyle = '#0e2b42'; g.fillRect(w.x, y, w.w, rh); } else if (j % 2) { g.fillStyle = '#131e28'; g.fillRect(w.x, y, w.w, rh); }
         String(r).split('|').forEach((c, i) => { const t = text(c.trim(), sc), hot = /^(RED|HOSTILE|HOS|ALERT|LOST|FAIL|NO GO|U\/S)/i.test(t), warn = /^(AMBER|DEGRADED|DELAYED|LOW)/i.test(t), good = /^(GREEN|OK|READY|ON TASK|GO)$/i.test(t);
-          txt(g, t, w.x + i * cw + 8, y + rh / 2 + 1, px, hot ? COLOURS.red : warn ? COLOURS.amber : good ? COLOURS.green : INK, 'left'); });
+          txt(g, t, w.x + i * cw + 8, y + rh / 2 + 1, px, hot ? ink(COLOURS.red) : warn ? COLOURS.amber : good ? COLOURS.green : INK, 'left'); });
       });
       g.strokeStyle = '#2c3b4a'; g.lineWidth = 1.5; g.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
     },
@@ -1792,6 +1814,210 @@ const HFE_HMI = (() => {
     return { x: (u * disp.wMm - F.offX) / F.mmPerPx, y: ((1 - v) * disp.hMm - F.offY) / F.mmPerPx };
   }
 
+  /* ---------------- checks against MIL-STD-1472H (HMI-06, HMI-08) ----------------
+     Limits read in the standard itself (15 September 2020, distribution A). The workspace rates the same measures through
+     core/checks.js (ids in `check`), where they can be edited; tests/hmi.test.js holds the two in step.
+     g: green at or above (or, for angles, at or below); a: amber to here, red beyond. */
+  const STD = 'MIL-STD-1472H';
+  const LIMITS = {
+    text:       { check: 'hmiText', name: 'Character height', unit: '′', g: 15, a: 10, src: STD + ' 5.17.18.2' },
+    textFlight: { check: 'hmiTextFlight', name: 'Character height, read in flight', unit: '′', g: 24, a: 24, src: STD + ' 5.17.18.3' },
+    textMask:   { check: 'hmiTextMask', name: 'Character height, mask worn', unit: '′', g: 20, a: 20, src: STD + ' 5.17.18.9' },
+    textHud:    { check: 'hmiTextHud', name: 'Character height, head-up display', unit: '′', g: 28, a: 28, src: STD + ' 5.2.2.15.9.1' },
+    contrast:   { check: 'hmiContrast', name: 'Contrast ratio', unit: ':1', g: 10, a: 6, src: STD + ' 5.2.2.7' },
+    target:     { check: 'hmiTarget', name: 'Touch target size', unit: ' mm', g: 15, a: 15, src: STD + ' 5.1.3.1.17, Figure 3' },
+    gap:        { check: 'hmiGap', name: 'Touch target separation', unit: ' mm', g: 5, a: 3, src: STD + ' 5.1.3.1.17, Figure 3' },
+    alert:      { check: 'hmiAlert', name: 'Alert, angle from normal line of sight', unit: '°', g: 15, a: 15, max: true, src: STD + ' 5.2.3.1.11' },
+    reach:      { check: 'hmiReach', name: 'Touch target reach', unit: ' mm', g: 0, a: 25, max: true, src: STD + ' 5.1.3.1.13' },
+    colour:     { check: null, name: 'Colour coding', unit: '', src: STD + ' 5.17.25.11' }
+  };
+  // Figure 3 note 2 adds 5 mm to each dimension for cotton anti-flash gloves. It gives nothing for thicker gloves, so the
+  // same 5 mm is used for them and marked to be confirmed.
+  const GLOVES = { bare: { name: 'bare hands', add: 0 }, antiflash: { name: 'anti-flash gloves', add: 5 }, other: { name: 'gloves', add: 5, tbc: true } };
+  const INPUTS = { touch: 'Touch', cursor: 'Cursor or keys', none: 'Display only' };
+  const LARGE = 812.8;   // a display over 32 in (81.28 cm) across the diagonal is a large display (5.2.2.8 d)
+  // how a display is operated: as set, or by touch unless it is a large display
+  const inputOf = (x, disp) => (x && INPUTS[x.input] ? x.input : Math.hypot(disp.wMm, disp.hMm) > LARGE ? 'cursor' : 'touch');
+
+  /* contrast ratio of two colours as luminances, brighter over darker (3.2.14). The luminances are relative (sRGB), with 5 %
+     of white added to both for light reflected from the screen (the WCAG 2 convention, an assumption: the standard measures
+     the real display in its real lighting). */
+  function rgba(c) {
+    c = String(c || '').trim(); let m;
+    if ((m = /^#([0-9a-f]{3,8})$/i.exec(c))) {
+      let h = m[1]; if (h.length < 6) h = [...h].map(x => x + x).join('');
+      return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).concat(h.length === 8 ? parseInt(h.slice(6), 16) / 255 : 1);
+    }
+    if ((m = /^rgba?\(([^)]+)\)$/i.exec(c))) { const v = m[1].split(',').map(Number); return [v[0], v[1], v[2], v[3] == null ? 1 : v[3]]; }
+    return [255, 255, 255, 1];
+  }
+  const lum = c => { const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const over = (c, b) => [0, 1, 2].map(i => c[i] * c[3] + b[i] * (1 - c[3]));
+  function contrast(a, b) { const x = lum(Array.isArray(a) ? a : rgba(a)) + 0.05, y = lum(Array.isArray(b) ? b : rgba(b)) + 0.05; return Math.max(x, y) / Math.min(x, y); }
+
+  /* A canvas context that records instead of drawing: every filled shape and every piece of text, with its size, colour and
+     place. The checks read what is really drawn (a readout's small label, a tape's numbers), not a widget's nominal size. */
+  function recorder() {
+    const fills = [], texts = [], stack = [], INF = 1e9;
+    let m = [1, 0, 0, 1, 0, 0], clip = [-INF, -INF, INF, INF], path = [], who = null;
+    const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+    const at = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+    const box = P => { const b = [INF, INF, -INF, -INF]; for (const s of P) for (const [x, y] of s) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
+    const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+    const col = () => { const c = rgba(g.fillStyle); c[3] *= g.globalAlpha; return c; };
+    const put = P => fills.push({ who, P, box: meet(box(P), clip), c: col() });
+    const quad = (x, y, w, h) => [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)];
+    const sub = () => path[path.length - 1] || (path.push([]), path[0]);
+    const nop = () => {};
+    const g = {
+      globalAlpha: 1, fillStyle: '#000', strokeStyle: '#000', font: '10px x', textAlign: 'left', textBaseline: 'alphabetic', lineWidth: 1, lineCap: 'butt',
+      save() { stack.push([m, clip, g.globalAlpha, g.fillStyle, g.font, g.textAlign]); },
+      restore() { const s = stack.pop(); if (s) [m, clip, g.globalAlpha, g.fillStyle, g.font, g.textAlign] = s; },
+      setTransform(a, b, c, d, e, f) { m = [a, b, c, d, e, f]; }, translate(x, y) { m = mul(m, [1, 0, 0, 1, x, y]); }, scale(x, y) { m = mul(m, [x, 0, 0, y, 0, 0]); },
+      rotate(a) { const c = Math.cos(a), s = Math.sin(a); m = mul(m, [c, s, -s, c, 0, 0]); },
+      beginPath() { path = []; }, moveTo(x, y) { path.push([at(x, y)]); }, lineTo(x, y) { sub().push(at(x, y)); }, closePath: nop,
+      rect(x, y, w, h) { path.push(quad(x, y, w, h)); }, arcTo(x1, y1) { sub().push(at(x1, y1)); },   // a rounded corner counts as square
+      arc(x, y, r, a0, a1) { g.ellipse(x, y, r, r, 0, a0, a1); },
+      ellipse(x, y, rx, ry, rot, a0, a1) { const s = sub(); for (let i = 0; i <= 16; i++) { const a = a0 + (a1 - a0) * i / 16; s.push(at(x + rx * Math.cos(a), y + ry * Math.sin(a))); } },
+      fill() { if (path.length) put(path); }, clip() { if (path.length) clip = meet(clip, box(path)); }, fillRect(x, y, w, h) { put([quad(x, y, w, h)]); },
+      fillText(t, x, y) {
+        t = String(t); if (!t.trim()) return;
+        const px = parseFloat(/([\d.]+)px/.exec(g.font)[1]), w = t.length * px * 0.56, x0 = g.textAlign === 'center' ? x - w / 2 : g.textAlign === 'right' ? x - w : x;
+        const pts = [0.05, 0.28, 0.5, 0.72, 0.95].map(f => at(x0 + w * f, y)), c = pts[2];
+        if (c[0] < clip[0] || c[0] > clip[2] || c[1] < clip[1] || c[1] > clip[3]) return;   // out of sight, such as a tape's next number
+        texts.push({ who, t, px: px * Math.hypot(m[0], m[1]), c: col(), pts, n: fills.length });
+      },
+      drawImage(im, x, y, w, h) { const P = [quad(x, y, w, h)]; fills.push({ who, P, box: meet(box(P), clip), c: null }); },
+      stroke: nop, strokeRect: nop, setLineDash: nop, strokeText: nop, clearRect: nop, measureText: t => ({ width: String(t).length * 8 })
+    };
+    return { g, fills, texts, of: w => { who = w; } };
+  }
+  const inside = (P, x, y) => P.some(s => { let c = false; for (let i = 0, j = s.length - 1; i < s.length; j = i++) if ((s[i][1] > y) !== (s[j][1] > y) && x < (s[j][0] - s[i][0]) * (y - s[i][1]) / (s[j][1] - s[i][1]) + s[i][0]) c = !c; return c; });
+
+  // the screens a display can show: its first one and every one its controls lead to
+  function reachable(doc, first) {
+    const seen = [], todo = [screenOf(doc, first).id];
+    while (todo.length) {
+      const id = todo.shift(); if (seen.includes(id)) continue; seen.push(id);
+      for (const w of screenOf(doc, id).widgets) for (const src of [w.onClick, ...(w.type === 'menu' ? (w.items || []).map(i => i.onClick) : [])])
+        for (const a of parseActions(src).actions) if (a.op === 'goto' && doc.screens.some(s => s.id === a.screen)) todo.push(a.screen);
+    }
+    return seen;
+  }
+  const widgetName = w => { const t = String(w.text || w.label || w.title || (w.type === 'menu' ? (w.items || []).map(i => i.text).join(', ') : '') || '').trim(); return `${TYPES[w.type].name}${t ? ` “${t.length > 28 ? t.slice(0, 27) + '…' : t}”` : ' ' + w.id}`; };
+  // the press areas of a widget in design pixels: a menu's items and a selecting table's rows are targets of their own
+  function targetsOf(w) {
+    const gap = Math.max(0, +w.gap || 0), box = (x, y, bw, bh, label) => ({ widget: w.id, type: w.type, label, x, y, w: bw, h: bh });
+    if (w.type === 'table') {
+      if (!w.var) return [];
+      const rh = tableRow(w), out = []; (w.rows || []).forEach((r, i) => { if (w.y + rh * (i + 2) <= w.y + w.h + 1) out.push(box(w.x, w.y + rh * (i + 1), w.w, rh, `row ${i + 1}`)); }); return out;
+    }
+    if (w.type === 'menu') {
+      const it = w.items || [], n = it.length || 1, col = w.orient === 'column', bw = col ? w.w : w.w / n, bh = col ? w.h / n : w.h;
+      return it.map((t, i) => (col ? box(w.x, w.y + i * bh + gap / 2, w.w, bh - gap, t.text) : box(w.x + i * bw + gap / 2, w.y, bw - gap, w.h, t.text)));
+    }
+    return TYPES[w.type].interactive && !(w.type === 'alert' && !w.onClick) ? [box(w.x, w.y, w.w, w.h, '')] : [];
+  }
+  /* What one screen draws, in design pixels: text (smallest and least contrast per widget), press areas, the closest pair of
+     them, alerts, and states shown by colour alone. Values are the prototype's initial ones; lamps are lit, alerts shown,
+     buttons and menu items taken both lit and unlit, and controls enabled. A hidden widget is measured over what is under it
+     when it shows: the widgets visible at the start and those with the same condition. */
+  function assess(doc, screenId, state) {
+    const s = screenOf(doc, screenId), st = state || initState(doc), scope = scopeOf(st, s.id), text_ = [], targets = [], alerts = [], colourOnly = [];
+    const vis = w => !!evaluate(w.visibleWhen, scope, true), key = w => String(w.visibleWhen || '').trim(), together = (a, b) => vis(a) && vis(b) || (key(a) && key(a) === key(b));
+    const R = recorder(), W = new Map(s.widgets.map(w => [w.id, w])), bg = rgba(s.bg || BG);
+    for (const w of s.widgets) {
+      R.of(w.id);
+      if (w.type === 'image') { if (w.src) R.g.drawImage(null, w.x, w.y, w.w, w.h); continue; }
+      for (const lit of w.type === 'menu' || (w.type === 'button' && w.activeWhen) ? [false, true] : [w.type !== 'button']) {
+        R.g.save(); R.g.beginPath(); R.g.rect(w.x, w.y, w.w, w.h); R.g.clip();
+        try { DRAW[w.type](R.g, w, scope, true, { assess: true, lit }); } catch (e) { /* as render(): a widget that cannot draw is skipped */ }
+        R.g.restore();
+      }
+      const c = { x: w.x + w.w / 2, y: w.y + w.h / 2 };
+      if (w.type === 'alert') alerts.push({ widget: w.id, level: w.level || 'warning', ...c });
+      if (w.type === 'lamp' && (w.colour === 'red' || w.colour === 'amber')) alerts.push({ widget: w.id, level: w.colour === 'red' ? 'warning' : 'caution', ...c });
+      if (w.type === 'lamp' && !String(w.text || '').trim()) colourOnly.push({ widget: w.id, why: 'has no text, so only its colour says what it means' });
+      targets.push(...targetsOf(w));
+    }
+    for (const t of R.texts) {
+      const me = W.get(t.who); let cr = Infinity, picture = false;
+      for (const [x, y] of t.pts) {
+        let b = bg.slice(0, 3);
+        for (let i = 0; i < t.n && b; i++) {
+          const f = R.fills[i]; if (x < f.box[0] || x > f.box[2] || y < f.box[1] || y > f.box[3]) continue;
+          if (f.who !== t.who && !together(W.get(f.who), me)) continue;
+          if (inside(f.P, x, y)) b = f.c ? over(f.c, b || [0, 0, 0]) : null;
+        }
+        if (!b) { picture = true; break; }
+        cr = Math.min(cr, contrast(over(t.c, b), b));
+      }
+      text_.push({ widget: t.who, t: t.t, px: t.px, contrast: picture ? null : cr, x: t.pts[2][0], y: t.pts[2][1] });
+    }
+    let gap = null;
+    for (let i = 0; i < targets.length; i++) for (let j = i + 1; j < targets.length; j++) {
+      const a = targets[i], b = targets[j]; if (a.widget !== b.widget && !together(W.get(a.widget), W.get(b.widget))) continue;
+      const d = Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
+      a.gap = Math.min(a.gap == null ? Infinity : a.gap, d); if (!gap || d < gap.px) gap = { px: d, a, b };
+      b.gap = Math.min(b.gap == null ? Infinity : b.gap, d);
+    }
+    return { screen: s.id, text: text_, targets, gap, alerts, colourOnly, pictures: s.widgets.some(w => w.type === 'image' && w.src) };
+  }
+
+  /* check(doc, x, disp): one display entry x ({ screen, input?, dist?, gloves? }) on a display
+       disp { wMm, hMm, distMm?, gloves?, mask?, flight?, hud?, eye?, los?, shoulders?, reach? }
+     eye, los (unit vector along the normal line of sight) and shoulders are { u, v, n } in mm from the display's centre: u to
+     the reader's right, v up the face, n out of it; reach is the straight arm to the fingertip. The workspace sends them, so
+     distance, angle and reach are taken for each widget. Without them distMm is used, and what needs them is left out.
+     Returns { screens, input, gloves, worst: { <limit>: finding }, findings (every widget's worst per limit, worst first),
+     skipped: [what could not be checked and why] }; a finding is { limit, v, status, screen, widget, name, text, src }. */
+  const rank = { bad: 0, warn: 1, ok: 2 };
+  function rate(k, v) { const L = LIMITS[k], e = 1e-6; return L.max ? (v <= L.g + e ? 'ok' : v <= L.a + e ? 'warn' : 'bad') : v >= L.g - e ? 'ok' : v >= L.a - e ? 'warn' : 'bad'; }
+  function check(doc, x, disp, opt = {}) {
+    const input = inputOf(x, disp), touch = input === 'touch', gl = GLOVES[(x && x.gloves) || disp.gloves] || GLOVES.bare, skipped = [], all = [];
+    const textKey = disp.hud ? 'textHud' : disp.flight ? 'textFlight' : disp.mask ? 'textMask' : 'text', E = disp.eye, dist0 = (x && +x.dist) || disp.distMm;
+    const screens = reachable(doc, x && x.screen), minus = (a, b) => ({ u: a.u - b.u, v: a.v - b.v, n: a.n - b.n }), len = a => Math.hypot(a.u, a.v, a.n);
+    const r1 = v => String(Math.round(v * 10) / 10).replace('-', '−'), lo = v => r1(Math.floor(v * 10 + 1e-6) / 10);   // lo: a value just short of a limit never reads as the limit
+    for (const id of screens) {
+      const s = screenOf(doc, id), A = (opt.assess || assess)(doc, id), F = fit(s, disp), W = new Map(s.widgets.map(w => [w.id, w]));
+      const at = (px, py) => ({ u: F.offX + px * F.mmPerPx - disp.wMm / 2, v: disp.hMm / 2 - F.offY - py * F.mmPerPx, n: 0 });
+      const add = (k, wid, v, text, status) => all.push({ limit: k, v, status: status || rate(k, v), screen: id, widget: wid, name: widgetName(W.get(wid)), text, src: LIMITS[k].src });
+      for (const t of A.text) {
+        const d = E && !(x && +x.dist) ? len(minus(at(t.x, t.y), E)) : dist0, mm = t.px * CAP * F.mmPerPx;
+        if (d > 0) { const v = arcmin(mm, d); add(textKey, t.widget, v, `“${t.t}” is ${lo(v)}′ (${r1(mm)} mm at ${Math.round(d)} mm)`); }
+        if (t.contrast != null) add('contrast', t.widget, t.contrast, `“${t.t}” is ${lo(t.contrast)}:1`);
+      }
+      if (touch) {
+        for (const t of A.targets) {
+          const wmm = t.w * F.mmPerPx, hmm = t.h * F.mmPerPx, v = Math.min(wmm, hmm) - gl.add, nm = t.label ? `${t.label}: ` : '';
+          add('target', t.widget, v, `${nm}${r1(wmm)} × ${r1(hmm)} mm${gl.add ? `, ${r1(v)} mm left after ${gl.add} mm for ${gl.name}` : ''}`);
+          if (t.gap != null) add('gap', t.widget, t.gap * F.mmPerPx, `${nm}${r1(t.gap * F.mmPerPx)} mm to the next target`);
+          if (disp.shoulders && disp.reach > 0) {
+            const p = at(t.x + t.w / 2, t.y + t.h / 2), short = Math.min(...disp.shoulders.map(q => len(minus(p, q)))) - disp.reach;
+            add('reach', t.widget, short, `${nm}${short > 0 ? `${Math.ceil(short)} mm out of reach` : `${Math.floor(-short)} mm to spare`}`);
+          }
+        }
+      }
+      if (E && disp.los) for (const a of A.alerts) {
+        if (a.level === 'advisory') continue;
+        const q = minus(at(a.x, a.y), E), v = Math.acos(Math.min(1, Math.max(-1, (q.u * disp.los.u + q.v * disp.los.v + q.n * disp.los.n) / len(q)))) * 180 / Math.PI;
+        add('alert', a.widget, v, `${a.level === 'warning' ? 'Warning' : 'Caution'} ${r1(Math.ceil(v * 10 - 1e-6) / 10)}° from the normal line of sight`, a.level === 'caution' && rate('alert', v) === 'bad' ? 'warn' : undefined);
+      }
+      for (const c of A.colourOnly) add('colour', c.widget, null, `It ${c.why}`, 'warn');
+      if (A.pictures) skipped.push(`${s.name}: text inside a picture is not read`);
+    }
+    if (!(dist0 > 0) && !E) skipped.push('Character height needs a viewing distance: open Workspace Visualiser, or enter one');
+    if (!E || !disp.los) skipped.push('Alert position needs the operator: open Workspace Visualiser');
+    if (touch && !(disp.shoulders && disp.reach > 0)) skipped.push('Reach needs the operator: open Workspace Visualiser');
+    if (!touch) skipped.push(`Touch targets and reach: this display is set to ${INPUTS[input].toLowerCase()}`);
+    if (touch && gl.tbc) skipped.push(`The standard's 5 mm glove allowance is for anti-flash gloves. It gives none for thicker ones, so this is to be confirmed`);
+    // one finding per widget and limit: the worst
+    const sev = (p, q) => rank[p.status] - rank[q.status] || (LIMITS[p.limit].max ? q.v - p.v : p.v - q.v), best = new Map();
+    for (const f of all) { const k = f.limit + '|' + f.screen + '|' + f.widget, o = best.get(k); if (!o || sev(f, o) < 0) best.set(k, f); }
+    const order = Object.keys(LIMITS), findings = [...best.values()].sort((p, q) => rank[p.status] - rank[q.status] || order.indexOf(p.limit) - order.indexOf(q.limit) || sev(p, q)), worst = {};
+    for (const f of all) if (!worst[f.limit] || sev(f, worst[f.limit]) < 0) worst[f.limit] = f;
+    return { screens, input, gloves: gl, worst, findings, skipped };
+  }
 
   /* ---------------- presets ----------------
      Ready-made screens to start from. Flight and sensor screens follow common, public display conventions (attitude in
@@ -2014,7 +2240,7 @@ const HFE_HMI = (() => {
     ['Protective marking', doc.marking || 'Not set'], ...((EVD() && EVD().projectRows(doc.project)) || [])];
 
   return { FORMAT, VERSION, REVIEW, DETAILS, cleanDetails, design, inputsHash, detailRows, TYPES, COLOURS, colour, newDoc, blankScreen, create, normalise, validate, example, screenOf, displayKey, current,
-    parseExpr, evaluate, names, parseActions, initState, run, hit, press, visible, text, render, measure, pixelAt, fit, menuItem, setImageLoader, animated, symbol, PRESETS, addPreset };
+    parseExpr, evaluate, names, parseActions, initState, run, hit, press, visible, text, render, measure, pixelAt, fit, menuItem, LIMITS, GLOVES, INPUTS, inputOf, contrast, reachable, targetsOf, assess, check, setImageLoader, animated, symbol, PRESETS, addPreset };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HMI;
 
@@ -2422,9 +2648,7 @@ const HFE_ENV = (() => {
       checks: {
         now: ALL_NOW,
         planned: [
-          'Every display checked for every operator: viewing distance, legibility, gaze and head rotation, off-axis angle (ENV-11)',
           'Display priority and frequency of use, so a high-priority display outside the primary zone fails (ENV-11)',
-          'The outboard and shared displays are drawn but not yet assessed; the four nearest displays are',
           'Occlusion of one display by another, by the console or by the operator’s arms (ENV-11)',
           'Seat recline and push-back clearance to the rear wall, shared passage, door ingress and egress',
           'Baseline against “with new displays” comparison for display creep (PRJ-02)'
@@ -2456,7 +2680,7 @@ const HFE_ENV = (() => {
         // supervisor desk at the back
         { k: 'box', front: 8300, y: 370, z: 0, d: 900, h: 740, w: 3000, mat: 'console' }
       ],
-      checks: { now: ALL_NOW, planned: ['Sightline from each seat to the video wall over the front row and its displays (ISO 11064-3)', 'Viewing distance and character size for the video wall', 'Console spacing and circulation routes', 'Supervisor sightlines to every operator'] },
+      checks: { now: ALL_NOW, planned: ['Sightline from each seat to the video wall over the front row and its displays (ISO 11064-3)', 'Console spacing and circulation routes', 'Supervisor sightlines to every operator'] },
       sources: ['ISO 11064-3 (control room layout) and ISO 11064-4 (workstation layout) for the planned checks', 'Indicative dimensions; 55 inch tiles at their nominal size'],
       reqs: ['ENV-07', 'ENV-08']
     },
@@ -2915,12 +3139,18 @@ const HFE_ENV = (() => {
     if (w.hands) w.hands = { L: w.hands.R, R: w.hands.L };
     return w;
   }
-  return { list: T, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
+  /* the displays built into an environment (ENV-11), with the object tree node each one is drawn at: env.disp.<n> for the
+     fixed displays every seat has, env.disp.s<n> for the shared ones, in the order the template lists them */
+  function displays(E) {
+    const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: `env.disp.${pre}${i + 1}`, name: `${name} ${i + 1}`, shared: !!pre, f }));
+    return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
+  }
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
 HFE_PROJECT_UI.init({ tool: 'hmi', name: 'HMI Builder' });   // the shared project's button (core/project.js, apps/common/project_ui.js)
-const BUILD = '236e50699434';
+const BUILD = '4c3f4de3106b';
 const H = HFE_HMI;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -2948,6 +3178,7 @@ function templateDisplays(envId) {
     let w = a * k, h = b * k; if (s.orient === 'portrait') [w, h] = [h, w];
     out.push({ node: 'ws.scr.' + i, label: `Screen ${i + 1}, ${s.size}″ ${s.aspect}${{ laptop: ' (rugged laptop)', arm: ' (vehicle mount)', flush: ' (panel)' }[s.mount] || ''}`, wMm: w, hMm: h, distMm: null });
   }
+  for (const d of HFE_ENV.displays(E || {})) out.push({ node: d.node, label: `${d.name}, ${d.size}″`, wMm: d.f.w, hMm: d.f.h, distMm: null });
   return out;
 }
 const LIVE = { env: null, role: null, envName: '', displays: null, at: 0, hmi: null };
@@ -2979,9 +3210,11 @@ function setDoc(d, name) {
 }
 let pubT = 0;
 // after any change: redraw, refresh the panels, keep the draft, tell the workspace
+let chkT = 0;
 function changed(all) {
   B.state.at[KEY] = B.screen;
   draw(); renderScreens(); if (all !== 'canvas') renderInspector(); renderProblems(); renderVars(); renderDisplays();
+  clearTimeout(chkT); if (all === 'canvas') chkT = setTimeout(renderChecks, 200); else renderChecks();   // not on every step of a drag
   $('#sb-file').textContent = B.fname; $('#sb-scr').textContent = `${scr().name} · ${scr().w} × ${scr().h} px · ${scr().widgets.length} widgets`;
   clearTimeout(pubT); pubT = setTimeout(publish, 250);
 }
@@ -3268,6 +3501,9 @@ function renderDisplays() {
       ${roles.length > 1 ? `<label>Seat</label><select data-x="role">${roles.map(r => `<option value="${r.id}"${r.id === x.role ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select>` : ''}
       <label>Display</label><select data-x="node">${D.list.map(q => `<option value="${q.node}"${q.node === x.node ? ' selected' : ''}>${esc(q.label)}</option>`).join('')}${d ? '' : `<option selected>${esc(x.node)} (not in this environment)</option>`}</select>
       <label>Shows</label><select data-x="screen">${B.doc.screens.map(s => `<option value="${s.id}"${s.id === x.screen ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      <label>Operated by</label><select data-x="input"><option value="">Automatic${d ? ` (${H.INPUTS[H.inputOf({}, d)].toLowerCase()})` : ''}</option>${Object.entries(H.INPUTS).map(([k, t]) => `<option value="${k}"${k === x.input ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <label>Gloves</label><select data-x="gloves"><option value="">As worn in the workspace</option>${[['bare', 'Bare hands'], ['antiflash', 'Anti-flash gloves'], ['other', 'Other gloves']].map(([k, t]) => `<option value="${k}"${k === x.gloves ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <label>Viewed from</label><input type="number" min="100" step="10" data-x="dist" value="${x.dist || ''}" placeholder="${d && d.distMm ? Math.round(d.distMm) + ' (workspace)' : 'mm'}" title="Viewing distance in mm. Leave empty to take it from the open workspace.">
     </div><div class="meta">${d ? `${fmt1(d.wMm)} × ${fmt1(d.hMm)} mm${d.distMm ? ` · ${Math.round(d.distMm)} mm from the eyes` : ''}${D.live ? ' · live' : ''}` : 'Not found'}</div>
     <div class="row"><button class="btn" data-act="show">Show in 3D</button><button class="btn" data-act="fitscr" title="Set the screen's pixel size to this display's shape">Match screen shape</button><button class="btn" data-act="measure">Measure</button><button class="btn danger" data-act="rm">Remove</button></div></div>`;
   }).join('')}
@@ -3276,7 +3512,9 @@ function renderDisplays() {
 }
 $('#p-d').addEventListener('change', e => {
   const f = e.target, c = f.closest('.dcard'); if (!c) return; const x = B.doc.displays[+c.dataset.i];
-  snap(true); x[f.dataset.x] = f.value;
+  snap(true);
+  if (['input', 'gloves', 'dist'].includes(f.dataset.x)) { const v = f.dataset.x === 'dist' ? +f.value : f.value; if (v) x[f.dataset.x] = v; else delete x[f.dataset.x]; }   // kept out of the file unless set
+  else x[f.dataset.x] = f.value;
   if (f.dataset.x === 'env') { const E = HFE_ENV.get(x.env); x.role = E && E.roles && E.roles.length ? E.roles[0].id : ''; const l = displaysFor(x.env, x.role).list; if (!l.some(q => q.node === x.node)) x.node = l[0].node; }
   syncState(); changed(true); tab('d');
 });
@@ -3296,13 +3534,13 @@ $('#p-d').addEventListener('click', e => {
   }
   if (a.dataset.act === 'measure') { measuring = x; renderMeasure(); }
 });
-// the measurement table (hook for the HMI checks, HMI-06): text cap heights and touch targets on the chosen display
+// the measurement table: text cap heights and touch targets on the chosen display
 function renderMeasure() {
   const x = measuring, M = $('#d-measure'); if (!x || !M) return;
   const d = displayOf(x); if (!d) { M.innerHTML = ''; return; }
   const m = H.measure(B.doc, x.screen, d, B.state), s = H.screenOf(B.doc, x.screen);
   M.innerHTML = `<h4>${esc(s.name)} on ${esc(d.label)}</h4>
-    <p class="muted">${fmt1(m.mmPerPx * 100)} mm per 100 px.${d.distMm ? ` Angles at ${Math.round(d.distMm)} mm.` : ' Open the workspace for angles at the real viewing distance.'} Measured, not yet checked: the checks against standards are planned.</p>
+    <p class="muted">${fmt1(m.mmPerPx * 100)} mm per 100 px.${d.distMm ? ` Angles at ${Math.round(d.distMm)} mm.` : ' Open the workspace for angles at the real viewing distance.'} The Checks tab rates them.</p>
     <table><thead><tr><th>Text</th><th class="num">px</th><th class="num">Cap mm</th><th class="num">arcmin</th></tr></thead><tbody>
     ${m.text.map(t => `<tr><td>${esc(t.widget)} <span class="muted">${t.type}</span></td><td class="num">${t.px}</td><td class="num">${fmt1(t.capMm)}</td><td class="num">${t.arcmin == null ? '–' : fmt1(t.arcmin)}</td></tr>`).join('')}</tbody></table>
     <table style="margin-top:8px"><thead><tr><th>Touch target</th><th class="num">Width mm</th><th class="num">Height mm</th></tr></thead><tbody>
@@ -3316,6 +3554,45 @@ function renderMeasureFor(w) {
   const m = H.measure(B.doc, B.screen, d, B.state), t = m.text.find(q => q.widget === w.id), g = m.targets.find(q => q.widget === w.id);
   el.innerHTML = `<h4>On ${esc(d.label)}</h4><p class="muted" style="margin:0">${fmt1(w.w * m.mmPerPx)} × ${fmt1(w.h * m.mmPerPx)} mm${t ? `; text cap height ${fmt1(t.capMm)} mm${t.arcmin != null ? `, ${fmt1(t.arcmin)} arcmin at ${Math.round(d.distMm)} mm` : ''}` : ''}${g && g.count > 1 ? `; each item ${fmt1(g.wMm)} × ${fmt1(g.hMm)} mm` : ''}.</p>`;
 }
+
+/* ---------------- checks: each display against MIL-STD-1472H (HMI-06, HMI-08; core/hmi.js check()) ---------------- */
+const GLYPH = { bad: '✕', warn: '!', ok: '✓' }, WORD = { bad: 'outside', warn: 'marginal', ok: 'within' };
+const openChk = new Set();
+const checksNow = () => B.doc.displays.map(x => { const d = displayOf(x); return { x, d, r: d ? H.check(B.doc, x, d) : null }; });
+const limText = L => (L.unit === '' ? '' : L.g === L.a ? `${L.max ? 'at most' : 'at least'} ${L.g}${L.unit}` : L.max ? `at most ${L.g}${L.unit}, marginal to ${L.a}${L.unit}` : `at least ${L.a}${L.unit}, ${L.g}${L.unit} preferred`);
+const chkVal = (k, f) => (f.v == null ? '' : k === 'reach' ? (f.v > 0 ? `${Math.ceil(f.v)} mm short` : 'in reach') : `${fmt1((H.LIMITS[k].max ? Math.ceil(f.v * 10 - 1e-6) : Math.floor(f.v * 10 + 1e-6)) / 10)}${H.LIMITS[k].unit}`);
+let CHK = [];
+function renderChecks() {
+  CHK = checksNow(); const all = CHK.flatMap(c => (c.r ? Object.values(c.r.worst) : [])), nb = all.filter(f => f.status === 'bad').length, nw = all.filter(f => f.status === 'warn').length, c = $('#c-c');
+  c.textContent = nb || nw; c.className = 'cnt' + (nb ? ' e' : nw ? ' w' : ''); c.title = `Checks outside limits: ${nb}; marginal: ${nw}`;
+  if (!CHK.length) { $('#p-c').innerHTML = '<p class="muted" style="margin-top:0">Put a screen on a display (Displays tab) to check it at its real size.</p>'; return; }
+  $('#p-c').innerHTML = CHK.map(({ x, d, r }, i) => {
+    const E = HFE_ENV.get(x.env), head = `<h4>${esc(E ? E.name : x.env)}: ${esc(d ? d.label : x.node)}</h4>`;
+    if (!r) return head + '<p class="muted">This display is not in the environment.</p>';
+    const rows = Object.keys(H.LIMITS).filter(k => r.worst[k]).map(k => {
+      const L = H.LIMITS[k], w = r.worst[k], F = r.findings.filter(f => f.limit === k && f.status !== 'ok'), id = i + k;
+      const list = F.length ? F : [r.findings.find(f => f.limit === k)];
+      return `<details class="chk" data-k="${id}"${openChk.has(id) ? ' open' : ''}><summary><span class="g ${w.status}" title="${WORD[w.status]} limits">${GLYPH[w.status]}</span><span class="nm">${esc(L.name)}${F.length ? ` <span class="muted">${F.length}</span>` : ''}</span><span class="v">${chkVal(k, w)}</span></summary>
+        <div class="lim">${[limText(L), esc(L.src)].filter(Boolean).join(' · ')}</div>
+        ${list.map(f => `<button class="f" data-s="${esc(f.screen)}" data-w="${esc(f.widget)}"><span class="g ${f.status}">${GLYPH[f.status]}</span> ${esc(f.name)} <span class="muted">${esc(H.screenOf(B.doc, f.screen).name)}</span><br>${esc(f.text)}</button>`).join('')}</details>`;
+    }).join('');
+    return `${head}${rows}${r.skipped.length ? `<div class="chk"><div class="lim" style="margin-left:0">Not checked: ${esc(r.skipped.join('. '))}.</div></div>` : ''}`;
+  }).join('') + '<div class="row"><button class="btn" id="c-csv">Save findings (CSV)</button></div>';
+  $$('#p-c details').forEach(e => e.addEventListener('toggle', () => { if (e.open) openChk.add(e.dataset.k); else openChk.delete(e.dataset.k); }));
+}
+function checksCsv() {
+  const q = s => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`, L = [...(B.doc.marking ? [[B.doc.marking]] : []), ['HMI', B.doc.name], ['Inputs', H.inputsHash(B.doc)], ['Tool', `HFE Lab HMI Builder, build ${BUILD}`], ['Saved', new Date().toISOString()], ...H.detailRows(B.doc), [],
+    ['Environment', 'Display', 'Screen', 'Widget', 'Check', 'Result', 'Value', 'Finding', 'Limit', 'Source']];
+  for (const { x, d, r } of CHK) if (r) {
+    for (const f of r.findings) L.push([x.env, d.label, H.screenOf(B.doc, f.screen).name, `${f.name} (${f.widget})`, H.LIMITS[f.limit].name, WORD[f.status], chkVal(f.limit, f), f.text, limText(H.LIMITS[f.limit]), f.src]);
+    for (const s of r.skipped) L.push([x.env, d.label, '', '', 'Not checked', '', '', s, '', '']);
+  }
+  return '\ufeff' + L.map(r => r.map(q).join(',')).join('\r\n');
+}
+$('#p-c').addEventListener('click', e => {
+  if (e.target.id === 'c-csv') return download(slug(B.doc.name) + '-checks.csv', checksCsv(), 'text/csv');
+  const b = e.target.closest('button.f'); if (b) { B.screen = b.dataset.s; B.sel = b.dataset.w; changed(true); }
+});
 
 /* ---------------- problems ---------------- */
 let PROBS = [];
@@ -3331,7 +3608,8 @@ $('#p-p').addEventListener('click', e => { const r = e.target.closest('[data-p]'
      here → workspace  { type: 'hmi', doc, vars }        the prototype (after every change) and its variables
                        { type: 'hmi-vars', vars, from }   variables after a press here
                        { type: 'hmi-ping' }               ask an open workspace for its displays
-     workspace → here  { type: 'hmi-displays', env, envName, role, displays: [{ node, label, wMm, hMm, distMm }] }
+     workspace → here  { type: 'hmi-displays', env, envName, role, displays: [{ node, label, wMm, hMm, distMm, gloves, mask,
+                         flight, hud, eye, los, shoulders, reach }] }   (H.check() says what the last ones are)
                        { type: 'hmi-vars', vars, from: 'workspace' }   after a press on a display in 3D
    The prototype is also kept in localStorage ('hfe-lab.hmi'), so a workspace opened later (Show in 3D) picks it up. */
 const WS_URL = (document.querySelector('meta[name="hfe-workspace"]') || {}).content || 'https://hfe-lab.dev/workspace/';
@@ -3348,7 +3626,7 @@ if (chan) chan.onmessage = e => {
   if (d.type === 'hmi-displays' && Array.isArray(d.displays)) {
     Object.assign(LIVE, { env: d.env, role: d.role, envName: d.envName || d.env, displays: d.displays, at: Date.now() });
     $('#ws-pill').className = 'pill live'; $('#ws-text').textContent = `Live: ${d.envName || d.env}${d.roleName ? ' · ' + d.roleName : ''} · ${d.displays.length} displays`;
-    renderDisplays(); if (measuring) renderMeasure(); const w = selW(); if (w) renderMeasureFor(w);
+    renderDisplays(); renderChecks(); if (measuring) renderMeasure(); const w = selW(); if (w) renderMeasureFor(w);
   }
   if (d.type === 'hmi-vars' && d.from !== 'builder' && d.vars) { Object.assign(B.state.vars, d.vars); draw(); renderVars(); }
   if (d.type === 'hmi-ping-builder') publish();
