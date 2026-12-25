@@ -48,8 +48,12 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased}
+/* Two columns, the text and the control room. What is left of the window's width is shared equally between the left margin,
+   the gap and the right margin (Dylan, 2026-12-25). The figure is as wide as the control room itself. */
+:root{--text:min(520px,42vw);--room:min(44.5vw,900px,96vh);--roomh:calc(var(--room)*.9);--m:calc((100% - var(--text) - var(--room))/3)}
 body{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1120px;margin:0 auto;min-height:calc(100vh - 56px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:56px;align-items:center;padding-block:48px}
+.wrap{min-height:calc(100vh - 56px);display:grid;grid-template-columns:var(--text) var(--room);justify-content:space-evenly;align-items:start;padding-block:48px}
+@media (min-width:861px){body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)} .foot,.kit{padding-inline:var(--m)}}
 @media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);gap:20px;padding-block:28px 16px;min-height:0}}
 .mark{font-weight:700;color:var(--ink);font-size:15px;margin-bottom:28px;display:flex;align-items:center;gap:8px}
 .mark::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--accent)}
@@ -90,20 +94,18 @@ h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;te
 .card.dev{background:transparent}
 .alt{margin:14px 0 0;font-size:13px}
 .alt a{color:var(--accent);font-weight:600}
-.figure{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
-@media (min-width:1161px){.figure{margin:0 calc(20px - min((100vw - 1120px)/2,400px)) 0 -24px}}   /* the room is wide: the picture runs on into the right margin */
-canvas{width:100%;height:min(76vh,700px);display:block}
-@media (max-width:860px){canvas{height:min(70vh,520px)}}
-figcaption a{color:inherit}
-figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;border-top:1px solid var(--rule);padding-top:8px}
-.foot{max-width:1120px;margin:0 auto;padding-block:0 24px;font-size:12px;color:var(--faint)}
+.figure{margin:0;min-width:0}
+@media (min-width:861px){.figure{margin-top:max(0px,calc((100vh - var(--roomh))/2 - 48px))}}   /* centred in the window's height as the page opens */
+canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* room for the drift: at rest the control room itself fills the column */
+@media (max-width:860px){canvas{height:calc((100vw - 40px)*.9)}}
+.foot{padding-block:0 24px;font-size:12px;color:var(--faint)}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px}
 .by{display:inline-flex;align-items:center;gap:10px}
 .by a{display:inline-flex;color:var(--faint);transition:color .15s}
 .by a:hover,.by a:focus-visible{color:var(--ink)}
 .by svg{width:16px;height:16px;fill:currentColor}
 /* From the toolkit: pictures drawn by the tools themselves (tools/landing_shots.py) */
-.kit{max-width:1120px;margin:0 auto;padding-block:40px 56px;border-top:1px solid var(--rule)}
+.kit{padding-block:40px 56px;border-top:1px solid var(--rule)}
 .kit h2{font-size:22px;font-weight:600;margin:0 0 20px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px;margin:0;padding:0;list-style:none}
 @media (max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -186,8 +188,7 @@ figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16p
     <p class="alt" hidden><a href="/workspace/workspace-visualisation-offline.html" download="workspace-visualiser-offline.html">Download Workspace Visualiser for offline use</a></p>
   </section>
   <figure class="figure">
-    <canvas id="c" role="img" aria-label="The main control room of a generic nuclear power station, seen from behind the operators' desk: a horseshoe of five control boards with alarm tiles above, a core map, mimic diagrams, meters and control switches, and blank displays on the desk and the wall, drifting gently from side to side"></canvas>
-    <figcaption><span>Nuclear power station main control room</span><span>Our own generic model, indicative only</span></figcaption>
+    <canvas id="c" role="img" aria-label="The main control room of a generic nuclear power station (our own model, indicative only), seen from behind the operators' desk: a horseshoe of five control boards with alarm tiles above, a core map, mimic diagrams, meters and control switches, and blank displays on the desk and the wall, drifting gently from side to side"></canvas>
   </figure>
 </main>
 <!-- Hidden for now (Dylan, 2026-12-10): remove the hidden attribute to bring the gallery back -->
@@ -336,12 +337,12 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 })().catch(e => console.warn('control room model', e));
 
 let composer = null, dist = 10000;
-const LOOK = new V3(0, num('ty', 1560), num('tz', -1500)), ELEV = rad(num('elev', 21));
+const LOOK = new V3(0, num('ty', 1440), num('tz', -1500)), ELEV = rad(num('elev', 21));
 function size() {
   const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); cam.aspect = w / h;
   const half = Math.tan(rad(cam.fov) / 2);
-  dist = Math.max(num('fith', 5050) / 2 / half, num('fitw', 6350) / 2 / (half * cam.aspect)) * num('dist', 1);
+  dist = Math.max(num('fith', 5050) / 2 / half, num('fitw', 6760) / 2 / (half * cam.aspect)) * num('dist', 1);
   cam.near = Math.max(500, dist - 6000); cam.far = dist + 8000; cam.updateProjectionMatrix();
   if (composer) { composer.passes.forEach(p => p.dispose && p.dispose()); composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); }
   const pr = renderer.getPixelRatio();
