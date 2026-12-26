@@ -843,7 +843,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build c8b88e171be4</span></footer>
+  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 766483ebab3c</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -3675,6 +3675,7 @@ const HFE_ENV = (() => {
      Generic and indicative: proportions follow public guidance on tower cab design (FAA Order 6480.7, ATCT and TRACON
      design guidelines; CAP 670, ATS safety requirements) and public photographs; it copies no tower. Shell frame. */
   const AT = { a: 4300, sill: 960, top: 3300, lean: 15 };
+  const AT_SIDE = { l: ['weather', 'lights', 'plan'], r: ['surface', 'radar', 'stands'] };   // the side consoles' example pictures
   function atcCab() {
     const out = [], { a, sill, top } = AT, grow = (top - sill) * Math.tan(AT.lean * Math.PI / 180), c8 = Math.cos(Math.PI / 8);
     // a point at angle th (0 = straight ahead, +x; positive towards +z) a flat distance r out from the centre
@@ -3699,11 +3700,16 @@ const HFE_ENV = (() => {
     for (const [x, z] of [[-1850, -550], [-3350, -550], [-3350, 550], [-1850, 550]]) out.push({ k: 'cyl', x, z, y0: 0, y1: 1050, r: 18, mat: 'metal' });
     for (const s of [-1, 1]) {
       const th = s * Math.PI / 4, r = a - 160 - 400, c = at(r, th, 380);
-      out.push({ k: 'box', x: c[0], y: 380, z: c[2], d: 800, h: 760, w: 2600, yaw: -s * 45, mat: 'console' });
-      for (const dz of [-700, 0, 700]) {
+      const side = s < 0 ? 'l' : 'r', word = s < 0 ? 'Left' : 'Right';
+      // 2400 wide, so that its inner corner clears the front console's
+      out.push({ k: 'box', x: c[0], y: 380, z: c[2], d: 800, h: 760, w: 2400, yaw: -s * 45, mat: 'console', unit: 'side-' + side, part: 'side-' + side, name: word + ' side console' });
+      [-700, 0, 700].forEach((dz, i) => {
         const p = at(r + 50, th, 0), u = [-Math.sin(th), Math.cos(th)];
-        out.push(disp(21.5, '16:9', { x: p[0] + u[0] * dz, y: 900, z: p[2] + u[1] * dz, yaw: -s * 45, tilt: 30 }));
-      }
+        out.push({ ...disp(21.5, '16:9', { x: p[0] + u[0] * dz, y: 900, z: p[2] + u[1] * dz, yaw: -s * 45, tilt: 30 }), on: 'side-' + side, part: `side-${side}-${i + 1}`, pic: AT_SIDE[side][i], name: `${word} side display ${i + 1}` });
+      });
+      // a low cupboard under the rear diagonal window
+      const q = at(a - 30 - 200, s * 3 * Math.PI / 4, 400);
+      out.push({ k: 'box', x: q[0], y: 400, z: q[2], d: 400, h: 800, w: 2400, yaw: s * 45, mat: 'cabinet', part: 'cupboard-' + side, name: word + ' cupboard' });
     }
     return out;
   }
@@ -3712,9 +3718,51 @@ const HFE_ENV = (() => {
   // the lorry's dashboard switch panel, and the ship's command position
   const GCS_SLOTS = dzusColumn('ped', 'Pedestal rail', 'shell', 1176 - 600 + 270, 1044, -76, [16, 16, 16], { tilt: 90, panels: ['dzus-com', 'dzus-ics', 'dzus-dlink'] })
     .concat(dzusColumn('ped', 'Pedestal rail', 'shell', 1176 - 600 + 270, 1044, 76, [16, 16, 16], { tilt: 90, panels: ['dzus-com', 'dzus-xpdr', 'dzus-light'] }).map((s, i) => ({ ...s, id: 'ped' + (i + 4), name: 'Pedestal rail ' + (i + 4) })));
-  const AFV_SLOTS = [slot('sight', 'Sight control panel', 'role', 406, 1290, 0, 220, 200, { panel: 'afv-sight' })];
+  const AFV_LAMPS = [[-350, 0], [620, -640], [620, 640]];   // the turret's roof lamps, in the shell's frame
+  const AFV_SLOTS = [slot('sight', 'Sight control panel', 'role', 406, 1400, 0, 220, 200, { panel: 'afv-sight' })];
   const LORRY_SLOTS = [slot('dash', 'Dashboard switch panel', 'role', 668, 900, -480, 320, 150, { tilt: 15, panel: 'lorry-dash' })];
   const SHIP_SLOTS = [-1, 1].map(s => slot(s < 0 ? 'cmd-l' : 'cmd-r', `Command position panel, ${s < 0 ? 'left' : 'right'}`, 'shell', 2600 - 3900 - 200, 904, s * 520, 482.6, 177.8, { standard: '19in', tilt: 80, panel: s < 0 ? 'rack-ics' : 'rack-alarm' }));
+
+  /* ---------------- airborne mission crew cabin (generic, indicative; ENV-22) ----------------
+     Mission consoles along both sides of a narrow-body cabin, each with one large display set in a light panel, a shelf with the keyboard and
+     trackball, and a communications panel beside it, under a rounded stowage and duct fairing. The general style follows public
+     photographs of current airborne early-warning aircraft; the panels, legends and pages are ours. Shell frame: x to the consoles' side,
+     z along the cabin. AC: sizes the model (pipeline/mission_crew) shares; x0 is the shelf's edge. */
+  const AC = { x0: 1000, fairing: [[1560, 1215], [1440, 1230], [1335, 1290], [1295, 1380], [1305, 1490], [1345, 1555], [1490, 1560]], housing: [[440, 720], [452, 760], [505, 1180], [522, 1200], [596, 1200], [596, 720]], ceil: 2180, pitch: 1150, far: [-1150, 0, 1150, 2300], near: [-2300, 2300] };
+  const AC_LAMPS = [-2700, -900, 900, 2700].map(z => [0, z]);
+  function crewCabin() {
+    const st = (k, o) => ({ k, stand: true, ...o }), flip = pts => pts.map(([x, y]) => [-x, y]).reverse(), P = (pts, a0, a1, mat, name) => st('prism', { axis: 'z', pts, a0, a1, mat, name });
+    // a console nobody is assessed at: shelf and housing in one outline
+    const con = [[AC.x0, 680], [AC.x0, 720], ...AC.housing.slice(0, 5).map(([x, y]) => [x + AC.x0, y]), [AC.x0 + 596, 0], [AC.x0 + 420, 0], [AC.x0 + 420, 680]], seat = (x, z) => st('box', { x, y: 590, z, d: 560, h: 1180, w: 520, mat: 'dark', name: 'Seat' });
+    return [P(AC.fairing, -3480, 3480, 'wall', 'Stowage and ducts over the consoles'), P(flip(AC.fairing), -3480, 3480, 'wall', 'Stowage and ducts, far side'),
+      P(flip(con), AC.far[0] - AC.pitch / 2, AC.far[3] + AC.pitch / 2, 'console', 'Consoles on the far side'), ...AC.near.map(z => P(con, z - AC.pitch / 2, z + AC.pitch / 2, 'console', 'Console')),
+      ...AC.far.map(z => seat(-560, z)), ...AC.near.map(z => seat(560, z)), P(flip([[425, 0], [425, 2160], [500, 2160], [1255, 1810], [1470, 1540], [1560, 1200], [1600, 0]]), -3490, -1790, 'wall', 'Galley wall')];
+  }
+
+  /* ---------------- control centre (generic, indicative; ENV-24) ---------------- the lights and the page on each tile of the video
+     wall, the lower row first; pipeline/control_centre models the room at the template's own sizes */
+  const CC_LAMPS = [-3700, -1300, 1100, 3200].flatMap(x => [-4200, 0, 4200].map(z => [x, z])), CC_WALL = ['resources', 'map00', 'map01', 'map02', 'map03', 'timeline', 'incidents', 'map10', 'map11', 'map12', 'map13', 'forecast'];
+
+  /* ---------------- rail signaller's desk (generic, indicative; ENV-23) ----------------
+     A signalling control room with two sit-stand desks. Each desk is curved round the signaller and carries four large curved displays, two over
+     two, on a frame of aluminium section that rises with the desktop, a small display on the left and a radio and telephone panel on the right.
+     The arrangement follows public photographs of current desks, as it is and not as guidance would have it. RD: sizes the model
+     (pipeline/signaller) shares; the desk's edges are arcs of r0 and r1 about a point r0 behind its front edge. */
+  const RD = { r0: 2400, r1: 3400, half: 31, pitch: 4300, posts: [-470, 470], postX: 1010, bar: { x: 640, y: 1840, l: 1700 } };
+  function signalDesk() {
+    // the desk as it is drawn, less the straight part the workstation's own desk stands for: strips either side of the middle
+    const st = o => ({ stand: true, desk: true, ...o }), P = (r, a) => [r * Math.cos(a * Math.PI / 180) - RD.r0, r * Math.sin(a * Math.PI / 180)], arc = (r, a, b) => [0, 1, 2, 3, 4].map(i => P(r, a + (b - a) * i / 4)), side = 600, a0 = Math.asin(side / RD.r0) * 180 / Math.PI, a1 = Math.asin(side / RD.r1) * 180 / Math.PI;
+    const wing = s => st({ k: 'prism', axis: 'y', a0: 695, a1: 720, mat: 'desk', name: 'Desk, ' + (s < 0 ? 'left' : 'right') + ' wing', pts: [...arc(RD.r0, a0, RD.half), ...arc(RD.r1, RD.half, a1)].map(([x, z]) => [x, s * z]) });
+    return [wing(-1), wing(1), ...RD.posts.map(z => st({ k: 'box', x: RD.postX, y: 1270, z, d: 80, h: 1100, w: 45, mat: 'metal', name: 'Display frame' })), st({ k: 'box', x: RD.bar.x, y: RD.bar.y, z: 0, d: 120, h: 50, w: RD.bar.l, mat: 'dark', name: 'Desk light' }),
+      st({ k: 'box', x: 330, y: 790, z: 640, d: 330, h: 140, w: 340, yaw: 35, mat: 'dark', name: 'Radio and telephone panel' })];
+  }
+  function signalRoom() {
+    const cab = (n, z) => ({ k: 'box', x: -3050, y: 550, z, d: 450, h: 1100, w: 1000, mat: 'rack', part: 'cabinet-' + n, name: 'Cabinet ' + n });
+    return [cab(1, -4200), cab(2, -3150), cab(3, -2100), cab(4, -1050), { k: 'cyl', stand: true, x: 2700, z: 0, y0: 0, y1: 3190, r: 280, mat: 'wall', name: 'Column' },
+      { k: 'box', stand: true, x: 700, y: 2950, z: 0, d: 500, h: 300, w: 10900, mat: 'metal', name: 'Ventilation duct' }];
+  }
+  const railBig = (z, yaw, dy) => ({ ...scr(40, '21:9', 875, z, yaw, dy, 0), curve: 1500 });
+  const RAIL_LAMPS = [-1500, 1300].flatMap(x => [-3300, 0, 3300].map(z => [x, z]));
 
   /* ---------------- ship's operations room (generic, indicative; ENV-19) ----------------
      Shell frame: x towards the bulkhead the consoles stand against, z along the compartment. pipeline/ops_room reads the sizes from
@@ -3999,8 +4047,39 @@ const HFE_ENV = (() => {
     },
     gcsStation(),
     {
+      id: 'rail-signaller', name: 'Rail signaller\u2019s desk', family: 'Land: rail signalling centre', domain: 'land', status: 'preview',
+      summary: 'Two sit-stand signalling desks in a control room, modelled in detail. Each signaller has four 40 inch curved displays, two over two, on a frame that rises with the desk, a small display with its own keyboard, and a radio and telephone panel. The arrangement follows current desks as they are, so that the checks can say what it asks of the signaller. For display height and viewing distance, head and eye movement, and reach to the second row of equipment.',
+      blurb: 'Four 40 inch displays on a sit-stand desk',
+      roles: [{ id: 'd1', name: 'Desk 1', z: RD.pitch / 2 }, { id: 'd2', name: 'Desk 2', z: -RD.pitch / 2 }],
+      shell: { kind: 'box', internal: { length: 11000, width: 6600, height: 3200 }, frontGap: 1300, door: { side: 'rear', z: 4300, width: 950, height: 2100 } },
+      stations: 'mirror',
+      params: Object.values(room('Room length (side to side)', 'Room depth (front to back)', 'Room height')),
+      ws: {
+        chair: 'taskHead', armrests: true,
+        deskSize: 'custom', deskWidth: 1200, deskDepth: 1000, deskH: 720, deskT: 25, legroom: 700, deskStyle: 'desk',
+        // the four large displays, their size adjustable; then the small display and the radio panel, whose glass stands in its own case
+        screens: { count: 6, layout: 'custom', bottom: 230, tilt: 0, list: [railBig(-469, 12, 0), railBig(469, -12, 0), railBig(-469, 12, 412), railBig(469, -12, 412), { ...scr(17, '16:9', 470, -430, 24, -205, 22) }, { ...scr(15, '4:3', 300, 610, -35, -165, 42), mount: 'inset' }] },
+        objects: [
+          { id: 'o1', type: 'keyboard', kb: 'tkl', x: 210, z: 60, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' },
+          { id: 'o2', type: 'mouse', x: 215, z: 310, yaw: 0, use: 'frequent' },
+          { id: 'o3', type: 'keyboard', kb: 'tkl', x: 300, z: -400, yaw: 24, homeRowH: 30, tilt: 4, use: 'occasional' },
+          { id: 'o4', type: 'phone', x: 420, z: -830, yaw: 30, use: 'occasional' },
+          { id: 'o5', type: 'doc', x: 130, z: -200, yaw: 12, use: 'occasional' }
+        ],
+        hands: { L: 'o1', R: 'o2' }
+      },
+      fixtures: signalRoom(), roleFixtures: signalDesk(),
+      model: { glb: 'railSignaller', shell: true, chair: 'taskHead', objects: { o1: 'keyboard', o2: 'mouse', o3: 'keyboard' }, pics: ['west', 'east', 'overview', 'lists', 'panel', 'radio'], desk: { home: 'd1', parts: ['desk-base', 'desk-top'] },
+        surfaces: { oak: ['desk', 1600, 0.35], cloth: ['fabric', 120, 0.7], deck: ['fabric', 200, 0.8] },
+        light: { exposure: 1.1, backdrop: '#14181c', sun: 0.9, sunColour: [1, 0.97, 0.92], sunDir: [-0.3, 1, 0.15], shade: 0.5, lamps: RAIL_LAMPS.map(([x, z]) => ({ p: [x, 2740, z], to: [x + 1, 0, z], w: 2400, h: 140, c: [1, 0.97, 0.92], r: 14 })) } },
+      view: { from: [-2300, 1900, -1700], at: [500, 1050, 200] },
+      checks: { now: ALL_NOW, planned: ['Head and neck movement across the four displays over a shift', 'Sit-stand range with the displays carried on the desk', 'Sightlines between the desks'] },
+      sources: ['Illustrative only: the arrangement follows public photographs of current rail signalling desks; the displays are taken as 40 inch 21:9 from their proportions', 'The railway, trains, alarms and names on the displays are invented', 'ISO 11064-4 (workstation layout) for the planned checks'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-19', 'ENV-23']
+    },
+    {
       id: 'control-centre', name: 'Busy control centre', family: 'Land and joint: operations centre', domain: 'land', status: 'preview',
-      summary: 'Two rows of four operator consoles facing a wall of large displays, with a supervisor desk behind. For sightlines to the video wall over the front row, console spacing and display layout.',
+      summary: 'Two rows of four operator consoles facing a wall of large displays, with a supervisor desk behind, modelled in detail. For sightlines to the video wall over the front row, console spacing and display layout.',
       blurb: 'Rows of consoles facing a video wall',
       roles: [
         { id: 'r1p2', name: 'Front row, seat 2', z: -950 }, { id: 'r1p1', name: 'Front row, seat 1', z: -2850 }, { id: 'r1p3', name: 'Front row, seat 3', z: 950 }, { id: 'r1p4', name: 'Front row, seat 4', z: 2850 },
@@ -4012,24 +4091,29 @@ const HFE_ENV = (() => {
       ws: {
         chair: 'taskHead', armrests: true,
         deskSize: '1800x900', deskWidth: 1800, deskDepth: 900, deskH: 720, legroom: 650, deskStyle: 'console',
-        screens: { count: 3, layout: 'row', wrap: 25, gap: 10, dist: 620, bottom: 90, tilt: 5, list: [scr(27, '16:9', 450, 0, 0, 0), scr(27, '16:9', 450, 0, 0, 0), scr(27, '16:9', 450, 0, 0, 0), scr(27, '16:9', 450, 0, 0, 0)] }
+        screens: { count: 3, layout: 'row', wrap: 25, gap: 10, dist: 620, bottom: 90, tilt: 5, list: [scr(27, '16:9', 450, 0, 0, 0), scr(27, '16:9', 450, 0, 0, 0), scr(27, '16:9', 450, 0, 0, 0), scr(27, '16:9', 450, 0, 0, 0)] },
+        objects: [{ id: 'o1', type: 'keyboard', kb: 'full', x: 170, z: 84, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' }, { id: 'o2', type: 'mouse', x: 175, z: 390, yaw: 0, use: 'frequent' }], hands: { L: 'o1', R: 'o1' }
       },
+      model: { glb: 'controlCentre', shell: true, chair: 'taskHead', objects: { o1: 'keyboard', o2: 'mouse' }, pics: ['log', 'desk', 'calls'], desk: { home: 'r1p2', parts: ['console-base', 'console-top'] },
+        surfaces: { cloth: ['fabric', 120, 0.7], deck: ['fabric', 200, 0.8] },
+        light: { exposure: 1.2, backdrop: '#0f1316', sun: 0.8, sunColour: [1, 0.98, 0.95], sunDir: [-0.3, 1, 0.15], shade: 0.5, lamps: CC_LAMPS.map(([x, z]) => ({ p: [x, 2900, z], to: [x + 1, 0, z], w: 2700, h: 110, c: [1, 0.97, 0.93], r: 12 })) } },
+      view: { from: [-2900, 2150, -1500], at: [1500, 1050, 600] },
       fixtures: [
         // video wall: 6 x 2 tiles of 55 inch 16:9, bottom edge 1000 mm above the floor
-        ...[0, 1].flatMap(r => [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map(c => disp(55, '16:9', { front: 60, y: 1000 + 685 / 2 + r * 690, z: c * 1222, yaw: 0, tilt: 0 }))),
+        ...[0, 1].flatMap(r => [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map(c => disp(55, '16:9', { front: 60, y: 1000 + 685 / 2 + r * 690, z: c * 1222, yaw: 0, tilt: 0 })).map((d, i) => ({ ...d, part: `wall-${r * 6 + i + 1}`, pic: CC_WALL[r * 6 + i], name: `Video wall tile ${r * 6 + i + 1}` }))),
         // supervisor desk at the back
-        { k: 'box', front: 8300, y: 370, z: 0, d: 900, h: 740, w: 3000, mat: 'console' }
+        { k: 'box', front: 8300, y: 370, z: 0, d: 900, h: 740, w: 3000, mat: 'console', part: 'supervisor', name: 'Supervisor desk' }
       ],
       checks: { now: ALL_NOW, planned: ['Sightline from each seat to the video wall over the front row and its displays (ISO 11064-3)', 'Console spacing and circulation routes', 'Supervisor sightlines to every operator'] },
       sources: ['ISO 11064-3 (control room layout) and ISO 11064-4 (workstation layout) for the planned checks', 'Indicative dimensions; 55 inch tiles at their nominal size'],
-      reqs: ['ENV-07', 'ENV-08']
+      reqs: ['ENV-07', 'ENV-08', 'ENV-19', 'ENV-24']
     },
     {
-      id: 'mission-crew', name: 'Airborne mission crew cabin', family: 'Air: airborne surveillance (E-3 class)', domain: 'air', status: 'preview',
-      summary: 'Mission consoles along the side of a narrow-body fuselage, as in E-3 class airborne early-warning aircraft: seated operators facing the cabin wall, each with two large displays, in a tube with a curved wall and low headroom.',
-      blurb: 'Consoles along a narrow-body fuselage',
-      roles: [{ id: 'c2', name: 'Console 2', z: 0 }, { id: 'c1', name: 'Console 1', z: -1150 }, { id: 'c3', name: 'Console 3', z: 1150 }],
-      // narrow-body fuselage: Boeing 707 class, about 3.76 m outside diameter; floor below the centreline
+      id: 'mission-crew', name: 'Airborne mission crew cabin', family: 'Air: airborne surveillance', domain: 'air', status: 'preview',
+      summary: 'Mission consoles along both sides of a narrow-body cabin, modelled in detail, as in current airborne early-warning aircraft: seated operators facing the cabin wall, each with one large display, a communications panel, a keyboard and a trackball, under a low rounded fairing, with an aisle between the rows of seats. For reach to the panels, head clearance to the fairing and passage along the aisle.',
+      blurb: 'Consoles along both sides of a narrow-body cabin',
+      roles: [{ id: 'c2', name: 'Console 2', z: 0 }, { id: 'c1', name: 'Console 1', z: -1150, pics: ['tracks', 'comms'] }, { id: 'c3', name: 'Console 3', z: 1150, pics: ['cover', 'comms'] }],
+      // narrow-body fuselage: Boeing 737 class, 3.76 m outside diameter; floor below the centreline
       shell: { kind: 'tube', internal: { length: 7000, diameter: 3550, axis: 620 }, frontAt: 1300, frontGap: 120 },
       stations: 'mirror',
       params: [
@@ -4039,23 +4123,23 @@ const HFE_ENV = (() => {
       ],
       ws: {
         chair: 'operator', armrests: true, recline: 8,
-        deskSize: 'custom', deskWidth: 1000, deskDepth: 520, deskH: 720, deskT: 40, legroom: 420, deskStyle: 'console',
-        // displays built into the console face, keyboard and trackball integrated into the shelf (fixed: they cannot be
-        // moved, turned or raised), as in public imagery of E-3 class mission consoles; sizes indicative
-        screens: { count: 2, layout: 'custom', bottom: 70, tilt: 8, fixed: true, list: [scr(21.3, '4:3', 470, -245, 8, 0), scr(21.3, '4:3', 470, 245, -8, 0), scr(24, '16:10', 450, 0, 0, 0), scr(24, '16:10', 450, 0, 0, 0)] },
+        deskSize: 'custom', deskWidth: 1150, deskDepth: 520, deskH: 720, deskT: 40, legroom: 420, deskStyle: 'console',
+        // the display and the communications panel are set in the console face (fixed: they cannot be moved, turned or raised)
+        screens: { count: 2, layout: 'custom', bottom: 70, tilt: 8, fixed: true, list: [{ ...scr(24, '16:10', 468, -60, 0, 0), mount: 'inset' }, { ...scr(6.5, '4:3', 473, 395, 0, 150), mount: 'inset' }, scr(24, '16:10', 450, 0, 0, 0), scr(24, '16:10', 450, 0, 0, 0)] },
         objects: [
-          { id: 'o1', type: 'keyboard', kb: 'full', x: 150, z: 60, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent', fixed: true },
-          { id: 'o2', type: 'tbThumb', x: 170, z: 380, yaw: 0, use: 'frequent', fixed: true }
+          { id: 'o1', type: 'keyboard', kb: 'tkl', x: 150, z: -60, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent', fixed: true },
+          { id: 'o2', type: 'tbThumb', x: 170, z: 270, yaw: 0, use: 'frequent', fixed: true }
         ],
         hands: { L: 'o1', R: 'o2' }
       },
-      fixtures: [
-        // overhead stowage along the far wall
-        { k: 'box', front: 640, y: 1850, z: 0, d: 300, h: 200, w: 6800, mat: 'wall' }
-      ],
-      checks: { now: ALL_NOW, planned: ['Head clearance to the curved cabin wall and overhead stowage', 'Aisle width behind the seats with seats rotated, and egress', 'Seat track and harness reach constraints', 'Restraint of loose equipment and turbulence (later)'] },
-      sources: ['Boeing 707-320 fuselage, about 3.76 m outside diameter (public type data); cabin diameter, floor height and console sizes are indicative', 'MIL-STD-1472 and Def Stan 00-250 for the planned checks'],
-      reqs: ['ENV-07', 'ENV-08']
+      fixtures: crewCabin(), roleFixtures: [{ k: 'prism', axis: 'z', a0: -575, a1: 575, desk: true, stand: true, mat: 'cockpit2', name: 'Console housing', pts: AC.housing }],
+      model: { glb: 'missionCrew', shell: true, params: false, chair: 'operator', objects: { o1: 'keyboard', o2: 'trackball' }, pics: ['sector', 'comms'], desk: { home: 'c2', parts: ['crew-base', 'crew-top'] },
+        surfaces: { leather: ['fabric', 140, 0.35], deck: ['fabric', 160, 0.8], fleece: ['fabric', 90, 1] },
+        light: { exposure: 1.0, backdrop: '#1b2028', sun: 1.1, sunColour: [1, 0.98, 0.95], sunDir: [-0.35, 1, 0.1], shade: 0.5, lamps: AC_LAMPS.map(([x, z]) => ({ p: [x, 2170, z], to: [x + 1, 0, z], w: 1700, h: 420, c: [1, 0.98, 0.95], r: 14 })) } },
+      view: { from: [-900, 1600, 2600], at: [0, 900, -1200] },
+      checks: { now: ALL_NOW, planned: ['Head clearance to the fairing when standing up', 'Aisle width behind the seats with seats rotated, and egress', 'Seat track and harness reach constraints', 'Restraint of loose equipment and turbulence (later)'] },
+      sources: ['Illustrative only: the general style follows public photographs of airborne early-warning aircraft', 'Boeing 737 fuselage, about 3.76 m outside diameter (public type data); cabin diameter, floor height and console sizes are indicative', 'MIL-STD-1472 and Def Stan 00-250 for the planned checks'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-19', 'ENV-22']
     },
     {
       id: 'submarine-control', name: 'Submarine control room', family: 'Maritime: submarine', domain: 'submarine', status: 'preview',
@@ -4198,16 +4282,21 @@ const HFE_ENV = (() => {
     })(),
     {
       id: 'afv-turret', name: 'Armoured vehicle turret (two-person)', family: 'Land: armoured fighting vehicle', domain: 'land', status: 'preview',
-      summary: 'Commander and gunner side by side in a two-person turret, as in infantry fighting vehicles: fixed crew seats, a sight eyepiece, hand controllers on a shelf, a crew display on a vehicle mount, the gun between them and a roof hatch over each. No desk. For head clearance, reach in a cramped space and display placement.',
+      summary: 'Commander and gunner side by side in a two-person turret, modelled in detail, as in infantry fighting vehicles: fixed crew seats, a sight eyepiece, hand controllers on a shelf, a crew display on a vehicle mount, the gun between them and a roof hatch over each. No desk. For head clearance, reach in a cramped space and display placement.',
       blurb: 'Commander and gunner in a two-person turret',
-      roles: [{ id: 'gunner', name: 'Gunner (left seat)', z: -470 }, { id: 'commander', name: 'Commander (right seat)', z: 470, mirror: true }],
+      roles: [{ id: 'gunner', name: 'Gunner (left seat)', z: -470 }, { id: 'commander', name: 'Commander (right seat)', z: 470, pics: ['map'] }],
+      // drawn by a model built and lit in Blender (pipeline/turret): white-painted armour, two lamps, and daylight through the vision blocks
+      model: { glb: 'vehicleTurret', shell: true, params: false, chair: 'crew', objects: { hL: 'stick', hR: 'stick' }, pics: ['sight'],
+        surfaces: { liner: ['fabric', 90, 0.7] },
+        light: { exposure: 0.95, backdrop: '#0d0f10', outside: 1.5, sun: 0.7, sunColour: [1, 0.96, 0.9], sunDir: [-0.3, 1, 0.15], shade: 0.5, lamps: AFV_LAMPS.map(([x, z]) => ({ p: [x, 1540, z], to: [x + 1, 0, z], w: 200, h: 200, c: [1, 0.95, 0.88], r: 22 })) } },
+      view: { from: [-950, 1500, 480], at: [300, 850, 60] },
       shell: { kind: 'box', internal: { length: 2000, width: 1800, height: 1580 }, frontGap: 40 },
       stations: 'mirror',
       params: Object.values(room('Turret internal width (side to side)', 'Turret internal depth', 'Basket floor to roof')),
       ws: {
         chair: 'crew', armrests: false, seatH: 430, seatMin: 350, seatMax: 520, seatDepth: 420, seatWidth: 440, recline: 10, footFwd: 14, headH: 720,
         deskStyle: 'none', deskSize: 'custom', deskWidth: 600, deskDepth: 760, deskH: 700, deskT: 25, legroom: 700,
-        screens: { count: 1, layout: 'custom', bottom: 0, tilt: 10, list: [{ ...scr(10.4, '4:3', 470, -250, 28, 260, 10), mount: 'arm' }] },
+        screens: { count: 1, layout: 'custom', dist: 450, bottom: 0, tilt: 10, list: [{ ...scr(10.4, '4:3', 450, 0, 0, 260, 10), mount: 'arm' }] },
         objects: [
           { id: 'hL', type: 'stick', model: 'stick-side', x: 290, z: -150, yaw: 0, base: 690, use: 'frequent' },
           { id: 'hR', type: 'stick', model: 'stick-side', x: 290, z: 150, yaw: 0, base: 690, use: 'frequent' }
@@ -4217,20 +4306,21 @@ const HFE_ENV = (() => {
       panelSlots: AFV_SLOTS,
       roleFixtures: [
         // shelf for the hand controllers, sight eyepiece, roof hatch ring and vision blocks
-        { k: 'box', x: 370, y: 640, z: 0, d: 240, h: 100, w: 440, mat: 'console' },
-        { k: 'box', x: 260, y: 1210, z: 0, d: 160, h: 110, w: 120, mat: 'dark' },
-        { k: 'box', x: 560, y: 1290, z: 0, d: 300, h: 260, w: 260, mat: 'rack' }, slotFixture(AFV_SLOTS[0]),
-        { k: 'cyl', x: -120, z: 0, y0: 1560, y1: 1580, r: 300, mat: 'dark' },
-        { k: 'box', x: 780, y: 1440, z: 0, d: 20, h: 90, w: 220, mat: 'glass' }
+        // the sight goes up to the roof, as a periscope does, with its panel above the eyepiece where the eyepiece cannot hide it
+        { k: 'box', x: 370, y: 640, z: 0, d: 240, h: 100, w: 440, mat: 'console', stand: true },
+        { k: 'box', x: 260, y: 1210, z: 0, d: 160, h: 110, w: 120, mat: 'dark', stand: true },
+        { k: 'box', x: 560, y: 1360, z: 0, d: 300, h: 400, w: 260, mat: 'rack', stand: true }, slotFixture(AFV_SLOTS[0]),
+        { k: 'cyl', x: -120, z: 0, y0: 1560, y1: 1580, r: 300, mat: 'dark', stand: true },
+        { k: 'box', x: 780, y: 1440, z: 0, d: 20, h: 90, w: 220, mat: 'glass', stand: true }
       ],
       fixtures: [
         // the gun's breech and cradle between the crew, ammunition and radio racks at the rear
-        { k: 'box', front: 750, y: 1050, z: 0, d: 1300, h: 260, w: 300, mat: 'metal' },
-        { k: 'box', front: 1650, y: 900, z: 0, d: 260, h: 700, w: 1500, mat: 'rack' }
+        { k: 'box', front: 750, y: 1050, z: 0, d: 1300, h: 260, w: 300, mat: 'metal', part: 'gun', name: 'Gun breech and cradle' },
+        { k: 'box', front: 1650, y: 900, z: 0, d: 260, h: 700, w: 1500, mat: 'rack', part: 'rack', name: 'Radio and ammunition rack' }
       ],
       checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Head and helmet clearance to the roof, sight and hatch ring (KIT tier 2)', 'Hatch transit, head-out posture and commander standing on the seat', 'Sight eyepiece alignment with the design eye point across the population', 'Gun recoil and breech guard clearance', 'Vibration and shock (later)'] },
       sources: ['Two-person medium-calibre turret layout after public imagery of infantry fighting vehicles; not any vehicle', 'Turret ring diameters of about 1.8 to 2.0 m for such turrets (public manufacturer brochures); all internal dimensions indicative', 'MIL-STD-1472 and Def Stan 00-250 for the planned checks'],
-      reqs: ['ENV-07', 'ENV-08', 'ENV-14']
+      reqs: ['ENV-07', 'ENV-08', 'ENV-14', 'ENV-26']
     },
     {
       id: 'raiding-craft-helm', name: 'Fast boat helm (raiding craft class)', family: 'Maritime: small craft', domain: 'maritime', status: 'preview',
@@ -4294,12 +4384,13 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-08', 'ENV-09', 'ENV-10', 'ENV-14']
     },
     (() => {
+      const CABIN_LAMPS = [-3700, -1850, 0, 1850, 3700].flatMap(z => [[-420, z], [420, z]]);   // the cabin's roof lamps, in the shell's frame
       const lt = laptop({ x: 320, z: 0, yaw: 0, deckY: 700, tilt: 15, ref: 700 });
       return {
         id: 'helicopter-cabin', name: 'Helicopter cabin (heavy-lift class)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
-        summary: 'Mission operators on crew seats facing the cabin wall of a heavy-lift helicopter, each with a rugged laptop on a mounting tray and a display on a wall mount, and troop seats along the opposite wall. No desk. For reach and display placement in a cabin with low headroom.',
+        summary: 'Mission operators on crew seats facing the cabin wall of a heavy-lift helicopter, modelled in detail and in flight with the ramp open, each with a rugged laptop on a mounting tray and a display on a wall mount, and troop seats along the opposite wall. No desk. For reach and display placement in a cabin with low headroom.',
         blurb: 'Crew seats facing the cabin wall, no desk',
-        roles: [{ id: 'op1', name: 'Mission operator 1', z: -700 }, { id: 'op2', name: 'Mission operator 2', z: 700 }],
+        roles: [{ id: 'op1', name: 'Mission operator 1', z: -700 }, { id: 'op2', name: 'Mission operator 2', z: 700, pics: ['load', 'camera'] }],
         // CH-47 class cabin: about 9.3 m long, 2.29 m wide and 1.98 m high (public type data); consoles face the side wall
         shell: { kind: 'box', internal: { length: 9300, width: 2290, height: 1980 }, frontGap: 60, door: { side: 'rear', z: -3800, width: 900, height: 1650 } },
         stations: 'mirror',
@@ -4311,16 +4402,24 @@ const HFE_ENV = (() => {
           objects: [lt.kb],
           hands: { L: 'lt', R: 'lt' }
         },
-        roleFixtures: [{ k: 'box', x: 810, y: 1280, z: 0, d: 10, h: 320, w: 380, mat: 'glass' }],
+        roleFixtures: [{ k: 'box', x: 810, y: 1280, z: 0, d: 10, h: 320, w: 380, mat: 'glass', stand: true }],
+        // drawn by a model built and lit in Blender (pipeline/heli_cabin): lamps along the roof, and daylight from the windows and the open ramp
+        model: { glb: 'helicopterCabin', shell: true, params: false, chair: 'crew', objects: { lt: 'laptop' }, pics: ['route', 'camera'], desk: { home: 'op1', parts: ['tray', 'mount'] },
+          surfaces: { quilt: ['fabric', 160, 0.6], webR: ['fabric', 60, 0.8] },
+          light: { exposure: 1.1, backdrop: '#101316', outside: 1.5, sun: 0.7, sunColour: [1, 0.97, 0.92], sunDir: [-0.3, 1, 0.2], shade: 0.5, lamps: CABIN_LAMPS.map(([x, z]) => ({ p: [x, 1840, z], to: [x + 1, 0, z], w: 260, h: 260, c: [1, 0.96, 0.9], r: 18 })) } },
+        view: { from: [-900, 1500, -3300], at: [300, 900, 800] },
         fixtures: [
           // troop seats along the opposite wall, and the floor rails
-          { k: 'box', front: 2290 - 230, y: 420, z: 0, d: 420, h: 50, w: 8000, mat: 'console' },
-          { k: 'box', front: 2290 - 25, y: 800, z: 0, d: 30, h: 650, w: 8000, mat: 'wall' },
-          ...[-500, 500].map(dz => ({ k: 'cyl', axis: 'z', front: 1145 + dz, y: 8, z: 0, len: 9000, r: 10, mat: 'metal' }))
+          // (they stop short of the crew door)
+          { k: 'box', front: 2290 - 230, y: 420, z: 420, d: 420, h: 50, w: 7280, mat: 'console', stand: true },
+          { k: 'box', front: 2290 - 25, y: 800, z: 420, d: 30, h: 650, w: 7280, mat: 'wall', stand: true },
+          ...[-500, 500].map(dz => ({ k: 'cyl', axis: 'z', front: 1145 + dz, y: 8, z: 0, len: 9000, r: 10, mat: 'metal', stand: true })),
+          { k: 'box', front: 270, y: 380, z: 3150, d: 480, h: 760, w: 1500, mat: 'rack', part: 'cargo', name: 'Strapped cargo' },
+          { k: 'box', front: 250, y: 720, z: -3300, d: 440, h: 1440, w: 620, mat: 'rack', part: 'rack', name: 'Equipment rack' }
         ],
         checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Head clearance to the roof and fittings when standing to move along the cabin (ENV-09)', 'Crash-attenuating seat stroke clearance below the seat', 'Laptop and tray restraint and the strike envelope in a crash (later)', 'Vibration and display legibility in flight (later)'] },
         sources: ['CH-47 class cabin, about 9.3 × 2.29 × 1.98 m (public type data)', 'Operator stations, trays and display mounts indicative; not any aircraft fit', 'Rugged laptop of the size of current 14 inch semi-rugged models, about 345 × 235 × 33 mm; generic', 'Def Stan 00-970 and MIL-STD-1472 for the planned checks'],
-        reqs: ['ENV-07', 'ENV-08', 'ENV-14']
+        reqs: ['ENV-07', 'ENV-08', 'ENV-14', 'ENV-27']
       };
     })(),
     {
@@ -4353,12 +4452,20 @@ const HFE_ENV = (() => {
         slot('lt', 'Lighting and signals panel', 'role', 660, 772, -420, 360, 140, { standard: 'free', tilt: 80, panel: 'atc-lighting' })];
       return {
         id: 'atc-tower', name: 'Air traffic control tower cab', family: 'Air: ground (aerodrome control)', domain: 'air', status: 'preview',
-        summary: 'An octagonal glazed tower cab: windows leaning out at the top, thin corner mullions, sun blinds, low consoles round the windows with displays set low so the controllers see over them, an air and a ground controller at the front, a supervisor behind and the stair head at the rear. For sightlines over the consoles and past the mullions, display placement below the sightline and reach.',
+        summary: 'An octagonal glazed tower cab above an airfield, modelled in detail: windows leaning out at the top, thin corner mullions, sun blinds, low consoles round the windows with displays set low so the controllers see over them, an air and a ground controller at the front, a supervisor behind and the stair head at the rear. For sightlines over the consoles and past the mullions, display placement below the sightline and reach.',
         blurb: 'Glazed cab with low consoles and sightlines',
-        roles: [{ id: 'air', name: 'Air controller (front left)', z: -800 }, { id: 'ground', name: 'Ground controller (front right)', z: 800 }, { id: 'sup', name: 'Supervisor (behind)', z: 0, dx: -2600 }],
+        roles: [{ id: 'air', name: 'Air controller (front left)', z: -800 }, { id: 'ground', name: 'Ground controller (front right)', z: 800, pics: ['surface', 'strips', 'voice'] }, { id: 'sup', name: 'Supervisor (behind)', z: 0, dx: -2600, pics: ['plan', 'weather', 'voice'] }],
         // the box bounds the cab for collision; the octagon's walls, windows and ceiling are fixtures (atcCab)
         shell: { kind: 'box', internal: { length: 2 * AT.a, width: 2 * AT.a, height: AT.top }, ceiling: false, walls: false, frontGap: 160 },
         stations: 'mirror',
+        // drawn by a model built and lit in Blender (pipeline/tower): the cab, its consoles and the airfield round it. Daylight,
+        // with the sun behind the left shoulder
+        model: { glb: 'towerCab', shell: true, params: false, chair: 'taskHead', objects: { o1: 'keyboard', o2: 'trackball' }, pics: ['radar', 'strips', 'voice'], desk: { home: 'sup', parts: ['console-base', 'console-top'] },
+          surfaces: { cloth: ['fabric', 120, 0.7], deck: ['fabric', 200, 0.8] },
+          light: { exposure: 1.2, backdrop: '#a9c0d2', outside: 1.5, sun: 0.5, sunColour: [1, 0.96, 0.88], sunDir: [-0.12, 1, -0.15], shade: 0.5,
+            // the sky through the three front windows, on what is not baked: the people and their chairs
+            lamps: [[4250, 0], [3000, -3000], [3000, 3000]].map(([x, z]) => ({ p: [x, 2300, z], to: [0, 900, 0], w: 3300, h: 2000, c: [0.92, 0.96, 1], r: 1.15 })) } },
+        view: { from: [-2400, 2100, -1500], at: [800, 1050, 300] },
         ws: {
           chair: 'taskHead', armrests: true,
           deskSize: 'custom', deskWidth: 1500, deskDepth: 800, deskH: 760, deskT: 40, legroom: 450, deskStyle: 'console',
@@ -4375,16 +4482,16 @@ const HFE_ENV = (() => {
         },
         roleFixtures: [
           // binoculars and a desk microphone on the console
-          { k: 'cyl', axis: 'z', x: 700, y: 800, z: -640, len: 120, r: 30, mat: 'black', deco: true }, { k: 'cyl', axis: 'z', x: 700, y: 800, z: -560, len: 120, r: 30, mat: 'black', deco: true },
-          { k: 'cyl', x: 640, z: 720, y0: 760, y1: 780, r: 50, mat: 'black', deco: true }, { k: 'tube', pts: [[640, 780, 720], [600, 980, 720], [520, 1040, 720]], r: 6, mat: 'metal', deco: true },
+          { k: 'cyl', axis: 'z', x: 700, y: 800, z: -640, len: 120, r: 30, mat: 'black', deco: true, stand: true }, { k: 'cyl', axis: 'z', x: 700, y: 800, z: -560, len: 120, r: 30, mat: 'black', deco: true, stand: true },
+          { k: 'cyl', x: 640, z: 720, y0: 760, y1: 780, r: 50, mat: 'black', deco: true, stand: true }, { k: 'tube', pts: [[640, 780, 720], [600, 980, 720], [520, 1040, 720]], r: 6, mat: 'metal', deco: true, stand: true },
           ...slots.map(slotFixture)
         ],
-        fixtures: atcCab(),
+        fixtures: atcCab().map(f => f.part ? f : { ...f, stand: true }),
         panelSlots: slots,
         checks: { now: ALL_NOW, planned: ['Sightlines from each controller’s eye to the runway thresholds, taxiways and approaches over the consoles (FAA JO 6480.7, CAP 670)', 'Mullion obscuration of the airfield from each position', 'Reflections and glare in the glazing at night and in low sun', 'Supervisor sightlines over the front row to the airfield and to every controller'] },
         sources: ['Original generic design, not any tower', 'FAA Order JO 6480.7 (ATCT and TRACON design policy) and CAP 670 (ATS safety requirements): glazing leaning out at the top, mullions kept thin, consoles low so displays sit under the sightline; all dimensions indicative',
           'Console rack panels to EIA-310 (19 inch, 44.45 mm units)', 'MIL-STD-1472 and BS EN ISO 11064 for the planned checks'],
-        reqs: ['ENV-07', 'ENV-08', 'ENV-15']
+        reqs: ['ENV-07', 'ENV-08', 'ENV-15', 'ENV-25']
       };
     })(),
     nuclearControlRoom(),
@@ -4582,7 +4689,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, JW, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -4680,7 +4787,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'c8b88e171be4';
+const BUILD = '766483ebab3c';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
