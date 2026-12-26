@@ -106,7 +106,7 @@
 <style>
 /* Layout: chapters on the left; a chapter in the middle. Diagrams are SVG drawn from core/hfi.js: the lifecycle (CADMID, the
    six HFI stages, HRL milestones), the interface hub and function-by-phase map, domain trade-offs, levels of the system, the
-   physical/cognitive/organisational map, the HRL ladder, cost committed and escalation, the narrowing fix options, the Venn,
+   found early against found late, physical/cognitive/organisational map, the HRL ladder, cost committed and escalation, the narrowing fix options, the Venn,
    the sociotechnical hexagon, the case map and the worked example's options. The health check scores a programme and lists its gaps. Brief mode (__MODE__ = brief) shows only the one-page briefing. Same design tokens as the
    other tools. All content is in core/hfi.js. */
 :root{
@@ -307,6 +307,9 @@ svg.dp .dstep.d0{fill:var(--c1);fill-opacity:.25} svg.dp .dstep.d1{fill:var(--c1
 svg.dp .dpah{fill:var(--muted)} svg.dp text.sm2{font-size:10.5px}
 svg.of .obar.g0{fill:var(--c1)} svg.of .obar.g1{fill:var(--c3)} svg.of .obar.g2{fill:var(--c4)} svg.of .obar.g3{fill:var(--c2)} svg.of .obar.g4{fill:var(--c5)} svg.of .obar.g5{fill:var(--muted)}
 svg.of .obar{fill-opacity:.8}
+svg.wk .wkb{fill:var(--panel);stroke:var(--c1);stroke-width:1.5} svg.wk .wkd{fill:var(--c1)} svg.wk .wkc{fill:var(--accent)} svg.dg.wk text.wkct{fill:var(--accent-ink)}
+svg.hd .hdf{fill:var(--c1)} svg.hd .hds{fill:var(--panel);stroke:var(--c2);stroke-width:2.5} svg.hd .hds.nv{stroke-dasharray:3 2} svg.hd .hdl{stroke:var(--rule-strong);stroke-width:2;fill:none} svg.hd .hdl.nv{stroke:var(--c2);stroke-dasharray:4 3} svg.hd .hdah{fill:var(--rule-strong)} svg.hd .phh.nv{fill-opacity:.45}
+svg.wk .wkl{fill:none;stroke:var(--rule-strong);stroke-width:2} svg.wk .wkah{fill:var(--rule-strong)} svg.wk .wke{fill:var(--accent-soft);stroke:var(--accent)}
 table.r tr.sh td{background:var(--panel-2);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .chip.f-p{border-color:var(--c2);color:var(--c2)} .chip.f-c{border-color:var(--c4);color:var(--c4)} .chip.f-o{border-color:var(--c1);color:var(--c1)}
 .three-f{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
@@ -464,7 +467,7 @@ body.mode-brief .side{display:none}
     <aside class="side" id="side" aria-label="Chapters"><nav class="mlist" id="mlist"></nav></aside>
     <section class="centre" id="centre"><div class="page" id="page"></div></section>
   </div>
-  <footer class="status"><span id="sb-where"></span><span class="sp"></span><span>Public sources only: JSP 912, Def Stan 00-251, published reports</span><span id="sb-build">Build dd69e8fd7dce</span></footer>
+  <footer class="status"><span id="sb-where"></span><span class="sp"></span><span>Public sources only: JSP 912, Def Stan 00-251, published reports</span><span id="sb-build">Build 2b0da2b13caa</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -476,7 +479,7 @@ body.mode-brief .side{display:none}
 
    No dependencies. Exposes HFE_HFI: { META, REFS, PHASES, MILESTONES, GATES, STAGES, DS251, HRL_LEVELS, FACTORS, LEVELS,
    DOMAINS, DOMAIN_NOTE, TRADEOFFS, INTERFACES, CELL, COST, COMMIT, FIXES, REASONS, OBJECTIONS, COMPARE, SYSTEM, CASES,
-   EXAMPLE, AREAS, ARTEFACTS, ART_COLS, ART_CELL, ART_KINDS, DEPTHS, OFFER_GROUPS, OFFERS, PARTNERS, SQEP, ROLES, CHECK, ANSWERS,
+   EXAMPLE, AREAS, ARTEFACTS, ART_COLS, ART_CELL, ART_KINDS, DEPTHS, OFFER_GROUPS, OFFERS, PARTNERS, SQEP, WORK, HIDDEN, ROLES, CHECK, ANSWERS,
    BANDS, GLOSSARY, BRIEF, escalate, scoreCheck, checkText, checks }. */
 const HFE_HFI = (() => {
   const META = {
@@ -1281,6 +1284,60 @@ const HFE_HFI = (() => {
     { name: 'Test and evaluation', owns: 'The ITEA plan and trials', hf: 'HF test specifications, representative participants and human performance measures.' },
     { name: 'Occupational health and environmental test', owns: 'Clinical assessment, health surveillance and measurement', hf: 'Exposure criteria in the requirements, design measures that reduce exposure, and interpretation for users.' },
   ];
+  // ---- what HF engineers do, in material terms (HFL-13; Dylan, 2026-12-25: often misunderstood) ----
+  // Each activity: what the engineer works from, what they do, what they hand over, and an illustrative design change.
+  const WORK = {
+    lead: 'Human factors engineering is design and analysis work on the parts of a system that people operate, maintain and depend on. It produces numbers, drawings, models, specifications and test results that other engineers use, and its output is judged by what it changes in the design.',
+    items: [
+      { id: 'tasks', stage: 'understand', name: 'Analyse the work', uses: 'The concept of employment, the predecessor system, interviews and observation of operators and maintainers', does: 'Break each job into steps, decisions and the information each needs; time them; find peaks in workload and points where an error has consequences.', hands: 'Task models, timelines, workload estimates, a list of critical tasks', changes: 'Crew size and watch pattern, which functions are automated, what each display has to show.' },
+      { id: 'reqs', stage: 'specify', name: 'Write measurable requirements', uses: 'The task analysis, the target audience description, standards and lessons from service', does: 'Turn user needs into requirements with a measure, a test condition and the population they apply to.', hands: 'HF system requirements and their verification methods', changes: 'What the supplier is contracted to deliver and how acceptance will be judged.' },
+      { id: 'model', stage: 'design', name: 'Model people in the design', uses: 'The CAD model and anthropometric data for the target audience, with clothing and equipment', does: 'Place digital human models of the smallest and largest users, in kit, in the CAD; check reach, sightlines, clearance, posture and access for maintenance.', hands: 'Reach and vision plots, clearance results in mm, marked-up drawings', changes: 'A control moved within reach, a display raised clear of an obstruction, an access panel enlarged for a gloved hand.' },
+      { id: 'hmi', stage: 'design', name: 'Design the interface', uses: 'The task analysis and the information each step needs', does: 'Lay out screens and panels by task, set the alerting philosophy, coding, labels and terminology, and prototype them.', hands: 'An HMI style guide, screen and panel layouts, an alert list with priorities, clickable prototypes', changes: 'Fewer and better prioritised alerts, information grouped by task, consistent modes across subsystems.' },
+      { id: 'trial', stage: 'evaluate', name: 'Test with users', uses: 'Mock-ups, prototypes, simulators or hardware, and representative participants', does: 'Plan and run evaluations; measure task time, errors, workload, situation awareness and usability against the requirements.', hands: 'Trial plans, data, analysis and reports with findings ranked by severity', changes: 'Design changes made while they are still drawings; evidence for milestone reviews and acceptance.' },
+      { id: 'error', stage: 'understand', name: 'Predict human error', uses: 'The task analysis, the hazard log and the safety team\'s assumptions about operators', does: 'Identify credible errors in safety-critical tasks, their consequences and recovery; quantify where the safety case needs a probability.', hands: 'Error analyses, human error probabilities with their basis, recommended design measures', changes: 'Interlocks, confirmations and error-tolerant design in place of reliance on procedures and training.' },
+      { id: 'env', stage: 'specify', name: 'Specify the environment', uses: 'Exposure limits, the operating envelope and design data', does: 'Set criteria for noise, vibration, heat, lighting and space; predict exposure from the design and specify measurement on hardware.', hands: 'Environmental criteria in the requirements, predictions, measurement plans and interpretation', changes: 'Mounts, insulation, ventilation or lighting changed before build; exposure measured rather than assumed.' },
+      { id: 'assure', stage: 'evidence', name: 'Manage the evidence', uses: 'The contract, the programme schedule and the work above', does: 'Plan the HF work, keep the risk register, trace each requirement to its evidence and prepare for each milestone.', hands: 'The HFI Plan, the RAIDO register, the HFI Case Report and the HF rows of the VVRM', changes: 'HF risks managed beside every other programme risk; milestones passed on evidence.' },
+    ],
+    stages: [
+      { id: 'understand', name: 'Understand the people and their work' }, { id: 'specify', name: 'Specify what the design must achieve for them' },
+      { id: 'design', name: 'Shape the design' }, { id: 'evaluate', name: 'Evaluate it with users' }, { id: 'evidence', name: 'Record the evidence' },
+    ],
+    not: [
+      'A review at the end of design: most of the work is analysis and design input before drawings are frozen.',
+      'Comfort, colour schemes and furniture choice: those are a small part of the physical work, and the cognitive and organisational work matters as much.',
+      'Occupational health or welfare: those are separate specialisms that HF works alongside, sharing exposure criteria and measurement.',
+      'Common sense that any engineer applies: the work rests on data about human capability, established methods, and measurement with representative users.',
+    ],
+    units: 'Results are given in the units engineers use: millimetres of reach and clearance, degrees of view, seconds to complete a task, errors per task, probabilities of failure and workload ratings.',
+  };
+  // ---- what HF work uncovers (HFL-14; Dylan, 2026-12-26). Each consideration says which discipline may already cover it
+  // (Dylan: others are sometimes thorough) and what HF adds even then. found and surfaces are PHASES ids; 'never' = not otherwise found.
+  const HIDDEN = {
+    lead: 'Requirements describe a system as it was imagined when they were written. HF analysis and evaluation look at the work as it will be done, by the people who will do it, in the conditions they will face. That often turns up considerations nobody had written down, while they are still cheap to act on, and opportunities to take cost out as well as to avoid problems.',
+    items: [
+      { id: 'asdone', f: ['o', 'c'], name: 'Work as it is actually done', hidden: 'Workarounds, informal checks, notes and tasks that operators and maintainers rely on but that appear in no procedure or concept of employment.', how: 'Observation and interviews on the predecessor system; task analysis of the work as done, not as written.', found: 'C', surfaces: 'I', as: 'After entry into service, when the new design removes an informal safeguard or forces new workarounds.', also: 'Operational analysts and the user community, through the concept of employment', adds: 'Methods for recording tacit work, and a link from each finding to a design requirement.', value: 'The design supports the real task, and informal safeguards are kept by design rather than lost.', cases: [] },
+      { id: 'edge', f: ['p'], name: 'Users at the edges of the population', hidden: 'The smallest and largest users, people in cold-weather, CBRN or flying clothing, gloved hands, and users wearing glasses or hearing protection.', how: 'Digital human modelling with the target audience description and its clothing and equipment; fit checks on early mock-ups.', found: 'A', surfaces: 'M', as: 'At the first fit check on hardware, or as users who cannot operate the system once it is in service.', also: 'Mechanical design and packaging, which work to a space envelope', adds: 'Population data, kit encumbrance and the postures people actually adopt, in place of a single envelope.', value: 'Wider accommodation without a redesign, and fewer limits on who can be posted to the role.', cases: [] },
+      { id: 'rare', f: ['c'], name: 'Rare, degraded and emergency tasks', hidden: 'Start-up, reversionary modes, equipment failures, fault finding and emergencies, which happen seldom but carry much of the risk.', how: 'Task analysis across every mode, not only normal operation; human error analysis of the safety-critical tasks.', found: 'A', surfaces: 'I', as: 'In service, often in an incident, when the interface gives the operator least support.', also: 'System safety, through the hazard log and the safety case', adds: 'Evidence on whether the operator actions the safety case assumes can be achieved in the time and conditions available.', value: 'Interfaces that work when they are needed most, and safety arguments that rest less on procedures and training.', cases: ['mccain', 'max'] },
+      { id: 'maint', f: ['p', 'c'], name: 'Maintenance and support tasks', hidden: 'Access, reach and sightlines for maintainers, tool clearance, lifting, removal times and error-prone steps in reassembly.', how: 'Maintainer task analysis and access modelling in CAD, with the maintainer population in its protective clothing.', found: 'D', surfaces: 'I', as: 'In service, as longer maintenance times, lower availability and injuries to maintainers.', also: 'Integrated logistic support, through logistic support analysis and maintainability engineering', adds: 'The human limits behind maintainability figures: reach, force, posture, vision, and the steps where errors are likely.', value: 'Shorter maintenance times and lower through-life support cost.', cases: ['comanche'] },
+      { id: 'combo', f: ['c'], name: 'Interactions between subsystems', hidden: 'Alerts, displays, modes and terminology from different suppliers that each meet their own specification but conflict, or overload the operator, when used together.', how: 'Whole-system task and workload analysis; one alert list and one style guide across suppliers.', found: 'D', surfaces: 'M', as: 'In integration trials or acceptance, or in service as alarm floods and mode confusion.', also: 'Systems engineering, through interface control and integration', adds: 'Treats the operator as an interface to be controlled like any other: the combined information load and its consistency.', value: 'One alerting philosophy and consistent modes, with problems found before integration testing.', cases: [] },
+      { id: 'load', f: ['c', 'o'], name: 'Workload peaks and crew size', hidden: 'Moments in a mission when one person has too much to do, and roles that are under-used for long periods.', how: 'Task timelines and task network modelling of the whole crew across representative missions.', found: 'C', surfaces: 'I', as: 'In service, as errors at peaks, posts added after the event, or crews that cannot sustain the watch pattern.', also: 'Operational analysis and the manpower and personnel authorities', adds: 'Human performance data and workload models that tie crew size to the design rather than to the predecessor.', value: 'Crew size set on evidence, and in some cases a post saved.', cases: ['fox'] },
+      { id: 'skill', f: ['c'], name: 'Training and skill demands', hidden: 'A design that needs more skill, longer courses or more frequent practice than the programme planned for.', how: 'Analysis of task difficulty and the knowledge each task needs, fed into the training needs analysis.', found: 'A', surfaces: 'I', as: 'In service, when the training pipeline cannot deliver enough qualified people, or skills fade between uses.', also: 'The training authority, through the training needs analysis', adds: 'Design changes that remove the need for training, not only training for the design as it stands.', value: 'Shorter courses and less refresher training, fixed in the design.', cases: [] },
+      { id: 'roles', f: ['o'], name: 'Changes to roles and responsibilities', hidden: 'New automation or communications that move decisions between people, change handovers or blur who is responsible.', how: 'Allocation of function, role and communication analysis; walk-throughs of each configuration with users.', found: 'C', surfaces: 'I', as: 'In service, as gaps in responsibility, duplicated effort, or automation that operators misuse or no longer trust.', also: 'The user organisation, through doctrine and procedures', adds: 'Roles designed alongside the equipment, so that both are evaluated together.', value: 'Roles, procedures and equipment that fit, and automation used as intended.', cases: ['uber'] },
+      { id: 'relax', f: ['p', 'c'], name: 'Requirements that can be relaxed', hidden: 'Requirements more demanding than the task needs, and features users will not use.', how: 'Task analysis and early user evaluation of each demanding requirement.', found: 'A', surfaces: 'never', as: 'Usually not found: the cost, weight and complexity are carried through life.', also: 'Requirements managers and the user community, through requirement reviews', adds: 'Evidence from the task and from users about the performance actually needed.', value: 'Cost and weight saved, and effort moved to what matters to users.', cases: [] },
+    ],
+    value: [
+      { id: 'avoid', name: 'Problems avoided', text: 'Found while they are still drawings, at a fraction of the cost of correcting them in test or in service.' },
+      { id: 'gain', name: 'Capability gained', text: 'More of the population accommodated, tasks completed faster and with fewer errors, and systems available more of the time.' },
+      { id: 'remove', name: 'Cost removed', text: 'Posts, training, maintenance hours and over-specified requirements taken out of through-life cost.' },
+    ],
+    fair: 'Not every programme has these gaps. Where operational analysis, safety, logistic support, training and systems engineering are thorough and start early, much of this is already covered, and HF finds less that is new. Its contribution there is different: one consistent view of the person across all of those analyses, and data and methods on human capability that the other disciplines do not hold. Where those disciplines are stretched or start late, HF is often the first to look at the work from the user\'s side, and its findings are larger.',
+    practice: [
+      'Start by asking what each discipline already covers, and plan HF work to fill the gaps rather than repeat analysis.',
+      'Share one task analysis between the safety case, the logistic support analysis and the training needs analysis.',
+      'Judge HF work by what it changes in the design and the evidence it adds, not by how many problems it finds.',
+    ],
+    needs: 'These findings need access to users and to the predecessor system, time before the design is frozen, and a remit wider than the written requirements. A compliance-only scope works to the requirements, so what has not yet been written down falls outside it.',
+  };
   const SQEP = {
     text: 'A suitably qualified and experienced person (SQEP) in human factors normally holds a degree or postgraduate qualification in ergonomics, human factors or a closely related discipline, has supervised experience of applying it to systems, and is registered with a professional body. In the UK the Chartered Institute of Ergonomics & Human Factors (CIEHF) registers members and awards the Chartered Ergonomist and Human Factors Specialist designation (C.ErgHF). Def Stan 00-251 expects the supplier\'s HFI Plan to name competent HF staff, and the acquirer to assess that competence at tender.',
     refs: ['ciehf', 'ds251i3'],
@@ -1435,6 +1492,11 @@ const HFE_HFI = (() => {
     OFFER_GROUPS.forEach(g => need(OFFERS.some(o => o.group === g.id), g.id + ': empty group'));
     ARTEFACTS.forEach(a => need(OFFERS.some(o => o.feeds.includes(a.id)), a.id + ': no offer produces it'));
     refsOk(SQEP.refs, 'sqep: bad ref');
+    const ws = new Set(WORK.stages.map(x => x.id));
+    WORK.items.forEach(w => { need(ws.has(w.stage), w.id + ': bad work stage'); ['uses', 'does', 'hands', 'changes'].forEach(k => need(w[k], w.id + ': no ' + k)); });
+    WORK.stages.forEach(x => need(WORK.items.some(w => w.stage === x.id), x.id + ': no work in stage'));
+    const hp = new Set(PHASES.map(p => p.id)), fi = new Set(FACTORS.map(f => f.id));
+    HIDDEN.items.forEach(h => { need(hp.has(h.found) && (h.surfaces === 'never' || hp.has(h.surfaces)), h.id + ': bad phase'); need(h.surfaces === 'never' || PHASES.findIndex(p => p.id === h.surfaces) > PHASES.findIndex(p => p.id === h.found), h.id + ': surfaces before it is found'); need(h.f.length && h.f.every(x => fi.has(x)), h.id + ': bad factor'); need(h.cases.every(c => cs.has(c)), h.id + ': bad case'); ['hidden', 'how', 'as', 'also', 'adds', 'value'].forEach(k => need(h[k], h.id + ': no ' + k)); });
     EXAMPLE.steps.forEach(s => need(st.has(s.stage), 'example: bad stage')); refsOk(EXAMPLE.refs, 'example: bad ref');
     BRIEF.cases.forEach(c => need(cs.has(c), 'brief: bad case ' + c)); BRIEF.refs.forEach(r => need(refIds.has(r), 'brief: bad ref ' + r));
     refsOk(COST.comanche.refs, 'cost: bad ref');
@@ -1445,7 +1507,7 @@ const HFE_HFI = (() => {
     return out;
   }
 
-  return { META, REFS, PHASES, MILESTONES, GATES, STAGES, DS251, HRL_LEVELS, FACTORS, LEVELS, DOMAINS, DOMAIN_NOTE, TRADEOFFS, INTERFACES, CELL, COST, COMMIT, FIXES, REASONS, OBJECTIONS, COMPARE, SYSTEM, CASES, EXAMPLE, AREAS, ARTEFACTS, ART_COLS, ART_CELL, ART_KINDS, DEPTHS, OFFER_GROUPS, OFFERS, PARTNERS, SQEP, ROLES, CHECK, ANSWERS, BANDS, GLOSSARY, BRIEF, escalate, scoreCheck, checkText, checks };
+  return { META, REFS, PHASES, MILESTONES, GATES, STAGES, DS251, HRL_LEVELS, FACTORS, LEVELS, DOMAINS, DOMAIN_NOTE, TRADEOFFS, INTERFACES, CELL, COST, COMMIT, FIXES, REASONS, OBJECTIONS, COMPARE, SYSTEM, CASES, EXAMPLE, AREAS, ARTEFACTS, ART_COLS, ART_CELL, ART_KINDS, DEPTHS, OFFER_GROUPS, OFFERS, PARTNERS, SQEP, WORK, HIDDEN, ROLES, CHECK, ANSWERS, BANDS, GLOSSARY, BRIEF, escalate, scoreCheck, checkText, checks };
 })();
 if (typeof module !== 'undefined') module.exports = HFE_HFI;
 
@@ -1584,6 +1646,8 @@ const fig = (svg, cap, cls) => `<figure class="fig${cls ? ' ' + cls : ''}">${svg
 /* ---------------- chapters ---------------- */
 const CHAPTERS = [
   { id: 'start', name: 'Overview', group: 'Start here' },
+  { id: 'work', name: 'What HF engineers do', group: 'Start here' },
+  { id: 'hidden', name: 'What HF work uncovers', group: 'Start here' },
   { id: 'lifecycle', name: 'The HFI lifecycle', group: 'The process' },
   { id: 'interfaces', name: 'Where HF meets other functions', group: 'The process' },
   { id: 'domains', name: 'The five domains', group: 'The process' },
@@ -1638,6 +1702,27 @@ const VIEWS = {
       <div class="tile big"><h3>HFI is becoming a gate</h3><p>The Issue 3 draft of Def Stan 00-251 sets minimum Human Readiness Levels at each milestone, and a milestone can be judged not compliant on HFI.${cite(['ds251i3'])}</p></div></div></div>
     <div class="card"><h2>What HF work contributes</h2><p>HF work produces engineering outputs that other functions use: measurable requirements for the people who will operate and maintain the system, task and workload analyses that set crew size and training, digital and physical evaluations that find problems while they are still drawings, and the evidence that milestones now ask for. Each case in this guide is set out as what happened and what that work does to prevent it.</p></div>
     <div class="card home noprint"><h2>Chapters</h2><div class="grid3">${CHAPTERS.filter(c => c.id !== 'start').map(c => `<a class="tile" href="#/${c.id}"><b><span class="hn">${chNo(c.id)}</span>${esc(c.name)}</b><small>${esc(c.group)}</small></a>`).join('')}</div></div>`;
+  },
+
+  work() {
+    const W = H.WORK;
+    return `<div class="card"><h1>What HF engineers do</h1><p class="lead">${esc(W.lead)}</p><p>${esc(W.units)}</p></div>
+      <div class="card"><h2>The work, as a cycle</h2>${fig(workSvg(), 'The cycle repeats as the design matures, from early concepts to hardware and through each modification in service. The evidence is recorded throughout.')}</div>
+      <div class="card"><h2>The work in detail</h2><table class="r work"><thead><tr><th>Activity</th><th>Works from</th><th>Does</th><th>Hands over</th><th>Changes in the design, for example</th></tr></thead><tbody>${W.items.map(w => `<tr><td><b>${esc(w.name)}</b></td><td>${esc(w.uses)}</td><td>${esc(w.does)}</td><td>${esc(w.hands)}</td><td>${esc(w.changes)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="card"><h2>What it is not</h2>${ul(W.not)}<p class="sub" style="margin-top:6px">How this work fits the MOD lifecycle: <a class="lk" href="#/lifecycle">The HFI lifecycle</a>. The outputs a delivery requires: <a class="lk" href="#/deliverables">What a delivery must produce</a>. The services in full: <a class="lk" href="#/offer">What HF SQEPs offer</a>.</p></div>${next('work')}`;
+  },
+
+  hidden() {
+    const X = H.HIDDEN, ph = id => id === 'never' ? 'Not otherwise found' : H.PHASES.find(p => p.id === id).name;
+    return `<div class="card"><h1>What HF work uncovers</h1><p class="lead">${esc(X.lead)}</p></div>
+      <div class="card"><h2>Found early, or found late</h2>${fig(hiddenSvg(), 'Typical, not data: where each consideration is usually found when HF work starts early, and where it comes to light otherwise. The later it comes to light, the more it costs to correct (<a class="lk" href="#/cost">Cost and timing</a>).')}${key([[SW.dot('--c1'), 'Typically found by HF analysis or evaluation'], [SW.ring('--c2'), 'Where it otherwise comes to light'], [SW.line('--c2', true), 'Not otherwise found: the cost is carried through life'], [SW.line('--rule-strong'), 'How far HF work brings it forward']])}</div>
+      <div class="card"><h2>The considerations</h2><table class="r hid"><thead><tr><th>Consideration</th><th>What is hidden</th><th>How HF work finds it</th><th>Otherwise</th><th>Value</th></tr></thead><tbody>${X.items.map(h => `<tr><td><b>${esc(h.name)}</b><div style="margin-top:4px">${fchips(h.f)}</div></td><td>${esc(h.hidden)}</td><td>${esc(h.how)} <span class="muted">(${esc(ph(h.found))})</span></td><td>${esc(h.as)}</td><td>${esc(h.value)}${h.cases.length ? `<div class="sub" style="margin-top:4px">See: ${caseLinks(h.cases)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <div class="card"><h2>Three kinds of value</h2><div class="grid3">${X.value.map(v => `<div class="tile big"><h3>${esc(v.name)}</h3><p>${esc(v.text)}</p></div>`).join('')}</div>
+        <p class="sub" style="margin-top:6px">Examples: ${caseLinks(['comanche', 'fox'])}.</p></div>
+      <div class="card"><h2>When other disciplines have it covered</h2><p>${esc(X.fair)}</p>
+        <table class="r hidc"><thead><tr><th>Consideration</th><th>Often also covered by</th><th>What HF adds even then</th></tr></thead><tbody>${X.items.map(h => `<tr><td><b>${esc(h.name)}</b></td><td>${esc(h.also)}</td><td>${esc(h.adds)}</td></tr>`).join('')}</tbody></table>
+        <h3>In practice</h3>${ul(X.practice)}</div>
+      <div class="card"><h2>What it needs</h2><p>${esc(X.needs)} The argument in full: <a class="lk" href="#/minimum">Compliance-only versus integrated</a>.</p></div>${next('hidden')}`;
   },
 
   lifecycle() {
@@ -1998,6 +2083,35 @@ function optionsSvg() {
         ${k === 1 ? '<rect class="new" x="4" y="200" width="34" height="16" rx="2"/><text class="sm bad" x="21" y="234" text-anchor="middle">${tspans([\'pedestal panel:\', \'out of reach\'], 21, 13)}</text>' : ''}
         ${k === 2 ? '<rect class="new" x="152" y="168" width="30" height="16" rx="2"/><text class="sm okt" x="167" y="200" text-anchor="middle">in reach</text>' : ''}
         <path class="reach" d="M45 170 A60 60 0 0 1 165 170"/></g>`; }).join('')}</svg>`;
+}
+
+function workSvg() {
+  const W = H.WORK, S = W.stages.filter(x => x.id !== 'evidence'), Wd = 900, Hh = 400, cx = Wd / 2, cy = 190, bw = 250, bh = 86, dy = 122;
+  const pos = [[cx, cy - dy], [cx + 300, cy], [cx, cy + dy], [cx - 300, cy]];
+  let s = `<svg class="dg wk" viewBox="0 0 ${Wd} ${Hh}" role="img" aria-label="What HF engineers do, as a cycle around the design"><defs><marker id="wka" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="wkah"/></marker></defs>`;
+  // arrows clockwise between the boxes
+  const ar = [[cx + bw / 2 + 6, cy - dy, cx + 300, cy - bh / 2 - 8], [cx + 300, cy + bh / 2 + 8, cx + bw / 2 + 8, cy + dy], [cx - bw / 2 - 6, cy + dy, cx - 300, cy + bh / 2 + 8], [cx - 300, cy - bh / 2 - 8, cx - bw / 2 - 8, cy - dy]];
+  ar.forEach(([x1, y1, x2, y2]) => { s += `<path class="wkl" d="M${x1} ${y1} Q ${x2} ${y1} ${x2} ${y2}" marker-end="url(#wka)"/>`; });
+  s += `<ellipse class="wkc" cx="${cx}" cy="${cy}" rx="96" ry="44"/><text class="b wkct" x="${cx}" y="${cy - 4}" text-anchor="middle">The design</text><text class="wkct" style="font-size:10.5px" x="${cx}" y="${cy + 13}" text-anchor="middle">changed by the results</text>`;
+  S.forEach((st, k) => { const [x, y] = pos[k], items = W.items.filter(w => w.stage === st.id);
+    s += `<rect class="wkb" x="${x - bw / 2}" y="${y - bh / 2}" width="${bw}" height="${bh}" rx="7"/><text class="b" x="${x - bw / 2 + 12}" y="${y - bh / 2 + 20}">${tspans(wrap(st.name, 34), x - bw / 2 + 12, 14)}</text>`;
+    const top = y - bh / 2 + 20 + wrap(st.name, 34).length * 14 + 6;
+    items.forEach((w, i) => { s += `<circle class="wkd" cx="${x - bw / 2 + 16}" cy="${top + i * 17 - 4}" r="3"/><text x="${x - bw / 2 + 26}" y="${top + i * 17}">${esc(w.name)}</text>`; }); });
+  const ev = W.items.filter(w => w.stage === 'evidence');
+  s += `<rect class="wke" x="20" y="${Hh - 40}" width="${Wd - 40}" height="30" rx="6"/><text class="b" x="${cx}" y="${Hh - 20}" text-anchor="middle">Throughout: ${esc(ev.map(w => w.name.toLowerCase()).join(', '))} (HFI Plan, RAIDO register, HFI Case Report, VVRM)</text>`;
+  return s + '</svg>';
+}
+
+function hiddenSvg() {
+  const X = H.HIDDEN, P = H.PHASES.filter(p => ['C', 'A', 'D', 'M', 'I'].includes(p.id)), cols = P.map(p => ({ id: p.id, name: p.name })).concat([{ id: 'never', name: 'Not found' }]);
+  const W = 900, L = 270, T = 42, rh = 30, cw = (W - L - 10) / cols.length, Hh = T + X.items.length * rh + 8, cx = id => L + cols.findIndex(c => c.id === id) * cw + cw / 2;
+  let s = `<svg class="dg hd" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Where each consideration is found by HF work, and where it otherwise comes to light"><defs><marker id="hda" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="hdah"/></marker></defs>`;
+  cols.forEach((c, i) => { s += `<rect class="phh${c.id === 'never' ? ' nv' : ''}" x="${L + i * cw + 1}" y="4" width="${cw - 2}" height="26" rx="4"/><text class="b" x="${L + i * cw + cw / 2}" y="21" text-anchor="middle">${esc(c.name)}</text>`; });
+  X.items.forEach((h, k) => { const y = T + k * rh + rh / 2, x1 = cx(h.found), x2 = cx(h.surfaces), nv = h.surfaces === 'never';
+    s += `<g class="hrow"><rect class="rb" x="0" y="${y - rh / 2}" width="${W}" height="${rh}"/><text x="6" y="${y + 4}">${esc(h.name)}</text>`;
+    s += `<line class="hdl${nv ? ' nv' : ''}" x1="${x2 - 9}" x2="${x1 + 10}" y1="${y}" y2="${y}" marker-end="url(#hda)"/>`;
+    s += `<circle class="hdf" cx="${x1}" cy="${y}" r="7"><title>${esc(h.name)}: found by HF work</title></circle><circle class="hds${nv ? ' nv' : ''}" cx="${x2}" cy="${y}" r="6"><title>${esc(h.as)}</title></circle></g>`; });
+  return s + '</svg>';
 }
 
 /* ---------------- deliverables and offerings ---------------- */

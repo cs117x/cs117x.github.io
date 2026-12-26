@@ -1115,6 +1115,7 @@ const HFE_SOLVER = (() => {
     if (g.kind === 'plane') { const n = unit(g.n); return p => dot(n, p) - g.d; }
     if (g.kind === 'sphere') return p => len(sub(p, g.c)) - g.r;
     if (g.kind === 'ellipsoid') return p => { const d = sub(p, g.c); return (Math.hypot(...g.u.map((u, i) => dot(d, u) / g.r[i])) - 1) * Math.min(...g.r); };
+    if (g.kind === 'capsule') { const ab = sub(g.b, g.a), L2 = dot(ab, ab); return p => len(sub(p, add(g.a, scl(ab, clamp(dot(sub(p, g.a), ab) / L2, 0, 1))))) - g.r; }
     const a = unit(g.a);
     return p => { const d = sub(p, g.c); return len(sub(d, scl(a, dot(d, a)))) - g.r; };
   }
@@ -1130,7 +1131,8 @@ const HFE_SOLVER = (() => {
      Frame: the body skeleton's hand frame (origin at the wrist, -Y towards the fingers, +X out of the palm, +Z towards the
      thumb on the right hand and the little finger on the left). geom (optional): { fingers: [5 × { j: [3 joint points],
      tip, ax: [3 flexion axes] }] }, thumb first, in that frame, as the tool takes them from the fitted body mesh; each
-     flexion axis turns the digit towards +X. Without geom the joints are laid out from hand length and breadth (BUCHHOLZ).
+     finger's flexion axis turns it towards +X, and so does the thumb's CMC axis (palmar abduction); the thumb's MCP and IP
+     axes turn it across the palm, towards the fingers. Without geom the joints are laid out from hand length and breadth (BUCHHOLZ).
      The model's rest hand is not quite straight: each DOF's `zero` is its anatomical angle at rest, so limits and reports
      are anatomical while q = 0 is the rest hand. */
   const T3 = A => [A[0], A[3], A[6], A[1], A[4], A[7], A[2], A[5], A[8]];
@@ -1152,7 +1154,9 @@ const HFE_SOLVER = (() => {
       const d = i ? [0, -1, 0] : unit([Math.sin(15 * D2R), -Math.cos(35 * D2R), Math.sin(35 * D2R) * side]);
       const j = [base]; for (let n = 0; n < 2; n++) j.push(add(j[n], scl(d, L[n] * HL)));
       const ax = unit(cross(d, X));
-      return { j, tip: add(j[2], scl(d, L[2] * HL)), ax: [ax, ax, ax] };
+      // the thumb's MCP and IP flex across the palm, not towards it: about the axis the body mesh's thumb has
+      const across = i ? ax : perpTo(scl([0.89, 0.46, 0], side), d);
+      return { j, tip: add(j[2], scl(d, L[2] * HL)), ax: [ax, across, across] };
     }) };
   }
   function hand(M, side, geom) {
@@ -1163,7 +1167,7 @@ const HFE_SOLVER = (() => {
     const mid = G[2].j[0], tz = [0, 0, side];   // the middle finger's MCP; +Z·side is towards the thumb
     G.forEach((g, i) => {
       const P = [...g.j, g.tip], d = [0, 1, 2].map(n => unit(sub(P[n + 1], P[n])));
-      const B = [0, 1, 2].map(n => { const z = unit(g.ax[n]), x = perpTo(X, z); return cols(x, cross(z, x), z); });
+      const B = [0, 1, 2].map(n => { const z = unit(g.ax[n]), x = i === 0 && n ? unit(cross(z, d[n])) : perpTo(X, z); return cols(x, cross(z, x), z); });
       // the turn about the palm's normal (finger spread, or the thumb across the palm): spread is positive away from the
       // middle finger (the middle finger itself towards the thumb), the thumb's CMC flexion positive towards the little finger
       const lat = i === 0 ? scl(tz, -1) : i === 2 ? tz : scl(tz, Math.sign(dot(sub(g.j[0], mid), tz)) || 1);
@@ -1192,15 +1196,19 @@ const HFE_SOLVER = (() => {
     return { M, side, segs, index, dofs, dofIndex, lm, digits, geom, HL, pad: 0.065 * HL };
   }
   // how far a wrapping grasp closes each joint at most (degrees from the rest hand, each also held inside its range):
-  // thumb CMC palmar abduction, MCP, IP; fingers MCP, PIP, DIP
-  const GRASP_MAX = [[50, 60, 70], [90, 110, 80], [90, 110, 80], [90, 110, 80], [90, 110, 80]];
+  // fingers MCP, PIP, DIP (the thumb is solved as a whole, see thumbWrap)
+  const GRASP_MAX = [null, [90, 110, 80], [90, 110, 80], [90, 110, 80], [90, 110, 80]];
+  // the posture the thumb leans towards in a grasp: CMC flexion, CMC palmar abduction, MCP and IP flexion (degrees from the
+  // rest hand; a relaxed opposed thumb, set by eye)
+  const THUMB_GRASP = [5, 35, 25, 25];
+  const THUMB_TYPE = 12;   // CMC flexion of a typing thumb, degrees
   /* solve the hand: spec { base: { p, R } (the hand frame in the world: the wrist and its rotation), mode, shape, pose,
      reach }. Modes:
        pose   the digits take a set posture: pose = [MCP, PIP, DIP, thumb] degrees from rest (the thumb's three joints at
               0.6, 1 and 0.8 of its value; the fingers' angles grow 4 % a finger from the index outwards), held in range
        wrap   the digits close round a shape, as a hand closes on a handle, a mouse or a trackball: joint by joint from
               the base, each joint closing towards GRASP_MAX until the digit beyond it touches the shape (a finger pad,
-              6.5 % of hand length, clear of the surface) or the joint reaches its limit
+              6.5 % of hand length, clear of the surface) or the joint reaches its limit; then the thumb opposes them
        type   the fingers arch down onto a surface (the key tops: shape a plane) until their pads touch it, the PIP
               joint up to reach[1], MCP following PIP in the ratio reach[0] : reach[1] (from the rest hand) and DIP at ⅔ of PIP (COUPLE); the
               thumb curls up to reach[3] (shared as in pose) and no further than the surface
@@ -1218,9 +1226,41 @@ const HFE_SOLVER = (() => {
     const base = { rhythm: 0, maxStep: 3 * D2R, iters: 80 };
     // the digits do not touch each other, so each is solved on its own (the other digits held), which is quicker
     const only = keys => hk.dofs.filter(d => !keys.includes(d.key)).map(d => d.key);
+    /* the thumb in a grasp: once the fingers have closed, its four joint movements are solved together so that it opposes
+       them (CMC flexion and palmar abduction carry it round, MCP and IP flex onto the shape), clear of the shape and of
+       the index and middle fingers. Round a handle its pad goes to the side away from the palm, just past the index
+       finger. The solve starts from the rest hand and from the preferred posture, and the better one is kept. */
+    const thumbWrap = q => {
+      const g = D[0], keys = [g.side, ...g.flex], F0 = fk(sk, q), T = [], pref = q.slice(), regW = new Array(n).fill(0), lo = {};
+      const caps = [1, 2].flatMap(f => [0, 1, 2].map(m => { const s = phal(D[f], m); return [point(sk, F0, s.seg, s.a), point(sk, F0, s.seg, s.b)]; }));
+      const toAxis = (p, [a, b]) => { const ab = sub(b, a); return len(sub(p, add(a, scl(ab, clamp(dot(sub(p, a), ab) / dot(ab, ab), 0, 1))))); };
+      const solid = p => Math.min(shape(p), ...caps.map(c => toAxis(p, c) - pad));
+      // (the tip joint is held closest to its posture, or the solver would hook the thumb with it)
+      keys.forEach((k, m) => { const i = ix[k]; pref[i] = cl(i, THUMB_GRASP[m] * D2R); regW[i] = m === 3 ? 15 : 0.6; lo[k] = [m ? Math.max(0, lim[i][0]) : lim[i][0], lim[i][1]]; });
+      for (let m = 0; m < 3; m++) T.push({ type: 'clear', ...phal(g, m), shape: spec.shape, _f: solid, pad, w: 10 });
+      const padAt = scl(phal(g, 2).b, 0.7);   // the middle of the thumb's pad
+      T.push({ type: 'touch', seg: g.segs[2], local: padAt, shape: spec.shape, _f: shape, pad, w: 4 }, { type: 'touch', seg: g.segs[1], local: phal(g, 1).b, shape: spec.shape, _f: shape, pad, w: 2 });
+      const h = [spec.shape, ...(spec.shape.parts || [])].find(s => s.a && s.r && !s.kind);
+      if (h) {
+        const a = unit(h.a), R0 = sk.base.R, out = perpTo([R0[0], R0[3], R0[6]], a), tz = scl([R0[2], R0[5], R0[8]], hk.side);
+        const at = dot(sub(point(sk, F0, D[1].segs[2], v3()), h.c), a) + (Math.sign(dot(tz, a)) || 1) * 0.1 * hk.HL;
+        T.push({ type: 'point', seg: g.segs[2], local: padAt, world: add(add(h.c, scl(a, at)), scl(out, h.r + pad)), w: 2 });
+      }
+      const from = q.slice(); keys.forEach(k => { from[ix[k]] = pref[ix[k]]; });
+      const [r] = [q, from].map(q0 => solve(sk, T, { ...base, q0, pref, regW, lock: only(keys), lim: lo })).sort((x, y) => x.cost - y.cost);
+      cost += r.cost; return r.q;
+    };
     if (shape && spec.mode === 'wrap') {
       q = new Array(n).fill(0);
       D.forEach((g, i) => {
+        if (i === 0) return;   // the thumb closes last (thumbWrap)
+        // a finger whose rest curve already passes into the shape opens at the knuckle first
+        if (gapOf(fk(sk, q), g) < pad - 2) {
+          const regW = new Array(n).fill(0); regW[ix[g.flex[0]]] = 1;
+          const T = [0, 1, 2].map(m => ({ type: 'clear', ...phal(g, m), shape: spec.shape, _f: shape, pad, w: 10 }));
+          const r = solve(sk, T, { ...base, q0: q, pref: q.slice(), regW, lock: only([g.flex[0]]) });
+          q = r.q; cost += r.cost;
+        }
         for (let k = 0; k < 3; k++) {
           // the k-th joint closes; the digit beyond it may not come nearer than the pad (or, if it starts nearer, than
           // where it starts: a hand set low does not push further in)
@@ -1231,6 +1271,7 @@ const HFE_SOLVER = (() => {
           q = r.q; cost += r.cost;
         }
       });
+      q = thumbWrap(q);
     } else if (shape && spec.mode === 'type') {
       const R = spec.reach || [-15, 80, 53, 18];
       q = new Array(n).fill(0);
@@ -1240,6 +1281,8 @@ const HFE_SOLVER = (() => {
         if (i === 0) {
           // the thumb curls to its share of the reach unless the surface stops it; it may straighten (up to the same angles
           // the other way) if it starts on or in the surface
+          // drawn in beside the index finger, so the two thumbs lie side by side over the space bar
+          pref[ix[g.side]] = cl(ix[g.side], THUMB_TYPE * D2R); regW[ix[g.side]] = 5;
           [0.6, 1, 0.8].forEach((f, m) => { const di = ix[g.flex[m]], a = R[3] * f * D2R; pref[di] = cl(di, a); regW[di] = 5; lo[g.flex[m]] = [Math.max(lim[di][0], -Math.abs(a)), Math.min(lim[di][1], Math.abs(a))]; });
         } else {
           const sc = 1 + (i - 2) * 0.04, pip = ix[g.flex[1]];
@@ -1247,7 +1290,7 @@ const HFE_SOLVER = (() => {
           T.push({ type: 'touch', seg: g.segs[2], local: phal(g, 2).b, shape: spec.shape, _f: shape, pad, w: 2 });
           T.push({ type: 'couple', a: g.flex[1], b: g.flex[0], k: R[0] / R[1], raw: true, w: 300 }, { type: 'couple', a: g.flex[1], b: g.flex[2], k: 2 / 3, w: 300 });
         }
-        const r = solve(sk, T, { ...base, maxStep: 5 * D2R, q0: q, pref, regW, lock: only(g.flex), lim: lo });
+        const r = solve(sk, T, { ...base, maxStep: 5 * D2R, q0: q, pref, regW, lock: only(i ? g.flex : [g.side, ...g.flex]), lim: lo });
         q = r.q; cost += r.cost;
       });
     }
@@ -2342,7 +2385,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_POSEVA
 </script>
 <script>
 (() => {
-const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', BUILD = 'cf3edfa118fb';
+const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', BUILD = '0e44ea436f8e';
 const MANIKIN = {"stature": 1754.0, "sittingheight": 917.0, "eyeheightsitting": 808.0, "shoulderheightsitting": 600.0, "cervicaleheightsitting": 692.0, "elbowrestheight": 235.0, "shoulderelbowlength": 368.0, "radialestylionlength": 271.0, "handlength": 190.0, "poplitealheight": 402.0, "kneeheightsitting": 560.0, "buttockkneelength": 615.0, "buttockpopliteallength": 474.0, "thighclearance": 190.0, "lateralmalleolusheight": 74.0, "footlength": 274.0, "footbreadthhorizontal": 114.0, "biacromialbreadth": 443.0, "bideltoidbreadth": 553.0, "hipbreadthsitting": 435.0, "buttockdepth": 253.0, "chestdepth": 282.0, "abdominalextensiondepthsitting": 280.0, "headlength": 205.0, "headbreadth": 156.0, "tragiontopofhead": 130.0, "weightkg": 101.4};
 const $ = s => document.querySelector(s);
 const C = HFE_CAPTURE, V = HFE_POSEVAL, E = HFE_ERGO;

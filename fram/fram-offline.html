@@ -926,7 +926,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.fram.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build db7bf840ce45</span></footer>
+  <footer class="status"><span id="sb-file">untitled.fram.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build fade5b10e8e2</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -1017,10 +1017,10 @@ const HFE_EVIDENCE = (() => {
   }
 
   // the parts of a project that are not inputs: they never change its inputs hash
-  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations', 'options', 'option', 'shared'];
+  const NOT_INPUTS = ['format', 'schema', 'title', 'marking', 'saved', 'tool', 'inputsHash', 'results', 'look', 'annotations', 'options', 'option', 'shared', 'history'];
   // look: appearance is cosmetic; annotations: which labels show; options: the saved design options (PRJ-04), each with
   // its own inputs hash, and option: the name of the one the design came from; shared: the suite's shared project and
-  // option the file belongs to (core/project.js, PRJ-06)
+  // option the file belongs to (core/project.js, PRJ-06); history: the steps the design was made in (EDT-09)
   function inputs(p) { const o = {}; for (const k of Object.keys(p)) if (!NOT_INPUTS.includes(k)) o[k] = p[k]; return o; }
   const inputsHash = p => sha256(canonical(inputs(p)));
 
@@ -2480,7 +2480,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'db7bf840ce45';
+const BUILD = 'fade5b10e8e2';
 const F = HFE_FRAM, H = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
