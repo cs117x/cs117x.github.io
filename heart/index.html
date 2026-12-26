@@ -944,7 +944,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 1589008dcb8f</span></footer>
+  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build bfc011500176</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -3105,7 +3105,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_GCS;
                   picture on a display; unit / on: a fixture with on: 'x' stands on the one with unit: 'x' and moves with it;
                   desk: true (at a seat): part of the console, so it follows the desk's height and goes when the desk is another
      model.desk   { home, parts: [below the desk's top, the top and what stands on it] }: the console's parts, as modelled at the
-                  role home, drawn at every seat. roles[].pics: that seat's own pictures
+                  role home, drawn at every seat. roles[].pics: that seat's own pictures. roles[].parts: that seat's own console
+                  parts, modelled at the seat itself; roles[].ws: its own workstation, whose desk objects are drawn there
      model.params false: the model is one size, so changing the enclosure's sizes draws the simple shapes instead
      controlFaces { face: name }: the control faces rated for reach, where they are not a benchboard and a vertical board
      controls     [{ id, label, kind, bay, face, at: [x, y, z] }]: the points a hand touches, in the shell frame
@@ -3456,6 +3457,41 @@ const HFE_ENV = (() => {
      horseshoe, x towards the boards. */
   const ncrDir = a => [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)];
   const ncrAt = (yaw, fwd, right = 0) => { const [c, s] = ncrDir(yaw); return { x: Math.round((fwd * c - right * s) * 10) / 10, z: Math.round((fwd * s + right * c) * 10) / 10, yaw }; };
+  /* ---------------- submarine control room (generic, indicative; ENV-20) ----------------
+     Ship control: three seats at one unbroken wall of panels, planes, ship control and systems, with a return at the right-hand end,
+     equipment racks, a periscope and a chart table behind. Shell frame as above; pipeline/submarine reads the sizes from here. */
+  const SUB_LAMPS = [[1150, -1100], [1150, 250], [-950, -1250], [-1250, 1500], [350, 2550], [350, -2700]];
+  function subFixtures() {
+    const st = (k, o) => ({ k, stand: true, ...o });
+    const rack = (n, x, z, d, w) => ({ k: 'box', x, y: 920, z, d: w, h: 1840, w: d, mat: 'rack', part: 'rack-' + n, name: 'Equipment rack ' + n });
+    return [
+      { k: 'cyl', front: 2600, z: 600, y0: 0, y1: 2150, r: 260, mat: 'metal', unit: 'scope', part: 'periscope', name: 'Periscope' },
+      { k: 'cyl', front: 2600, z: 600, y0: 1250, y1: 1700, r: 330, mat: 'dark', on: 'scope', part: 'periscope-head', name: 'Periscope eyepiece' },
+      { k: 'box', x: 1460, y: 940, z: 1715, d: 340, h: 1880, w: 1120, mat: 'console', part: 'return', name: 'Systems panel return' },
+      { k: 'box', x: -1560, y: 475, z: -1350, d: 1300, h: 950, w: 800, mat: 'console', unit: 'chart', part: 'chart', name: 'Chart table' },
+      { ...disp(32, '16:9', { x: -1530, y: 956, z: -1350, yaw: 0, tilt: 90 }), on: 'chart', part: 'plot', pic: 'plot', name: 'Chart table display' },
+      rack(1, 1700, -1880, 700, 620), rack(2, 1700, -2510, 700, 620), rack(3, 1700, -3140, 700, 620), rack(4, 850, 3190, 560, 620), rack(5, 220, 3190, 560, 620),
+      // fixed: trunking over the panels, a duct over the walkway and the pipe runs under the deckhead
+      st('box', { x: 1950, y: 1980, z: -600, d: 5000, h: 160, w: 260, mat: 'dark' }), st('box', { x: -1750, y: 1960, z: 0, d: 6980, h: 200, w: 340, mat: 'metal' }),
+      ...[[-200, 40], [400, 40], [1000, 40]].map(([x, r]) => st('cyl', { axis: 'z', x, y: 2060, z: 0, len: 6980, r, mat: 'metal' }))
+    ];
+  }
+  const subDesk = () => ({
+    chair: 'operator', armrests: true, recline: 6,
+    deskSize: 'custom', deskWidth: 1000, deskDepth: 520, deskH: 720, deskT: 40, legroom: 400, deskStyle: 'console',
+    screens: { count: 2, layout: 'custom', bottom: 60, tilt: 10, list: [...[scr(19, '4:3', 430, 0, 0, 0), scr(15, '4:3', 470, 0, 0, 330, -8)].map(q => ({ ...q, mount: 'inset' })), scr(24, '16:10', 450, 0, 0, 0), scr(24, '16:10', 450, 0, 0, 0)] },
+    objects: [
+      { id: 'o1', type: 'keyboard', kb: 'tkl', x: 150, z: -40, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' },
+      { id: 'o2', type: 'tbThumb', x: 165, z: 280, yaw: 0, use: 'frequent' }
+    ],
+    hands: { L: 'o1', R: 'o2' }
+  });
+  // the planes seat works a yoke on a pillar at the desk's front edge
+  const subPlanes = () => ({ ...subDesk(), objects: [{ id: 'w', type: 'wheel', model: 'wheel-planes', x: 40, z: 0, base: 905, tilt: 20, use: 'frequent' }], hands: { L: 'w', R: 'w' } });
+  // each seat's length of the panel wall: a key panel at the back of the desk, the two display bays and the overhead panel
+  const subConsole = () => [{ k: 'prism', axis: 'z', a0: -500, a1: 500, desk: true, stand: true, mat: 'cockpit2', name: 'Panel wall',
+    pts: [[300, 720], [408, 750], [467, 1085], [497, 1095], [441, 1480], [306, 1850], [330, 1880], [600, 1880], [600, 720]] }];
+
   const NCR_BAYS = [['si', 'Safety injection and containment'], ['rcs', 'Reactor coolant'], ['rx', 'Reactor control'], ['sg', 'Steam generators and feedwater'], ['tg', 'Turbine and electrical']];
   function ncrFixtures() {
     const out = [], D = NCR.desk, B = NCR.back, X = r => r + B, t = Math.tan(D.yaw * Math.PI / 180);
@@ -3729,32 +3765,26 @@ const HFE_ENV = (() => {
     },
     {
       id: 'submarine-control', name: 'Submarine control room', family: 'Maritime: submarine', domain: 'submarine', status: 'preview',
-      summary: 'A cramped control room: operator consoles along the side, low deckhead with pipe runs, and the periscope well in the middle. For head clearance, reach in restricted headroom and console layout.',
-      blurb: 'Cramped consoles, low deckhead, periscope well',
-      roles: [{ id: 'c2', name: 'Console 2', z: 0 }, { id: 'c1', name: 'Console 1', z: -1000 }, { id: 'c3', name: 'Console 3', z: 1000 }],
+      summary: 'A cramped control room, modelled in detail: planes, ship control and systems seats side by side at one wall of panels, equipment racks at either end, and a periscope and chart table behind, under a low deckhead full of pipes. For reach to the panels, head clearance and passage behind the seats. A generic layout, not any class of boat.',
+      blurb: 'Three seats at a wall of panels, low deckhead, periscope',
+      roles: [{ id: 'c2', name: 'Ship control', z: 0, parts: ['ship-base', 'ship-top'] },
+        { id: 'c1', name: 'Planes', z: -1000, parts: ['planes-base', 'planes-top'], pics: ['depth', 'trim'], ws: subPlanes() },
+        { id: 'c3', name: 'Systems', z: 1000, parts: ['systems-base', 'systems-top'], pics: ['tanks', 'systems'] }],
       shell: { kind: 'box', internal: { length: 7000, width: 4200, height: 2150 }, frontGap: 80, door: { side: 'rear', z: -2900, width: 650, height: 1500 } },
       stations: 'mirror',
       params: Object.values(room('Compartment length', 'Compartment width', 'Deckhead height')),
-      ws: {
-        chair: 'operator', armrests: true, recline: 6,
-        deskSize: 'custom', deskWidth: 900, deskDepth: 520, deskH: 720, deskT: 40, legroom: 400, deskStyle: 'console',
-        screens: { count: 2, layout: 'custom', bottom: 60, tilt: 10, list: [scr(19, '4:3', 430, 0, 0, 0), scr(15, '4:3', 470, 0, 0, 330, -15), scr(24, '16:10', 450, 0, 0, 0), scr(24, '16:10', 450, 0, 0, 0)] },
-        objects: [
-          { id: 'o1', type: 'keyboard', kb: 'tkl', x: 150, z: 40, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' },
-          { id: 'o2', type: 'tbThumb', x: 170, z: 330, yaw: 0, use: 'frequent' }
-        ],
-        hands: { L: 'o1', R: 'o2' }
-      },
-      fixtures: [
-        // periscope well and the pipe runs under the deckhead
-        { k: 'cyl', front: 2600, z: 600, y0: 0, y1: 2150, r: 260, mat: 'metal' },
-        { k: 'cyl', front: 2600, z: 600, y0: 1250, y1: 1700, r: 330, mat: 'dark' },
-        ...[-200, 400, 1000].map(x => ({ k: 'cyl', axis: 'z', x, y: 2060, z: 0, len: 7000, r: 40, mat: 'metal' })),
-        { k: 'box', front: 300, y: 1850, z: 0, d: 600, h: 300, w: 6800, mat: 'rack' }
-      ],
+      ws: subDesk(),
+      fixtures: subFixtures(), roleFixtures: subConsole(),
+      model: { glb: 'submarineControl', shell: true, params: false, chair: 'operator', objects: { o1: 'keyboard', o2: 'trackball', w: 'yoke' }, pics: ['ship', 'trim'],
+        desk: { home: 'c2', parts: ['ship-base', 'ship-top'] },
+        surfaces: { leather: ['fabric', 140, 0.35], deck: ['fabric', 220, 0.5] },
+        light: { exposure: 1.1, backdrop: '#0e1210', sun: 1.2, sunColour: [1, 0.97, 0.9], sunDir: [-0.3, 1, 0.1], shade: 0.5,
+          // the deckhead lights the room was baked under (pipeline/submarine/build.py)
+          lamps: SUB_LAMPS.map(([x, z]) => ({ p: [x, 2030, z], to: [x + 1, 0, z], w: 170, h: 1150, c: [1, 0.97, 0.9], r: 26 })) } },
+      view: { from: [-1500, 1620, -1250], at: [430, 1000, 380] },
       checks: { now: ALL_NOW, planned: ['Head clearance to the deckhead and pipe runs, with and without a helmet', 'Passage width between consoles and the periscope well', 'Watertight door and hatch transit', 'Reach in restricted headroom when standing'] },
-      sources: ['Illustrative only: not any class of submarine', 'Def Stan 00-250 and MIL-STD-1472 for the planned clearance checks'],
-      reqs: ['ENV-07', 'ENV-08']
+      sources: ['Illustrative only: not any class of submarine; the general style follows public photographs', 'Def Stan 00-250 and MIL-STD-1472 for the planned clearance checks'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-19', 'ENV-20']
     },
     {
       id: 'fast-jet', name: 'Fast-jet cockpit', family: 'Air: fixed wing', domain: 'air', status: 'preview',
@@ -4346,7 +4376,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '1589008dcb8f';
+const BUILD = 'bfc011500176';
 const Q = HFE_HEART, SH = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
