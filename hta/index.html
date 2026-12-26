@@ -874,7 +874,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hta.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build ad901ed978cf</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hta.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build da239baa3c0e</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -2923,6 +2923,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_GCS;
                   (ENV-18) shell: true, it draws the walls too; chair and objects, which seat and which desk objects its live
                   parts stand for; pics, its example picture for each of ws.screens.list; surfaces, a surface texture for a
                   material of the model: [role in assets/look, tile in mm, strength]
+     A template can keep its own room drawn by a model and its consoles and racks movable (ENV-19, the ship's operations room):
+     fixtures     part: the model's part (a node part-<name>) that draws this fixture wherever it has been moved to; pic: the example
+                  picture on a display; unit / on: a fixture with on: 'x' stands on the one with unit: 'x' and moves with it;
+                  desk: true (at a seat): part of the console, so it follows the desk's height and goes when the desk is another
+     model.desk   { home, parts: [below the desk's top, the top and what stands on it] }: the console's parts, as modelled at the
+                  role home, drawn at every seat. roles[].pics: that seat's own pictures
+     model.params false: the model is one size, so changing the enclosure's sizes draws the simple shapes instead
      controlFaces { face: name }: the control faces rated for reach, where they are not a benchboard and a vertical board
      controls     [{ id, label, kind, bay, face, at: [x, y, z] }]: the points a hand touches, in the shell frame
      view         { from, at }: the camera when it is opened, in the role's frame
@@ -3236,6 +3243,34 @@ const HFE_ENV = (() => {
   const AFV_SLOTS = [slot('sight', 'Sight control panel', 'role', 406, 1290, 0, 220, 200, { panel: 'afv-sight' })];
   const LORRY_SLOTS = [slot('dash', 'Dashboard switch panel', 'role', 668, 900, -480, 320, 150, { tilt: 15, panel: 'lorry-dash' })];
   const SHIP_SLOTS = [-1, 1].map(s => slot(s < 0 ? 'cmd-l' : 'cmd-r', `Command position panel, ${s < 0 ? 'left' : 'right'}`, 'shell', 2600 - 3900 - 200, 904, s * 520, 482.6, 177.8, { standard: '19in', tilt: 80, panel: s < 0 ? 'rack-ics' : 'rack-alarm' }));
+
+  /* ---------------- ship's operations room (generic, indicative; ENV-19) ----------------
+     Shell frame: x towards the bulkhead the consoles stand against, z along the compartment. pipeline/ops_room reads the sizes from
+     here, so what is drawn is what is measured. */
+  const SHIP_LAMPS = [-1650, 250].flatMap(x => [-2700, 0, 2700].map(z => [x, z]));
+  function shipFixtures() {
+    const st = (k, o) => ({ k, stand: true, ...o });
+    const rack = (n, x) => ({ k: 'box', x, y: 975, z: -3605, d: 600, h: 1950, w: 750, mat: 'rack', part: 'rack-' + n, name: 'Equipment rack ' + n });
+    const locker = (n, x) => ({ k: 'box', x, y: 900, z: 3765, d: 900, h: 1800, w: 450, mat: 'rack', part: 'locker-' + n, name: 'Locker ' + n });
+    const wall = (n, z, pic) => ({ ...disp(46, '16:9', { front: 130, y: 1880, z, yaw: 0, tilt: -10 }), part: 'wall-' + n, pic, name: 'Bulkhead display ' + n });
+    return [
+      { k: 'box', front: 3900, y: 450, z: 0, d: 900, h: 900, w: 2200, mat: 'console', unit: 'command', part: 'command', name: 'Command table' },
+      ...SHIP_SLOTS.map(s => ({ ...slotFixture(s), on: 'command' })),
+      { ...disp(40, '16:9', { x: -1120, y: 906, z: 0, yaw: 0, tilt: 90 }), on: 'command', part: 'plot', pic: 'plot', name: 'Command table display' },
+      rack(1, 2250), rack(2, 1640), rack(3, 1030), locker(1, 2100), locker(2, 1190), wall(1, -1200, 'state'), wall(2, 1200, 'chart'),
+      // fixed: the ventilation trunk over the door side, a cable tray and a storm rail under the deckhead, pipes at the right-hand end
+      st('box', { x: -2425, y: 2115, z: 0, d: 350, h: 230, w: 7990, mat: 'metal' }), st('box', { x: -750, y: 2165, z: 0, d: 300, h: 70, w: 7990, mat: 'dark' }),
+      st('tube', { pts: [[620, 2060, -3000], [620, 2060, 3000]], r: 16, mat: 'metal' }),
+      ...[[2090, 45], [1980, 30]].map(([y, r]) => st('cyl', { axis: 'x', x: 0, y, z: 3930, len: 5190, r, mat: 'metal' }))
+    ];
+  }
+  // what stands on each console's desk: the housing its two large displays are set in, and the touch display's own case. The
+  // displays' faces stand 8 mm proud of it
+  function shipConsole() {
+    return [{ k: 'prism', axis: 'z', a0: -575, a1: 575, desk: true, stand: true, mat: 'cockpit2', name: 'Console housing',
+      pts: [[442, 720], [461, 745], [513, 1118], [563, 1128], [492, 1465], [512, 1492], [600, 1492], [600, 720]] },
+    { k: 'box', x: 281, y: 806, z: 372, d: 40, h: 200, w: 286, yaw: -30, tilt: -30, desk: true, stand: true, mat: 'cockpit2', name: 'Touch display case' }];
+  }
 
   /* ---------------- nuclear control room (generic, indicative; ENV-17) ----------------
      The main control room of a generic pressurised water reactor: two operators at straight desks mitred in the middle, inside a
@@ -3573,27 +3608,33 @@ const HFE_ENV = (() => {
     },
     {
       id: 'ship-ops-room', name: 'Ship’s operations room', family: 'Maritime: surface', domain: 'maritime', status: 'preview',
-      summary: 'A low, dim operations room with a line of multi-display consoles against the bulkhead and a command position behind. For display layout and passage behind the seats in a tight space.',
-      blurb: 'Multi-display consoles in a low, dim room',
-      roles: [{ id: 'c2', name: 'Console 2', z: -600 }, { id: 'c1', name: 'Console 1', z: -1800 }, { id: 'c3', name: 'Console 3', z: 600 }, { id: 'c4', name: 'Console 4', z: 1800 }],
+      summary: 'A low operations room, modelled in detail and shown under its white lighting: four multi-display consoles against the bulkhead, a command table with a chart display behind them, equipment racks and two large displays. The consoles, table, racks and lockers can be moved. For display layout and passage behind the seats in a tight space.',
+      blurb: 'Multi-display consoles in a low compartment',
+      roles: [{ id: 'c2', name: 'Console 2', z: -600 }, { id: 'c1', name: 'Console 1', z: -1800, pics: ['radar', 'tactical', 'keys'] }, { id: 'c3', name: 'Console 3', z: 600, pics: ['chart', 'radar', 'keys'] }, { id: 'c4', name: 'Console 4', z: 1800, pics: ['radar', 'state', 'keys'] }],
       shell: { kind: 'box', internal: { length: 8000, width: 5200, height: 2250 }, frontGap: 100, door: { side: 'rear', z: 3300, width: 750, height: 1800 } },
       stations: 'mirror',
       params: Object.values(room('Compartment length', 'Compartment width', 'Deckhead height')),
       ws: {
         chair: 'operator', armrests: true, recline: 6,
         deskSize: 'custom', deskWidth: 1150, deskDepth: 600, deskH: 720, legroom: 450, deskStyle: 'console',
-        screens: { count: 3, layout: 'custom', bottom: 60, tilt: 8, list: [scr(24, '16:10', 480, 0, 0, 0), scr(24, '16:10', 520, 0, 0, 355, -12), scr(12.1, '4:3', 260, 360, -30, -40, 30), scr(24, '16:10', 450, 0, 0, 0)] },
+        screens: { count: 3, layout: 'custom', bottom: 60, tilt: 8, list: [...[scr(24, '16:10', 480, 0, 0, 0), scr(24, '16:10', 520, 0, 0, 355, -12), scr(12.1, '4:3', 260, 360, -30, -40, 30)].map(q => ({ ...q, mount: 'inset' })), scr(24, '16:10', 450, 0, 0, 0)] },
         objects: [
           { id: 'o1', type: 'keyboard', kb: 'tkl', x: 150, z: 0, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' },
           { id: 'o2', type: 'tbThumb', x: 170, z: -300, yaw: 0, use: 'frequent' }
         ],
         hands: { L: 'o2', R: 'o1' }
       },
-      fixtures: [{ k: 'box', front: 3900, y: 450, z: 0, d: 900, h: 900, w: 2200, mat: 'console' }, ...SHIP_SLOTS.map(slotFixture)],
-      panelSlots: SHIP_SLOTS,
+      fixtures: shipFixtures(), roleFixtures: shipConsole(), panelSlots: SHIP_SLOTS,
+      model: { glb: 'shipOpsRoom', shell: true, params: false, chair: 'operator', objects: { o1: 'keyboard', o2: 'trackball' }, pics: ['tactical', 'chart', 'keys'],
+        desk: { home: 'c2', parts: ['console-base', 'console-top'] },
+        surfaces: { leather: ['fabric', 140, 0.35], deck: ['fabric', 260, 0.3] },
+        light: { exposure: 1.15, backdrop: '#12161a', sun: 1.3, sunColour: [0.95, 0.97, 1], sunDir: [-0.25, 1, 0.1], shade: 0.5,
+          // the deckhead lights the room was baked under (pipeline/ops_room/build.py)
+          lamps: SHIP_LAMPS.map(([x, z]) => ({ p: [x, 2240, z], to: [x + 1, 0, z], w: 150, h: 1200, c: [0.95, 0.97, 1], r: 28 })) } },
+      view: { from: [-2350, 1700, -1900], at: [420, 960, 350] },
       checks: { now: ALL_NOW, planned: ['Passage width behind occupied seats', 'Head clearance to deckhead fittings', 'Static deck inclination (ENV-10)', 'Display legibility in low lighting'] },
       sources: ['Illustrative only: not any class of ship', 'Def Stan 00-250 and BS EN ISO 11064 for the planned checks'],
-      reqs: ['ENV-07', 'ENV-08', 'ENV-10']
+      reqs: ['ENV-07', 'ENV-08', 'ENV-10', 'ENV-19']
     },
 
     // ---------------- vehicles and small craft (no desk: rugged laptops, vehicle displays, wheels) ----------------
@@ -3923,16 +3964,23 @@ const HFE_ENV = (() => {
   const get = id => BY[id] || null;
   const getPath = (o, p) => p.reduce((a, k) => (a == null ? a : a[k]), o);
   // a working copy of a template with the user's parameter values applied
-  function resolve(id, params, edits) {
+  const DESK_KEYS = ['deskStyle', 'deskWidth', 'deskDepth', 'deskT', 'legroom'];   // a desk with these is still the template's
+  // ws: the workstation as it is set, for the parts of a console that follow its desk (left out: as the template has it)
+  function resolve(id, params, edits, ws) {
     const e = structuredClone(BY[id] || BY[DEFAULT]);
     for (const p of e.params || []) {
       const v = params && params[p.key];
       if (v == null || !isFinite(v)) continue;
+      if (e.model && e.model.params === false && +v !== getPath(e, p.path)) delete e.model;   // drawn at one size only
       const parent = getPath(e, p.path.slice(0, -1)); if (parent) parent[p.path[p.path.length - 1]] = Math.min(p.max, Math.max(p.min, +v));
     }
     // every fitting by its place in the template: s<n> shared, r<n> at every seat
     for (const [list, pre] of [[e.fixtures, 's'], [e.roleFixtures, 'r']]) (list || []).forEach((f, i) => { f.key = pre + (i + 1); });
     if (edits) { e.edits = edits; applyEdits(e, edits); }
+    if (ws && (e.roleFixtures || []).some(f => f.desk)) {
+      const same = DESK_KEYS.every(k => ws[k] === undefined || e.ws[k] === undefined || ws[k] === e.ws[k]), up = (ws.deskH || e.ws.deskH) - e.ws.deskH;
+      e.roleFixtures = e.roleFixtures.filter(f => !f.desk || same).map(f => f.desk && up ? { ...f, place: compose({ y: up }, f.place || {}) } : f);
+    }
     return e;
   }
   /* ---------------- changes to an environment's fittings (EDT-08) ----------------
@@ -3959,7 +4007,7 @@ const HFE_ENV = (() => {
   // rigid moves in the floor plane and up: p after q
   const turned = (x, z, yaw) => { const c = Math.cos(R_(yaw || 0)), s = Math.sin(R_(yaw || 0)); return [x * c - z * s, x * s + z * c]; };
   const compose = (p, q) => { const [x, z] = turned(q.x || 0, q.z || 0, p.yaw); return { x: (p.x || 0) + x, y: (p.y || 0) + (q.y || 0), z: (p.z || 0) + z, yaw: (p.yaw || 0) + (q.yaw || 0) }; };
-  const fixSig = f => { const { key, mat, deco, stand, only, not, name, ...g } = f, t = JSON.stringify(g); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+  const fixSig = f => { const { key, mat, deco, stand, only, not, name, part, pic, unit, on, desk, ...g } = f, t = JSON.stringify(g); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
   // the point of a fitting its place is given by, in its own frame: a display's middle, otherwise the middle of its underside
   function pivot(f, front) {
     const x = f.front != null ? front - f.front : f.x || 0; if (f.k === 'disp') return [x, f.y, f.z || 0];
@@ -3973,9 +4021,11 @@ const HFE_ENV = (() => {
     const copies = (ed.added || []).map(a => ({ a, f: a.of && by.get(a.of) ? structuredClone(by.get(a.of)) : null }));
     for (const [k, m] of Object.entries(ed.moved || {})) { const f = by.get(k); if (f && sigs.get(k) === m.sig) { f.place = compose(m, f.place || {}); f.moved = true; } }
     for (const [k, sig] of Object.entries(ed.gone || {})) { const f = by.get(k); if (f && sigs.get(k) === sig) f.gone = true; }
+    // what stands on a fitting goes with it: after its own move, and away with it
+    for (const h of all) if (h.unit) for (const f of all) if (f.on === h.unit) { if (h.moved) { f.host = ed.moved[h.key]; f.place = compose(f.host, f.place || {}); } if (h.gone) f.gone = true; }
     for (const { a, f } of copies) {
       const put = { x: a.x, y: a.y, z: a.z, yaw: a.yaw }, own = { key: a.id, added: a.id, name: a.name || '' };
-      if (f) { delete f.slot; delete f.only; delete f.not; delete f.stand; const role = a.of[0] === 'r', list = role ? e.roleFixtures : e.fixtures; list.push({ ...f, ...own, place: compose(put, f.place || {}) }); continue; }
+      if (f) { delete f.slot; delete f.unit; delete f.on; delete f.only; delete f.not; delete f.stand; const role = a.of[0] === 'r', list = role ? e.roleFixtures : e.fixtures; list.push({ ...f, ...own, place: compose(put, f.place || {}) }); continue; }
       const L = FITTINGS[a.type]; if (!L) continue; e.fixtures = e.fixtures || []; for (const q of L.make({ aspect: L.aspect, ...L.dims, ...a })) e.fixtures.push({ ...q, ...own, place: put });
     }
   }
@@ -4021,7 +4071,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -4119,7 +4169,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'ad901ed978cf';
+const BUILD = 'da239baa3c0e';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
