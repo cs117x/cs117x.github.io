@@ -656,7 +656,7 @@ const HFE_PROJECT_UI = (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
   const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
-    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
+    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
 #hfe-prj{display:inline-flex;align-items:center;gap:5px;max-width:230px;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -949,7 +949,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build b94f31f44b69</span></footer>
+  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 3133cbc1c450</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -1623,7 +1623,7 @@ const HFE_ENV = (() => {
      with its windscreen and aft bows and mirrors. It is an original, generic design: the proportions follow public
      guidance on aircrew station geometry (MIL-STD-1333, MIL-STD-1472) and public photographs of the type in general,
      and copy no particular aircraft. Lengths in mm in the role frame (the panel's near face at x = 0, the floor at y = 0,
-     +z to the pilot's right). The displays themselves are the workstation's screens (ws.screens), so the HMI Builder's
+     +z to the pilot's right). The displays themselves are the workstation's screens (ws.screens), so Interface Studio's
      screens show on them; the ejection seat and rudder pedals follow the seat and feet (ejectionSeat, pedals below).
      Extra fixture kinds used here (drawn by object(), solid unless deco):
        { k: 'prism', axis: 'x' | 'y' | 'z', pts: [[u, v], ...], a0, a1 }  a polygon extruded along axis from a0 to a1;
@@ -2219,7 +2219,7 @@ const HFE_ENV = (() => {
         chair: 'ejection', armrests: false, recline: 17, seatH: 380, seatMin: 300, seatMax: 450, seatDepth: 420, seatWidth: 460, seatGap: 330, footFwd: 34, footrest: 0, pedals: true,
         deskSize: 'custom', deskWidth: 900, deskDepth: 260, deskH: 900, deskT: 230, legroom: 300, deskStyle: 'panel',
         // two multifunction displays in the panel and the head-up display's combiner on the glareshield (screen 3); the
-        // HMI Builder's flight presets show on them (core/hmi.js)
+        // Interface Studio's flight presets show on them (core/hmi.js)
         screens: { count: 3, layout: 'custom', bottom: -180, tilt: 10, list: [
           { ...scr(8.4, '4:3', -14, -200, 0, 0), bezel: 'mfd' }, { ...scr(8.4, '4:3', -14, 200, 0, 0), bezel: 'mfd' },
           { ...scr(6, '4:3', 60, 0, 0, 312, -20), bezel: 'hud' }, scr(24, '16:10', 450, 0, 0, 0)] },
@@ -3562,7 +3562,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'b94f31f44b69', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
+const BUILD = '3133cbc1c450', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
 const K = HFE_LINKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

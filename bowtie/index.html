@@ -631,7 +631,7 @@ const HFE_PROJECT_UI = (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
   const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
-    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'HMI Builder', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
+    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
 #hfe-prj{display:inline-flex;align-items:center;gap:5px;max-width:230px;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -918,7 +918,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.bowtie.json</span><span id="sb-p"></span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build e8cd855651aa</span></footer>
+  <footer class="status"><span id="sb-file">untitled.bowtie.json</span><span id="sb-p"></span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build d2d249db4ed6</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -2167,7 +2167,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
 
   /* ---------------- example: an RPAS ground control station, responding to a lost datalink ----------------
      A generic task, made up for the example from public descriptions of remotely piloted aircraft operation; its ratings
-     are illustrative, not data. Its links point at the HMI Builder's example screen and the GCS environment. */
+     are illustrative, not data. Its links point at Interface Studio's example screen and the GCS environment. */
   function example() {
     const ws = node => ({ env: 'gcs-container', role: 'pilot', node });
     const E = (mode, description, consequence, recovery, p, critical, remedies) => ({ mode, description, consequence, recovery, p, critical, remedies: remedies.map(([category, text]) => ({ category, text })) });
@@ -2783,7 +2783,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
       sparh: { kind: 'A', a: { stress: 'high', procedures: 'poor' }, d: {}, why: 'An action against a known route; stress high, procedures poor (no checklist).' } });
     q(by('t6', 'C1'), { gtt: 'D', gttWhy: 'A simple check that is easily skipped under time pressure.', epcs: [{ n: 2, apoa: 0.2, why: 'Several tasks compete in the first minute.' }] });
     q(by('t7', 'S2'), { gtt: 'E', gttWhy: 'Selecting a link is routine and quick.',
-      epcs: [{ n: 13, apoa: 0.4, why: 'Both toggles look the same and the display does not confirm which link was chosen.', evidence: { text: 'HMI Builder: link screen, toggles t1 and t2 adjacent and the same size.', ws: ws('ws.scr.3') } }] });
+      epcs: [{ n: 13, apoa: 0.4, why: 'Both toggles look the same and the display does not confirm which link was chosen.', evidence: { text: 'Interface Studio: link screen, toggles t1 and t2 adjacent and the same size.', ws: ws('ws.scr.3') } }] });
     q(by('t10', 'I3'), { gtt: 'E', gttWhy: 'A practised radio call.',
       epcs: [{ n: 16, apoa: 0.6, why: 'No scripted report card at the position.' }, { n: 29, apoa: 0.5, why: 'A lost aircraft is a stressful event.' }] });
     q(by('t16', 'A2'), { gtt: 'F', gttWhy: 'Shifting the aircraft back to its mission route, following procedures, with some checking.',
@@ -3769,7 +3769,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'e8cd855651aa';
+const BUILD = 'd2d249db4ed6';
 const B = HFE_BOWTIE, HT = HFE_HTA, HQ = HFE_HEART;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
