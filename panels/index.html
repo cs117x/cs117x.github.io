@@ -793,7 +793,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-s" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build cad0b708e69c</span></footer>
+  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build abd29c94a27a</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -4780,6 +4780,82 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-32']
     };
   }
+  /* ---------------- ambulance saloon (a UK van conversion of 2020; generic, indicative; ENV-33) ----------------
+     The patient compartment of a UK emergency ambulance, a van conversion of 2020, laid out after the operator's published
+     drawings and user manual: the bulkhead with its cupboard, defibrillator and rear-facing seat forward, two swivel seats on
+     the nearside, the stretcher locked to the floor right of the middle, and lockers down the offside. x = 0 is the bulkhead and
+     the shell runs back from it (the vehicle's front is +x, its offside +z). pipeline/ambulance builds its model from these numbers. */
+  const AM = {
+    half: 887, length: 3581, height: 2118, bend: 1700, top: 770,                       // half the width; the walls lean in above the bend, to this at the roof
+    cupboard: { z: [-887, -67], depth: 520, top: 1000 }, box: { z: [-67, 617], depth: 520, top: 351 },
+    lockers: { z: 617, counter: 768, deep: [-1400, -2457], mid: [-2457, -3010], tall: [-3010, -3564], high: 1530 }, cantrail: { z: 505, y: [1590, 1925], x: [-10, -3564] },
+    rear: { x: [-2536, -3476], z: -457, over: [-1450, -2505], oy: [1600, 2060], oz: -580 },
+    window: { L: [-1432, -2238, 936, 1400], R: [-1412, -2263, 927, 1404] }, door: [-40, -1215, 1674],
+    seats: { x: [-1262, -2107], z: -657, half: 265, turned: -400 }, airway: { x: -530, z: 290 },
+    cot: { x: [-900, -2830], z: 252, half: 290, top: 540, chest: 770 }, chestX: -1390, mouth: [-1138, 800], ramp: [-2977, 830]
+  };
+  function ambulanceSolids() {
+    const S = AM, W = S.half, H = S.height, L = -S.length, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: Math.abs(x1 - x0), h: y1 - y0, w: Math.abs(z1 - z0), ...o }, mat);
+    for (const s of [-1, 1]) {
+      st({ k: 'plate', axis: 'z', at: s * W, face: -s, pts: [[L, 0], [0, 0], [0, H], [L, H]] });
+      st({ k: 'prism', axis: 'x', pts: [[s * W, S.bend], [s * W, H], [s * S.top, H]], a0: L, a1: 0 });
+    }
+    st({ k: 'plate', axis: 'x', at: 0, face: -1, pts: [[-W, 0], [W, 0], [W, H], [-W, H]] }); st({ k: 'plate', axis: 'x', at: L, face: 1, pts: [[-W, 0], [W, 0], [W, H], [-W, H]] });
+    bx(L, 0, H, H + 30, -W, W, 'glass');
+    // forward: the cupboard on the nearside, the battery box and the back of the rear-facing seat
+    bx(-S.cupboard.depth, 0, 0, S.cupboard.top, ...S.cupboard.z, 'rack'); bx(-S.box.depth, 0, 0, S.box.top, ...S.box.z, 'rack');
+    // offside: the counter, the lockers over the wheel, the tall gas locker, and the lockers under the roof
+    const K = S.lockers, C = S.cantrail, R = S.rear;
+    bx(K.deep[1], 0, 0, K.counter, K.z, W, 'rack'); bx(K.tall[1], K.mid[0], 0, K.high, K.z, W, 'rack'); bx(C.x[1], C.x[0], ...C.y, C.z, W, 'rack');
+    // nearside: the full-height lockers at the back, the lockers over the window
+    bx(R.x[1], R.x[0], 0, 2060, -W, R.z, 'rack'); bx(R.over[1], R.over[0], ...R.oy, -W, R.oz, 'rack');
+    return out;
+  }
+  function ambulance() {
+    const S = AM, C = S.cot, off = { solver: 'body', chair: 'crew', armrests: false, seatH: 440, seatMin: 420, seatMax: 460, seatDepth: 440, seatWidth: 470, seatGap: 0, recline: 5, footFwd: 5, headH: 760, legroom: 0, deskStyle: 'none', deskH: C.chest, deskWidth: 1200, deskDepth: 100, deskT: 30, objects: [] };
+    const mon = { x: -300, y: 1210, z: -455, size: 8.4 }, clock = { x: -2446, y: 1290, z: 762, size: 5.7 };
+    // two things to look at: what the hands are on, held as a small target lying on the patient, and a display fixed in the vehicle
+    const look = (at, y, q) => ({ count: 2, layout: 'custom', dist: at[0], bottom: 0, tilt: 60, list: [{ ...scr(7, '4:3', at[0], at[1], 0, y - 27 - C.chest, 60), mount: 'model' }, { ...q, mount: 'model' }] });
+    // a screen fixed in the vehicle, as someone at (x, z) facing the offside sees it
+    const seen = (q, x, z, tilt) => scr(q.size, '4:3', q.z - z, x - q.x, 90, Math.round(q.y - disp(q.size, '4:3', {}).h / 2 * Math.cos(tilt * Math.PI / 180) - C.chest), tilt);
+    const [mx, my] = S.mouth, sx = S.seats.x[0], cz = C.z - C.half + 60, lamps = [-450, -1300, -2150, -3000].flatMap(x => [[x, -330], [x, 330]]);
+    return {
+      id: 'ambulance', name: 'Ambulance saloon (UK van conversion, 2020)', family: 'Medical: ambulance', domain: 'medical', status: 'preview',
+      summary: 'The patient compartment of a UK emergency ambulance, a van conversion of 2020, modelled in detail with a patient on the stretcher: a clinician in the swivel seat turned to the patient, another in the rear-facing seat at the head, and a third standing at the stretcher giving chest compressions. The main sizes follow the dimensioned drawings the ambulance service published for its converter; the rest is read by eye.',
+      blurb: 'Care at the side, at the head and standing over the patient',
+      roles: [{ id: 'attendant', name: 'Clinician in the swivel seat, turned to the patient', seat: 'side', bay: 0, z: 0, at: { x: sx, z: S.seats.turned, yaw: 90 }, eye: 1200 },
+        { id: 'airway', name: 'Clinician in the rear-facing seat, at the patient’s head', seat: 'head', bay: 1, z: 0, at: { x: S.airway.x, z: S.airway.z, yaw: 180 }, eye: 1200,
+          ws: { ...off, screens: look([S.airway.x - mx, S.airway.z - C.z], my + 40, scr(clock.size, '16:9', S.airway.x - clock.x, S.airway.z - clock.z, 0, Math.round(clock.y - disp(clock.size, '16:9', {}).h / 2 - C.chest), 0)), hands: { L: 'ctl:mask', R: 'ctl:bag' } } },
+        { id: 'compressions', name: 'Clinician giving chest compressions (standing)', seat: 'cpr', bay: 2, z: 0, at: { x: S.chestX, z: cz, yaw: 90 }, eye: 1500, deskLabel: 'Height of the patient’s chest',
+          ws: { ...off, stance: 'standing', screens: look([C.z - cz, 0], C.chest + 30, seen(mon, S.chestX, cz, 10)), objects: [{ id: 'p1', type: 'mouse', model: 'mouse-basic', x: C.z - cz, z: -12, yaw: 30, base: C.chest - 32, use: 'frequent' }, { id: 'p2', type: 'mouse', model: 'mouse-basic', x: C.z - cz - 8, z: 12, yaw: -30, base: C.chest + 10, use: 'frequent' }], hands: { L: 'p2', R: 'p1' } } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.half, width: S.length, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: { ...off, screens: look([60 - S.seats.turned, 160], 690, seen(mon, sx, S.seats.turned, 10)), hands: { L: 'ctl:cuff', R: 'ctl:cannula' } },
+      controls: [
+        { id: 'cuff', label: 'Blood pressure cuff on the patient’s arm', kind: 'handle', bay: 0, face: 'patient', at: [-1400, 700, 45] }, { id: 'cannula', label: 'Cannula in the patient’s forearm', kind: 'handle', bay: 0, face: 'patient', at: [-1660, 690, 34] },
+        { id: 'monitor', label: 'Defibrillator keys', kind: 'pushbutton', bay: 0, face: 'equipment', at: [mon.x - 6, mon.y - 95, mon.z] }, { id: 'oxygen-near', label: 'Oxygen outlet, nearside', kind: 'knob', bay: 0, face: 'equipment', at: [-1395, 1560, -800] },
+        { id: 'panel-near', label: 'Attendant’s panel, nearside', kind: 'pushbutton', bay: 0, face: 'panels', at: [-1745, 605, -882] }, { id: 'drawer', label: 'Drawer across the patient', kind: 'handle', bay: 0, face: 'lockers', at: [-1560, 640, 606] },
+        { id: 'mask', label: 'Face mask', kind: 'handle', bay: 1, face: 'patient', at: [mx, my + 30, C.z + 40] }, { id: 'bag', label: 'Ventilation bag', kind: 'handle', bay: 1, face: 'patient', at: [mx + 135, my + 100, C.z - 50] },
+        { id: 'panel-off', label: 'Attendant’s panel, offside', kind: 'pushbutton', bay: 1, face: 'panels', at: [-470, 805, 612] }, { id: 'suction', label: 'Suction unit handle', kind: 'handle', bay: 1, face: 'equipment', at: [-895, 1275, 790] }, { id: 'oxygen-off', label: 'Oxygen outlet, offside', kind: 'knob', bay: 1, face: 'equipment', at: [-1195, 1420, 850] },
+        { id: 'sternum', label: 'Middle of the patient’s chest', kind: 'handle', bay: 2, face: 'patient', at: [S.chestX, C.chest + 45, C.z] }, { id: 'cantrail', label: 'Catch of the locker over the patient', kind: 'handle', bay: 2, face: 'lockers', at: [-1390, 1640, S.cantrail.z - 8] }],
+      controlFaces: { patient: 'The patient', equipment: 'Monitor, suction and oxygen', panels: 'Attendant’s panels', lockers: 'Lockers and drawers' },
+      fixtures: [...ambulanceSolids(),
+        { k: 'box', x: (C.x[0] + C.x[1]) / 2, y: 485, z: C.z, d: C.x[0] - C.x[1], h: 110, w: 2 * C.half, mat: 'metal', part: 'cot', name: 'Stretcher and patient' },
+        { k: 'box', x: -1720, y: 640, z: C.z, d: 1540, h: 200, w: 420, mat: 'console', stand: true },
+        { k: 'box', x: -165, y: 1165, z: mon.z, d: 230, h: 310, w: 330, mat: 'dark', part: 'defib', name: 'Defibrillator and monitor' },
+        { k: 'box', x: S.seats.x[1] - 200, y: 840, z: S.seats.z, d: 130, h: 760, w: 2 * S.seats.half - 60, mat: 'console', part: 'seat2', name: 'Second swivel seat' },
+        { k: 'box', x: S.seats.x[1] + 20, y: 400, z: S.seats.z, d: 460, h: 100, w: 2 * S.seats.half - 60, mat: 'console', stand: true }],
+      // drawn by a model built and lit in Blender (pipeline/ambulance)
+      model: { glb: 'ambulance', shell: true, params: false, chair: 'crew', objects: { p1: 'puck', p2: 'none' }, pics: [],
+        surfaces: { floor: ['floor', 700, 0.2], blanket: ['fabric', 90, 0.6], sheet: ['fabric', 120, 0.4] },
+        light: { exposure: 0.95, backdrop: '#c3cace', outside: 1.2, sun: 0.7, sunColour: [1, 0.99, 0.97], sunDir: [-0.1, 1, -0.2], shade: 0.5, lamps: lamps.map(([x, z]) => ({ p: [x, 2100, z], to: [x + 1, 0, z], w: 300, h: 110, c: [1, 0.99, 0.97], r: 16 })) } },
+      view: { from: [-3480, 1720, -330], at: [-900, 850, 40] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Working belted in: what each seat reaches with the harness done up', 'Footing and grab rails while the vehicle brakes and corners (ENV-10)', 'Force and endurance of chest compressions from a low stretcher (LFT)', 'Loading the stretcher by the ramp and winch (LFT)', 'Head clearance under the lockers over the patient'] },
+      sources: ['Saloon 3581 mm long and 2118 mm high, cupboards, seats, stretcher locks and windows: dimensioned drawings of a UK ambulance service’s 2020 van conversion, published by the service', 'Look and equipment places: the same conversion’s published user manual (2021); labels and display pages our own', 'Sizes the drawings do not give are read from them by eye; the patient, the stretcher and the defibrillator are generic', 'The place of the person giving compressions, beside the stretcher, is ours'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-17', 'ENV-33']
+    };
+  }
   /* ---------------- search and rescue helicopter cabin (S-92 class; generic, indicative; ENV-28) ----------------
      The cabin of a medium rescue helicopter in the hover with its door open, laid out after public photographs and plan
      views of S-92 rescue cabins: the search console and its seat forward on the left, the winch operator's seat behind the
@@ -5222,6 +5298,7 @@ const HFE_ENV = (() => {
     raidingCraft(),
     landingCraft(),
     rescueCabin(),
+    ambulance(),
     operatingTheatre(),
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
@@ -5493,7 +5570,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, AM, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -5829,7 +5906,7 @@ const HFE_EVIDENCE = (() => {
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
 HFE_PROJECT_UI.init({ tool: 'panel', name: 'Panel Builder' });   // the shared project's button (core/project.js, apps/common/project_ui.js)
-const BUILD = 'cad0b708e69c';
+const BUILD = 'abd29c94a27a';
 const P = HFE_PANEL;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
