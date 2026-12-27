@@ -751,7 +751,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build 7bfcedb7ebaf</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build 3e220d72e54f</span></footer>
 </div>
 
 <div id="show" hidden role="dialog" aria-modal="true" aria-label="Present">
@@ -4731,6 +4731,69 @@ const HFE_ENV = (() => {
   const LORRY_SLOTS = [slot('dash', 'Dashboard switch panel', 'role', 668, 900, -480, 320, 150, { tilt: 15, panel: 'lorry-dash' })];
   const SHIP_SLOTS = [-1, 1].map(s => slot(s < 0 ? 'cmd-l' : 'cmd-r', `Command position panel, ${s < 0 ? 'left' : 'right'}`, 'shell', 2600 - 3900 - 200, 904, s * 520, 482.6, 177.8, { standard: '19in', tilt: 80, panel: s < 0 ? 'rack-ics' : 'rack-alarm' }));
 
+  /* ---------------- raiding craft helm (generic, indicative; ENV-30) ----------------
+     An open boat of about 9 m with its console aft, as in the maker's public plan and side view of the offshore raiding craft: two jockey
+     seats at one console, the wheel to port, the engine levers between the seats, eight troop seats and a low shelter ahead, and a mast on
+     the pedestal behind. Lengths are in the coxswain's frame (x forward from the seat's front edge); at() puts them in the boat's. */
+  const RC = { seat: -3000, side: 330, face: [[300, 940], [540, 1220]], hood: [[580, 1280], [740, 1280]], front: 670, foot: 420, half: 760,
+    troops: [[1320, -560], [1930, -560], [2540, -560], [1320, 560], [1930, 560], [2540, 560], [1660, 0], [2270, 0]], tube: 1240, tubeR: 210, tubeY: 310, rail: 620, deck: [-1070, 7600] };
+  // half the boat's width, to the middle of its fender, at x
+  const rcHalf = x => (x <= 3000 ? RC.tube : RC.tube * Math.sqrt(Math.max(0, 1 - ((x - 3000) / 4750) ** 2)));
+  function raidingSolids() {
+    const X = x => x + RC.seat, P = p => p.map(([x, y]) => [X(x), y]), out = [
+      // the console: its raked face, hood and front, and the cupboard below it
+      { k: 'prism', axis: 'z', a0: -RC.half, a1: RC.half, pts: P([[RC.foot, 900], [280, 900], ...RC.face, ...RC.hood, [RC.front, 900]]), mat: 'console' },
+      { k: 'box', x: X((RC.foot + RC.front) / 2), y: 450, z: 0, d: RC.front - RC.foot, h: 900, w: 2 * RC.half, mat: 'console' },
+      // the shelf the engine levers stand on, between the seats
+      { k: 'box', x: X(255), y: 880, z: 0, d: 200, h: 100, w: 190, mat: 'console' },
+      { k: 'cyl', x: X(660), z: -RC.side, y0: 1280, y1: 1350, r: 62, mat: 'dark' },
+      // the pedestal behind the seats, its mast and the bar across the top
+      { k: 'box', x: X(-790), y: 500, z: 0, d: 420, h: 1000, w: 1500, mat: 'console' },
+      { k: 'box', x: X(-880), y: 1450, z: -330, d: 160, h: 900, w: 60, mat: 'metal', tilt: 8 }, { k: 'box', x: X(-880), y: 1450, z: 330, d: 160, h: 900, w: 60, mat: 'metal', tilt: 8 }, { k: 'box', x: X(-950), y: 1920, z: 0, d: 160, h: 60, w: 1150, mat: 'metal' },
+      // the low shelter ahead of the troop seats
+      { k: 'prism', axis: 'z', a0: -800, a1: 800, pts: P([[2950, 0], [4550, 0], [4550, 640], [3800, 1120], [2950, 1120]]), mat: 'console' }
+    ];
+    // the second crew seat and the troops' seats, each with a low back
+    for (const [x, z] of [[0, RC.side], ...RC.troops]) out.push({ k: 'box', x: X(x - 210), y: 360, z, d: 420, h: 720, w: 300, mat: 'console' }, { k: 'box', x: X(x - 500), y: 1000, z, d: 70, h: 460, w: 280, mat: 'console' });
+    // the sides and the fender round them, in straight lengths
+    for (const s of [-1, 1]) for (let x = RC.deck[0], n; x < RC.deck[1] - 1; x = n) {
+      n = x < 2900 ? 3000 : Math.min(x + 900, RC.deck[1]); const a = rcHalf(x), b = rcHalf(n), q = [(x + n) / 2, (a + b) / 2], yaw = -s * Math.atan2(b - a, n - x) * 180 / Math.PI;
+      out.push({ k: 'box', x: X(q[0]), y: RC.rail / 2, z: s * (q[1] - RC.tubeR), d: Math.hypot(n - x, b - a), h: RC.rail, w: 30, yaw, mat: 'console' }, { k: 'tube', pts: [[X(x), RC.tubeY, s * a], [X(n), RC.tubeY, s * b]], r: RC.tubeR, mat: 'dark' });
+    }
+    return out.map(f => ({ ...f, stand: true }));
+  }
+  function raidingCraft() {
+    // a display centred at height y on the console's face
+    const [[x0, y0], [x1, y1]] = RC.face, tilt = 40.6, deskH = 930, on = (size, z, y) => { const h = size * 25.4 * 0.6; return { ...scr(size, '4:3', Math.round(x0 + (y - y0) * (x1 - x0) / (y1 - y0) - 11), z, 0, Math.round(y + 9.5 - h / 2 * Math.cos(tilt * Math.PI / 180) - deskH), tilt), mount: 'flush' }; };
+    return {
+      id: 'raiding-craft-helm', name: 'Raiding craft helm (fast open boat)', family: 'Maritime: small craft', domain: 'maritime', status: 'preview',
+      summary: 'The coxswain at the helm of an open raiding craft of about 9 m under way, modelled in detail: a jockey seat to port of an aft console shared with a second crew member, the wheel, the engine levers between the seats, a chart plotter and an engine page set in the console, and the troops’ seats ahead. For reach to the controls, display placement and the view over the console; ship motion and shock are planned.',
+      blurb: 'Jockey seat at an open fast-boat helm',
+      roles: [{ id: 'cox', name: 'Coxswain', z: -RC.side }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2900, width: 9400, height: 1500 }, frontGap: 7000 },
+      params: [],
+      ws: {
+        chair: 'jockey', armrests: false, seatH: 720, footrest: 280, seatMin: 600, seatMax: 850, seatDepth: 420, seatWidth: 300, recline: 2, footFwd: 8,
+        deskStyle: 'none', deskSize: 'custom', deskWidth: 700, deskDepth: 700, deskH, deskT: 40, legroom: 420,
+        screens: { count: 2, layout: 'custom', bottom: 0, tilt, list: [on(12.1, 190, 1085), on(8.4, -300, 1090)] },
+        objects: [
+          { id: 'w', type: 'wheel', model: 'wheel-helm', x: 235, z: 0, base: 1085, tilt: 41, use: 'frequent' },
+          { id: 't', type: 'throttle', model: 'throttle-generic', x: 240, z: RC.side, yaw: 0, base: deskH, use: 'frequent' }
+        ],
+        hands: { L: 'w', R: 't' }
+      },
+      fixtures: raidingSolids(),
+      // drawn by a model built and lit in Blender (pipeline/raiding_craft), under a grey sky
+      model: { glb: 'raidingCraft', shell: true, params: false, chair: 'jockey', objects: { w: 'wheel', t: 'levers' }, pics: ['chart', 'engines'],
+        surfaces: { seatF: ['fabric', 120, 0.5], tube: ['fabric', 60, 0.3], deck: ['floor', 300, 0.8] },
+        light: { exposure: 1.0, backdrop: '#b4bdc4', outside: 2.1, sun: 0.9, sunColour: [1, 0.99, 0.97], sunDir: [0.35, 1, -0.45], shade: 0.6, lamps: [] } },
+      view: { from: [-1750, 1950, -1050], at: [500, 950, 200] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Shock and slamming at speed: posture on the jockey seat, knee flexion and grab handle reach (ENV-10)', 'Sightline over the bow at planing trim', 'Display legibility in sunlight and spray', 'Standing (sit-stand) helm posture'] },
+      sources: ['Offshore raiding craft class, about 9.1 m long and 2.9 m wide, two crew (Holyhead Marine data sheet, public)', 'Arrangement of the console, seats, levers and mast read by eye from the maker’s public plan and side views of the aft console boat and Crown copyright photographs; heights above the deck are indicative, and no craft is copied', 'Def Stan 00-250 and MIL-STD-1472 for the planned checks'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-10', 'ENV-14', 'ENV-30']
+    };
+  }
+
   /* ---------------- airborne mission crew cabin (generic, indicative; ENV-22) ----------------
      Mission consoles along both sides of a narrow-body cabin, each with one large display set in a light panel, a shelf with the keyboard and
      trackball, and a communications panel beside it, under a rounded stowage and duct fairing. The general style follows public
@@ -5428,45 +5491,7 @@ const HFE_ENV = (() => {
       sources: ['Two-person medium-calibre turret layout after public imagery of infantry fighting vehicles; not any vehicle', 'Turret ring diameters of about 1.8 to 2.0 m for such turrets (public manufacturer brochures); all internal dimensions indicative', 'MIL-STD-1472 and Def Stan 00-250 for the planned checks'],
       reqs: ['ENV-07', 'ENV-08', 'ENV-14', 'ENV-26']
     },
-    {
-      id: 'raiding-craft-helm', name: 'Fast boat helm (raiding craft class)', family: 'Maritime: small craft', domain: 'maritime', status: 'preview',
-      summary: 'The coxswain on a jockey seat at the helm console of an open fast boat of about 9 m, as in rigid raiding craft: helm wheel, throttle, a chart plotter set in the console and a windscreen, with a second jockey seat beside. For reach to the controls and display placement; ship motion and shock are planned.',
-      blurb: 'Jockey seat at an open fast-boat helm',
-      roles: [{ id: 'cox', name: 'Coxswain', z: -330 }],
-      // open boat: the walls are the tubes and fairings, about 650 mm above the deck; no deckhead
-      shell: { kind: 'box', internal: { length: 2300, width: 5000, height: 650 }, ceiling: false, frontGap: 2300 },
-      params: [
-        { key: 'length', label: 'Beam inside the tubes', path: ['shell', 'internal', 'length'], min: 1500, max: 4000, step: 10 },
-        { key: 'width', label: 'Deck length shown', path: ['shell', 'internal', 'width'], min: 3000, max: 12000, step: 10 },
-        { key: 'height', label: 'Tube and fairing height above the deck', path: ['shell', 'internal', 'height'], min: 300, max: 1200, step: 10 }
-      ],
-      ws: {
-        chair: 'jockey', armrests: false, seatH: 720, footrest: 280, seatMin: 600, seatMax: 850, seatDepth: 420, seatWidth: 300, recline: 2, footFwd: 8,
-        deskStyle: 'console', deskSize: 'custom', deskWidth: 700, deskDepth: 700, deskH: 1000, deskT: 40, legroom: 420,
-        screens: { count: 1, layout: 'custom', bottom: 0, tilt: 35, list: [{ ...scr(12.1, '4:3', 600, 0, 0, 200, 25), mount: 'flush' }] },
-        objects: [
-          { id: 'w', type: 'wheel', model: 'wheel-helm', x: 260, z: -40, base: 1080, tilt: 35, use: 'frequent' },
-          { id: 't', type: 'throttle', model: 'throttle-generic', x: 220, z: 260, yaw: 0, use: 'frequent' }
-        ],
-        hands: { L: 'w', R: 't' }
-      },
-      roleFixtures: [
-        // the plotter's pod, windscreen, compass and grab rail on the console
-        { k: 'box', x: 610, y: 1100, z: 0, d: 120, h: 200, w: 300, mat: 'console' },
-        { k: 'box', x: 740, y: 1250, z: 0, d: 12, h: 480, w: 760, mat: 'glass', tilt: 25 },
-        { k: 'cyl', x: 470, z: -250, y0: 1000, y1: 1070, r: 65, mat: 'dark' },
-        { k: 'cyl', axis: 'z', x: 660, y: 1060, z: 0, len: 700, r: 16, mat: 'metal' }
-      ],
-      fixtures: [
-        // the second jockey seat beside the coxswain, and the forward troop seats
-        { k: 'box', front: 2300 + 700 + 210, y: 380, z: 330, d: 420, h: 760, w: 300, mat: 'console' },
-        { k: 'box', front: 1500, y: 380, z: -330, d: 420, h: 760, w: 300, mat: 'console' },
-        { k: 'box', front: 1500, y: 380, z: 330, d: 420, h: 760, w: 300, mat: 'console' }
-      ],
-      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Shock and slamming at speed: posture on the jockey seat, knee flexion and grab handle reach (ENV-10)', 'Sightline over the bow and the windscreen frame at planing trim', 'Display legibility in sunlight and spray', 'Standing (sit-stand) helm posture'] },
-      sources: ['Offshore raiding craft class: length about 9.1 m, beam about 2.9 m over the tubes (Holyhead Marine ORC data sheet, public)', 'Console, seat and control positions indicative, after public photographs; not any craft', 'Def Stan 00-250 and MIL-STD-1472 for the planned checks'],
-      reqs: ['ENV-07', 'ENV-08', 'ENV-10', 'ENV-14']
-    },
+    raidingCraft(),
     {
       id: 'landing-craft', name: 'Landing craft wheelhouse', family: 'Maritime: amphibious', domain: 'maritime', status: 'preview',
       summary: 'The coxswain standing at the console of a small enclosed wheelhouse on a landing craft (vehicle and personnel class): helm wheel, throttle, a radar display on an arm and a chart display in the console, with windows all round. For standing reach, sightlines over the console and head clearance.',
@@ -5757,7 +5782,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -5768,7 +5793,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
    (core/hmi_station.js) with its displays and panels. A frame is one page on one display of a set; frames that share a
    display (slot) are its pages. Both live in doc.canvas; the screens themselves are the prototype's own (core/hmi.js).
    The page's script is one scope, in this order: canvas.js, library.js, inspector.js, panes.js, present.js. */
-const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = '7bfcedb7ebaf';
+const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = '3e220d72e54f';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r = Math.round, r1 = v => String(Math.round(v * 10) / 10), copy = o => JSON.parse(JSON.stringify(o)), GL = { ok: '✓', warn: '!', bad: '✕' }, DPR = () => Math.min(2, devicePixelRatio || 1);
