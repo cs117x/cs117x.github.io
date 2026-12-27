@@ -5048,6 +5048,7 @@ const HFE_SOURCES = (() => {
     { group: 'Models', what: 'F-5A style ejection seat; quadruped robot', who: 'Hobbyist models, published with permission', licence: 'Used with permission', use: 'Seat list; model library' },
     { group: 'Models', what: '“Boeing 737-800 Cockpit”', who: 'hakai315', licence: 'CC BY 4.0', use: 'Landing page; model library', url: 'https://sketchfab.com/3d-models/boeing-737-800-cockpit-d463256f98654b36af019d2d88bd5bbe' },
     { group: 'Models', what: 'Apollo 11 Command Module interior scan', who: 'Smithsonian Digitization Program Office, National Air and Space Museum', licence: 'CC0 1.0', use: 'Model library' },
+    { group: 'Models', what: 'International Space Station (IGOAL) 3D model', who: 'NASA', licence: 'US Government work', use: 'The landing page’s space station, simplified, insignia removed' },
     { group: 'Models', what: 'Space Shuttle flight deck panel photographs', who: 'NASA', licence: 'US Government work', use: 'Textures of our own flight deck model' },
     { group: 'Look', what: 'Studio Small 08 HDRI; Rubber Tiles, Painted Plaster Wall, Denim Fabric, Wood Table 001, Stretch Poplin, Scuba Suede and Rough Linen textures', who: 'Sergej Majboroda, Amal Kumar, Rob Tuytel, Dimitrios Savva, Rico Cilliers, colormass (Poly Haven)', licence: 'CC0 1.0', use: 'Realistic lighting and surfaces', url: 'https://polyhaven.com' },
     { group: 'Look', what: 'Small Rural Road HDRI', who: 'Andreas Mischok (Poly Haven)', licence: 'CC0 1.0', use: 'The view outside the lorry cab', url: 'https://polyhaven.com/a/small_rural_road' },
@@ -16058,7 +16059,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '7c0cc29e589d' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '9d046d7cfc4d' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 /* ---------------- sources and credits (VAL-01, VAL-06) ----------------
    core/sources.js is the register: how far each source was checked, validation per method, and every credit. The panels
