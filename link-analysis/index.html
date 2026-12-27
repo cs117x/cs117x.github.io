@@ -949,7 +949,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 938452dfe81e</span></footer>
+  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 37c28ed2d468</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -2710,6 +2710,188 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-36']
     };
   }
+  /* ---------------- robotic surgery theatre (a UK teaching hospital's, 2026; generic, indicative; ENV-40) ----------------
+     A theatre with a four-armed surgical robot, after public photographs of the one a UK teaching hospital opened in 2026: two surgeon's consoles side by
+     side, each with a stereo viewer in a dark hood, a padded armrest, two hand controllers on arms and a tray of pedals; the robot's cart and boom beyond the
+     table; a trolley with the assistant's display. The surgeon looks into the viewer (+x); the table is on the left (-z), the patient's head at +x.
+     Each console's armrest and viewer rise with the work surface of whoever sits at it. pipeline/robotic builds its model from these numbers. */
+  const RB = {
+    x: 3300, z: 3700, height: 2900, consoles: [1250, 2650], front: -900,
+    arm: { h: 780, t: 34, deep: 95, half: 430 }, eye: [30, 1278], gaze: 40, far: 420, size: 7.5, grip: [255, 125], hood: { half: 455, mid: 150 }, base: { x: [330, 1010], half: 385, h: 330 }, tray: { x: [60, 560], half: 300, h: 40 },
+    table: { x: 150, z: -1150, half: 270, len: [-1050, 900], top: 860, belly: 1010, hem: 520 }, ports: [[-345, -40], [-160, -60], [25, -60], [205, -40]], aport: [-110, 130],
+    cart: { z: -2250, half: 485, front: 660, back: 620, out: 180 }, boom: 2245, tower: { x: 1480, z: -2560, y: 1520, size: 24, half: 300 }, door: { x: [-2500, -900], y: 2100 }, windows: { z: [[300, 1500], [2000, 3200]], y: [2080, 2520] }, lamps: [[-2100, -2100], [-2100, 0], [-2100, 2100], [2100, -2100], [2100, 0], [2100, 2100]]
+  };
+  // the hood seen from the side, from the eye's place: its middle, where the face goes in, and its two wings
+  const RB_HOOD = { mid: [[118, -110], [92, 0], [122, 75], [142, 150], [80, 205], [95, 240], [640, 330], [735, 130], [440, -215], [190, -235]], wing: [[165, -140], [120, 215], [640, 330], [735, 130], [440, -215], [215, -235]] };
+  function roboticSolids() {
+    const S = RB, T = S.table, C = S.cart, A = S.arm, B = S.base, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    for (const s of [-1, 1]) { st({ k: 'plate', axis: 'x', at: s * S.x, face: -s, pts: [[-S.z, 0], [S.z, 0], [S.z, S.height], [-S.z, S.height]] }); st({ k: 'plate', axis: 'z', at: s * S.z, face: -s, pts: [[-S.x, 0], [S.x, 0], [S.x, S.height], [-S.x, S.height]] }); }
+    bx(-S.x, S.x, S.height, S.height + 30, -S.z, S.z, 'glass');
+    S.consoles.forEach((z, i) => {
+      const f = S.front, id = 'console' + (i + 1), up = { part: id, rise: id, stand: undefined }, pr = (pts, a0, a1, o) => st({ k: 'prism', axis: 'z', pts: pts.map(([x, y]) => [f + S.eye[0] + x, S.eye[1] + y]), a0: z + a0, a1: z + a1, ...o }, 'dark');
+      bx(f, f + A.deep, A.h - A.t, A.h, z - A.half, z + A.half, 'desk', { ...up, name: i ? 'Second console’s armrest' : 'Console’s armrest' });
+      for (const s of [-1, 1]) bx(f + A.deep, f + 560, A.h - 70, A.h - 30, z + s * (A.half - 30) - 25, z + s * (A.half - 30) + 25, 'metal', up);
+      pr(RB_HOOD.mid, -S.hood.mid, S.hood.mid, up); for (const s of [-1, 1]) pr(RB_HOOD.wing, ...(s < 0 ? [-S.hood.half, -S.hood.mid] : [S.hood.mid, S.hood.half]), up);
+      bx(f + 560, f + 720, B.h, S.eye[1] - 60, z - 130, z + 130, 'metal'); bx(f + B.x[0] + 230, f + B.x[1], 0, B.h, z - B.half, z + B.half, 'dark'); bx(f + S.tray.x[0], f + S.tray.x[1], 0, S.tray.h, z - S.tray.half, z + S.tray.half, 'metal');
+    });
+    bx(T.x + T.len[0], T.x + T.len[1], T.top - 90, T.top, T.z - T.half, T.z + T.half, 'console', { part: 'table', stand: undefined, name: 'Table and patient' }); bx(T.x - 420, T.x + 420, T.top, T.belly - 25, T.z - 190, T.z + 190, 'console'); bx(T.x - 250, T.x + 250, 0, T.top - 90, T.z - 180, T.z + 180, 'metal');
+    bx(T.x - C.half, T.x + C.half, 0, 410, C.z - C.back, C.z + C.front, 'dark'); bx(T.x - 125, T.x + 125, 410, S.boom - 100, C.z - 210, C.z + 90, 'metal'); bx(T.x - 115, T.x + 115, S.boom - 100, S.boom + 100, C.z - 450, C.z + 900 + C.out, 'metal'); bx(T.x - 900, T.x + 900, 1920, 2120, C.z + 380 + C.out, C.z + 900 + C.out, 'metal');
+    // the robot's four instrument arms, over the patient
+    for (const [x, z] of S.ports) bx(T.x + x * 1.35 - 50, T.x + x * 1.35 + 50, T.belly + 130, 1760, T.z + z - 330, T.z + z + 110, 'metal');
+    bx(S.tower.x - S.tower.half, S.tower.x + S.tower.half, 0, 1240, S.tower.z - 330, S.tower.z + 250, 'rack');
+    return out;
+  }
+  function roboticTheatre() {
+    const S = RB, T = S.table, A = S.arm, W = S.tower, g = S.gaze * Math.PI / 180, [ex, ey] = S.eye;
+    const off = { solver: 'body', chair: 'stool', armrests: false, deskStyle: 'none', deskWidth: 2 * A.half, deskDepth: A.deep, deskT: A.t, deskH: A.h, legroom: 900, seatH: 540, seatDepth: 400, seatWidth: 420, stance: 'seated', recline: -10 };
+    const low = (y, size, aspect, tilt) => y - disp(size, aspect, {}).h / 2 * Math.cos(tilt * Math.PI / 180) - A.h;
+    // the viewer's picture lies below the eyepieces, square to the line of sight
+    const console_ = { ...off, footrest: S.tray.h, footFwd: 12, screens: { count: 1, layout: 'custom', dist: 400, bottom: 0, tilt: S.gaze, list: [{ ...scr(S.size, '4:3', Math.round(ex + S.far * Math.cos(g)), 0, 0, Math.round(low(ey - S.far * Math.sin(g), S.size, '4:3', S.gaze)), S.gaze), mount: 'model' }] },
+      objects: [-1, 1].map(s => ({ id: s < 0 ? 'cl' : 'cr', type: 'stick', model: 'stick-side', x: S.grip[0], z: s * S.grip[1], yaw: 0, use: 'frequent' })), hands: { L: 'cl', R: 'cr' } };
+    const az = T.z + T.half + 130, ax = T.x + S.aport[0], tablet = 60;
+    const seat = (id, name, i) => ({ id, name, seat: id, bay: i, z: 0, at: { x: S.front, z: S.consoles[i], yaw: 0 }, eye: 1200, rise: 'console' + (i + 1), deskLabel: 'Height of the armrest', pics: ['scope'] });
+    const con = (i, id, label, kind, at, rise) => ({ id: id + (i ? '-2' : ''), label, kind, bay: i, face: 'console', at: [S.front + at[0], at[1], S.consoles[i] + at[2]], ...(rise ? { rise: 'console' + (i + 1) } : {}) });
+    return {
+      id: 'robotic-surgery', name: 'Robotic surgery theatre', family: 'Medical: robotic surgery', domain: 'medical', status: 'preview',
+      summary: 'A UK theatre of 2026 with a four-armed surgical robot, modelled in detail: a surgeon with the face in the console’s viewer, forearms on the armrest and a controller in each hand, a second surgeon at the console beside it, and the assistant standing at the patient under the robot’s arms. Each console’s armrest and viewer rise together (set them under Work surface). After public photographs of one real theatre; the sizes are indicative.',
+      blurb: 'Face in the viewer, forearms on the rest',
+      roles: [{ ...seat('surgeon', 'Surgeon at the console (seated)', 0) }, { ...seat('second', 'Second surgeon at the other console (seated)', 1) },
+        { id: 'assistant', name: 'Assistant at the patient’s side (standing)', seat: 'assistant', bay: 2, z: 0, at: { x: ax, z: az, yaw: -90 }, eye: 1600, deskLabel: 'Height of the patient’s abdomen', pics: ['tower'],
+          ws: { ...off, deskH: T.belly, deskDepth: 100, deskT: 30, stance: 'standing', recline: 8, footrest: 0, screens: { count: 1, layout: 'custom', dist: 1500, bottom: 0, tilt: 0, list: [{ ...scr(W.size, '16:9', az - W.z, W.x - ax, -40, Math.round(W.y - disp(W.size, '16:9', {}).h / 2 - T.belly), 0), mount: 'model' }] },
+            objects: [{ id: 'gr', type: 'stick', model: 'stick-side', x: az - T.z - S.aport[1] - 40, z: 70, yaw: 0, base: T.belly + 170, use: 'frequent' }], hands: { L: 'ctl:port', R: 'gr' } } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.z, width: 2 * S.x, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: console_,
+      controls: [...[0, 1].flatMap(i => [con(i, 'pad', 'Touch panel in the armrest', 'pushbutton', [40, A.h + 4, 0], true), con(i, 'height', 'Viewer and armrest height keys', 'pushbutton', [45, A.h + 4, 385], true), con(i, 'stop', 'Emergency stop', 'pushbutton', [45, A.h + 14, -385], true)]),
+        { id: 'port', label: 'Assistant’s port in the abdomen', kind: 'handle', bay: 2, face: 'patient', at: [ax - 60, T.belly + 45, T.z + S.aport[1] + 40] }, { id: 'arm3', label: 'Instrument on the nearest arm', kind: 'handle', bay: 2, face: 'patient', at: [T.x + S.ports[2][0], T.belly + 330, T.z + S.ports[2][1]] }, { id: 'arm1', label: 'Instrument on the arm by the legs', kind: 'handle', bay: 2, face: 'patient', at: [T.x + S.ports[0][0], T.belly + 330, T.z + S.ports[0][1]] }],
+      controlFaces: { console: 'Console', patient: 'At the patient' },
+      fixtures: roboticSolids(),
+      // drawn by a model built and lit in Blender (pipeline/robotic)
+      model: { glb: 'roboticTheatre', shell: true, params: false, chair: 'stool', foot: true, objects: { cl: 'master', cr: 'master', gr: 'grasper' }, pics: [],
+        surfaces: { floor: ['floor', 1500, 0.15], drape: ['fabric', 160, 0.4], drapeL: ['fabric', 160, 0.4] },
+        light: { exposure: 0.95, backdrop: '#8d9296', outside: 1.0, sun: 0.4, sunColour: [1, 0.98, 0.95], sunDir: [-0.4, 1, 0.3], shade: 0.5, lamps: S.lamps.map(([x, z]) => ({ p: [x, S.height - 15, z], to: [x + 1, 0, z], w: 600, h: 1200, c: [1, 0.99, 0.96], r: 5 })) } },
+      view: { from: [-2250, 2050, 2250], at: [900, 880, -1500] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Working the pedals without looking', 'Time with the neck bent over a long operation', 'Talking to the team with the face in the viewer', 'Room to move under the robot’s arms, and getting to the patient in an emergency'] },
+      sources: ['The theatre, consoles, robot and trolley: public photographs of the surgical robot opened at Sheffield Teaching Hospitals in 2026, published by the trust; sizes read by eye', 'Heights of the viewer (1040 to 1370 mm) and the armrest (740 to 840 mm) on consoles of this class: Innovative Surgical Sciences, 2017, doi 10.1515/iss-2017-0007', 'The robot, console and trolley are generic, with no maker’s name; the picture in the viewer is drawn and shows nobody'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-40']
+    };
+  }
+  /* ---------------- radiology reporting room (a UK hospital's reporting centre of 2022; generic, indicative; ENV-39) ----------------
+     Six reporting desks one behind another along a wall, after public photographs of the reporting centre built at one UK hospital in 2022: sit-stand
+     desks between blue sound-absorbing screens, four displays each (two of them upright, for the pictures), small dimmed ceiling spots over the desks,
+     a carpeted aisle and a visitor's chair. The third desk is the assessed one: it rises with the work surface. pipeline/radiology builds its model
+     from these numbers. */
+  const RR = {
+    x: 6500, z: 1950, height: 2500, pitch: 2120, bays: 6, home: 2, first: -5200, seat: -790, desk: { h: 730, t: 25, deep: 800, z: [-1905, 290] }, screen: { h: 1500, t: 40, z: 330, out: 1250 },
+    big: 21.3, wide: 24, trainee: [-130, 860], door: { z: [780, 1700], y: 2050 }, lamps: [-4600, -1600, 1400, 4400]
+  };
+  function reportingSolids() {
+    const S = RR, D = S.desk, C = S.screen, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    for (const s of [-1, 1]) { st({ k: 'plate', axis: 'x', at: s * S.x, face: -s, pts: [[-S.z, 0], [S.z, 0], [S.z, S.height], [-S.z, S.height]] }); st({ k: 'plate', axis: 'z', at: s * S.z, face: -s, pts: [[-S.x, 0], [S.x, 0], [S.x, S.height], [-S.x, S.height]] }); }
+    bx(-S.x, S.x, S.height, S.height + 30, -S.z, S.z, 'glass');
+    for (let k = 0; k < S.bays; k++) {
+      const x = S.first + k * S.pitch, back = x + D.deep + 50, home = k === S.home;
+      bx(x, x + D.deep, D.h - D.t, D.h, ...D.z, 'desk', home ? { part: 'desk', rise: 'desk', stand: undefined, name: 'Sit-stand desk and displays' } : {});
+      for (const z of [D.z[0] + 250, D.z[1] - 250]) bx(x + 360, x + 460, 0, D.h - D.t - 60, z - 40, z + 40, 'metal');
+      bx(back, back + C.t, 0, C.h, -S.z, C.z, 'console'); bx(back - C.out, back, 0, C.h, C.z, C.z + C.t, 'console');
+    }
+    return out;
+  }
+  function radiologyRoom() {
+    const S = RR, D = S.desk, x0 = S.first + S.home * S.pitch, off = { solver: 'body', chair: 'highback', armrests: true, seatH: 470, seatDepth: 440, seatWidth: 490, deskStyle: 'none', deskWidth: 2190, deskDepth: D.deep, deskT: D.t, deskH: D.h, legroom: 700 };
+    // the four displays, seen from (dx, dz) off the reporter's place: the list, the two upright picture displays, the report
+    const four = (dx, dz) => ({ count: 4, layout: 'custom', dist: 560, bottom: 110, tilt: 3, list: [
+      { ...scr(S.wide, '16:9', 470 - dx, -625 - dz, 32, 30) }, { ...scr(S.big, '4:3', 560 - dx, -172 - dz, 8, 0), orient: 'portrait' }, { ...scr(S.big, '4:3', 560 - dx, 172 - dz, -8, 0), orient: 'portrait' }, { ...scr(S.wide, '16:9', 470 - dx, 625 - dz, -32, 30) }] });
+    const kit = [{ id: 'kb', type: 'keyboard', kb: 'full', x: 190, z: 20, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' }, { id: 'ms', type: 'mouse', x: 190, z: 330, yaw: 0, use: 'frequent' }, { id: 'dm', type: 'stick', model: 'stick-side', x: 130, z: -260, yaw: 0, use: 'frequent' }];
+    const [tx, tz] = S.trainee, up = 1080, at = { x: x0, z: S.seat, yaw: 0 };
+    return {
+      id: 'radiology-reporting', name: 'Radiology reporting room', family: 'Medical: imaging', domain: 'medical', status: 'preview',
+      summary: 'A reporting room of a UK hospital built in 2022, modelled in detail: six sit-stand desks between sound-absorbing screens, each with four displays, two of them upright for the pictures. Report seated or standing with the mouse and a dictation microphone, or sit beside the reporter as a trainee and see how much of the displays is left. The desk and its displays rise together (set it under Work surface). After public photographs of one real room; the sizes are indicative.',
+      blurb: 'Four displays on a sit-stand desk',
+      roles: [{ id: 'seated', name: 'Reporter (seated)', seat: 'rep', bay: 0, z: 0, at, eye: 1200, rise: 'desk', riseFrom: D.h, deskLabel: 'Desk height' },
+        { id: 'standing', name: 'Reporter (standing, desk raised)', seat: 'stand', bay: 0, z: 0, at, eye: 1600, rise: 'desk', riseFrom: D.h, deskLabel: 'Desk height', ws: { ...off, stance: 'standing', deskH: up, screens: four(0, 0), objects: kit, hands: { L: 'dm', R: 'ms' } } },
+        { id: 'trainee', name: 'Trainee beside the reporter (visitor’s chair)', seat: 'trainee', hides: ['visitor'], bay: 0, z: 0, at: { x: x0 + tx, z: S.seat + tz, yaw: 0 }, eye: 1200, rise: 'desk', riseFrom: D.h, deskLabel: 'Desk height', ws: { ...off, chair: 'highback', armrests: false, seatH: 450, screens: four(tx, tz), objects: [], hands: {} } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.z, width: 2 * S.x, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: { ...off, stance: 'seated', screens: four(0, 0), objects: kit, hands: { L: 'dm', R: 'ms' } },
+      controls: [{ id: 'light', label: 'Dimmer for the desk’s lights', kind: 'knob', bay: 0, face: 'desk', at: [x0 + 330, 1180, -S.z + 12] }, { id: 'height', label: 'Desk height switch', kind: 'pushbutton', bay: 0, face: 'desk', at: [x0 + 4, D.h - 40, S.seat + 420], rise: 'desk' }, { id: 'wipes', label: 'Wipes and hand gel', kind: 'handle', bay: 0, face: 'desk', at: [x0 + 520, D.h + 80, 120], rise: 'desk' }, { id: 'pc', label: 'Computer’s power button', kind: 'pushbutton', bay: 0, face: 'desk', at: [x0 + 330, D.h + 330, -1800], rise: 'desk' }],
+      controlFaces: { desk: 'Desk' },
+      fixtures: reportingSolids(),
+      // drawn by a model built and lit in Blender (pipeline/radiology)
+      model: { glb: 'radiologyRoom', shell: true, params: false, chair: 'highback', objects: { kb: 'keyboard', ms: 'mouse', dm: 'mic' }, pics: ['list', 'film', 'prior', 'report'],
+        surfaces: { carpet: ['fabric', 160, 0.8], carpetB: ['fabric', 160, 0.8], blue: ['fabric', 110, 0.5], teal: ['fabric', 90, 0.6], deskW: ['desk', 1600, 0.1] },
+        light: { exposure: 1.0, backdrop: '#3a4046', outside: 1.0, sun: 0.35, sunColour: [1, 0.98, 0.95], sunDir: [-0.3, 1, 0.5], shade: 0.5, lamps: S.lamps.map(x => ({ p: [x, S.height - 15, 1130], to: [x + 1, 0, 1130], w: 580, h: 580, c: [1, 0.99, 0.96], r: 7 })) } },
+      view: { from: [-1000, 1800, -420], at: [700, 880, 120] },
+      checks: { now: ALL_NOW, planned: ['Light on the desk against the brightness of the pictures', 'Head and neck movement over a list of cases', 'Noise from the next desk while dictating', 'Screen settings and the quality of the picture'] },
+      sources: ['The room, desks, screens, displays, chairs and lights: public photographs of the Radiology Reporting Centre built at Leicester General Hospital in 2022, published by its builder, Health Spaces; sizes read by eye', 'Six desks with four displays each, adjustable desks and lighting, sound-absorbing screens: the same case study', 'The place of the fourth display, the microphone and the pictures on the displays are ours; the pictures show nobody'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-39']
+    };
+  }
+  /* ---------------- field hospital (a UK forward surgical team's tent, 2013 to 2015; generic, indicative; ENV-38) ----------------
+     The resuscitation bay of a light field hospital in a tent, after public photographs of UK airborne and commando medical units on exercise: green
+     fabric over a light frame, a casualty on a stretcher on trestles, ventilator and monitor on a pole beside it, equipment pouches hung on the
+     frame, a whiteboard, boxes that serve as tables. The stretcher's height is the trestles', the same for everyone. The casualty's head is at -z.
+     pipeline/field_hospital builds its model from these numbers. */
+  const FH = {
+    x: 2600, z: 3200, eaves: 1900, ridge: 2850, frames: [-3150, -1575, 0, 1575, 3150],
+    stretcher: { half: 290, z: [-1145, 1145], canvas: 915, top: 800, trestle: [-640, 640] }, crown: -850, chest: 1020, mouth: [-667, 1050],
+    monitor: { x: 520, y: 1290, z: -60, size: 8.4 }, pole: { x: 640, z: 60 }, vent: 1010, board: { x: 2110, y: 1520, z: -250, size: 51 }, wall: { x: 2230, z: [-2700, 1450], y: [420, 1950] },
+    second: { x: -1700, z: [150, 2440] }, table: { x: [-2380, -1780], z: [-2300, -900], y: 780 }, boxes: { x: [1500, 2150], z: [1700, 2900], y: 640 }, door: { x: [-650, 650], y: 2050 }
+  };
+  function fieldHospitalSolids() {
+    const S = FH, Q = S.stretcher, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    for (const s of [-1, 1]) {
+      st({ k: 'plate', axis: 'x', at: s * S.x, face: -s, pts: [[-S.z, 0], [S.z, 0], [S.z, S.eaves], [-S.z, S.eaves]] });
+      st({ k: 'plate', axis: 'z', at: s * S.z, face: -s, pts: [[-S.x, 0], [S.x, 0], [S.x, S.eaves], [0, S.ridge], [-S.x, S.eaves]] });
+      st({ k: 'prism', axis: 'z', pts: [[s * S.x, S.eaves], [0, S.ridge], [0, S.ridge + 30], [s * S.x, S.eaves + 30]], a0: -S.z, a1: S.z }, 'glass');
+    }
+    // the stretcher on its trestles, the second one beside it
+    for (const [x, z, o] of [[0, 0, { part: 'stretcher', stand: undefined, name: 'Stretcher and casualty' }], [S.second.x, (S.second.z[0] + S.second.z[1]) / 2, {}]]) {
+      bx(x - Q.half + 20, x + Q.half - 20, Q.top - 40, Q.top, z - Q.canvas, z + Q.canvas, 'metal', o);
+      for (const s of [-1, 1]) { bx(x + s * (Q.half - 20) - 20, x + s * (Q.half - 20) + 20, Q.top - 30, Q.top + 10, z - Q.z[1], z + Q.z[1], 'dark'); for (const t of Q.trestle) bx(x + s * 250 - 20, x + s * 250 + 20, 0, Q.top - 40, z + t - 20, z + t + 20, 'metal'); }
+    }
+    bx(-200, 200, Q.top, S.chest - 40, S.crown + 260, 880, 'console');
+    bx(S.pole.x - 20, S.pole.x + 20, 0, 1950, S.pole.z - 20, S.pole.z + 20, 'metal'); bx(S.pole.x - 130, S.pole.x + 130, S.vent - 160, S.vent + 100, S.pole.z - 100, S.pole.z + 100, 'dark');
+    bx(S.wall.x, S.wall.x + 180, ...S.wall.y, ...S.wall.z, 'rack'); bx(...S.table.x, S.table.y - 40, S.table.y, ...S.table.z, 'metal'); bx(...S.boxes.x, 0, S.boxes.y, ...S.boxes.z, 'rack');
+    return out;
+  }
+  function fieldHospital() {
+    const S = FH, m = S.monitor, b = S.board, off = { solver: 'body', chair: 'stool', armrests: false, deskStyle: 'none', deskH: S.chest, deskWidth: 1200, deskDepth: 100, deskT: 30, stance: 'standing', seatH: 640, objects: [] };
+    const low = q => Math.round(q.y - disp(q.size, q.aspect || '4:3', {}).h / 2 * Math.cos((q.tilt || 0) * Math.PI / 180) - S.chest);
+    // two things to look at: what the hands are on, held as a small target on the casualty, and the monitor on its pole
+    const look = (fwd, right, y, mf, mr, yaw) => ({ count: 2, layout: 'custom', dist: fwd, bottom: 0, tilt: 60, list: [{ ...scr(7, '4:3', fwd, right, 0, y - 27 - S.chest, 60), mount: 'model' }, { ...scr(m.size, '4:3', mf, mr, yaw, low({ ...m, tilt: 8 }), 8), mount: 'model' }] });
+    const [mz, my] = S.mouth, side = [-470, -290], head = -1125, scribe = [1690, b.z - 60], lamps = [-2200, -700, 800, 2300].map(z => [0, z]);
+    return {
+      id: 'field-hospital', name: 'Field hospital (tented resuscitation bay)', family: 'Medical: field hospital', domain: 'medical', status: 'preview',
+      summary: 'The resuscitation bay of a light UK field hospital in a tent, modelled in detail with a casualty on a stretcher on trestles: a clinician listening to the chest from the side, a clinician at the head with the mask and bag, and a third person writing on the whiteboard. The trestles have one height, so the checks show whom it suits. After public photographs of UK airborne and commando medical units on exercise; the sizes are indicative.',
+      blurb: 'One stretcher height for a standing team',
+      roles: [{ id: 'side', name: 'Clinician at the casualty’s side (standing)', seat: 'side', bay: 0, z: 0, at: { x: side[0], z: side[1], yaw: 0 }, eye: 1600, deskLabel: 'Height of the casualty’s chest', pics: [] },
+        { id: 'head', name: 'Clinician at the casualty’s head, mask and bag (standing)', seat: 'head', bay: 1, z: 0, at: { x: 0, z: head, yaw: 90 }, eye: 1600, deskLabel: 'Height of the casualty’s chest', pics: [],
+          ws: { ...off, screens: look(mz - head, 0, my + 40, m.z - head, -m.x, 45), hands: { L: 'ctl:mask', R: 'ctl:bag' } } },
+        { id: 'scribe', name: 'Scribe at the whiteboard (standing)', seat: 'scribe', bay: 2, z: 0, at: { x: scribe[0], z: scribe[1], yaw: 0 }, eye: 1600, deskLabel: 'Reference height', pics: [],
+          ws: { ...off, screens: { count: 1, layout: 'custom', dist: b.x - scribe[0], bottom: 0, tilt: 0, list: [{ ...scr(b.size, '16:10', b.x - scribe[0], b.z - scribe[1], 0, low({ ...b, aspect: '16:10' }), 0), mount: 'model' }] }, objects: [{ id: 'pn', type: 'stick', model: 'stick-side', x: b.x - 70 - scribe[0], z: 130, yaw: 0, base: 1400, use: 'frequent' }], hands: { R: 'pn' } } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.z, width: 2 * S.x, height: S.ridge }, frontGap: 0 },
+      params: [],
+      ws: { ...off, screens: look(-side[0], -430 - side[1], S.chest + 20, m.x - side[0], m.z - side[1], -45), hands: { L: 'ctl:chest', R: 'ctl:cannula' } },
+      controls: [{ id: 'chest', label: 'Stethoscope on the casualty’s chest', kind: 'handle', bay: 0, face: 'casualty', at: [-60, 1025, -430] }, { id: 'cannula', label: 'Cannula in the casualty’s forearm', kind: 'handle', bay: 0, face: 'casualty', at: [-218, 945, -145] },
+        { id: 'far-arm', label: 'Casualty’s far arm', kind: 'handle', bay: 0, face: 'casualty', at: [218, 945, -145] }, { id: 'monitor', label: 'Monitor keys', kind: 'pushbutton', bay: 0, face: 'kit', at: [m.x - 40, m.y - 110, m.z - 40] }, { id: 'vent', label: 'Ventilator controls', kind: 'knob', bay: 0, face: 'kit', at: [S.pole.x - 132, S.vent - 20, S.pole.z] },
+        { id: 'mask', label: 'Face mask', kind: 'handle', bay: 1, face: 'airway', at: [40, my + 30, mz] }, { id: 'bag', label: 'Ventilation bag', kind: 'handle', bay: 1, face: 'airway', at: [-50, my + 100, mz - 135] },
+        { id: 'board-top', label: 'Top line of the whiteboard', kind: 'handle', bay: 2, face: 'wall', at: [b.x - 6, 1810, b.z] }, { id: 'board-low', label: 'Bottom line of the whiteboard', kind: 'handle', bay: 2, face: 'wall', at: [b.x - 6, 1240, b.z] }, { id: 'pouch-top', label: 'Top row of pouches', kind: 'handle', bay: 2, face: 'wall', at: [S.wall.x - 10, 1820, b.z - 800] }, { id: 'pouch-low', label: 'Bottom row of pouches', kind: 'handle', bay: 2, face: 'wall', at: [S.wall.x - 10, 560, b.z - 800] }],
+      controlFaces: { casualty: 'The casualty', kit: 'Monitor and ventilator', airway: 'Airway', wall: 'Whiteboard and pouches' },
+      fixtures: fieldHospitalSolids(),
+      // drawn by a model built and lit in Blender (pipeline/field_hospital)
+      model: { glb: 'fieldHospital', shell: true, params: false, chair: 'stool', objects: { pn: 'pen' }, pics: ['vitals'],
+        surfaces: { ground: ['fabric', 260, 0.3], tent: ['fabric', 320, 0.35], blanket: ['fabric', 90, 0.6], canvas: ['fabric', 70, 0.5] },
+        light: { exposure: 0.95, backdrop: '#8d9488', outside: 1.0, sun: 0.4, sunColour: [1, 0.98, 0.94], sunDir: [-0.3, 1, 0.2], shade: 0.5, lamps: lamps.map(([x, z]) => ({ p: [x, 2520, z], to: [x + 1, 0, z], w: 120, h: 1200, c: [1, 0.98, 0.94], r: 9 })) } },
+      view: { from: [-1030, 1850, -2460], at: [820, 950, 390] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Kneeling at a casualty on the ground', 'Lifting the stretcher on and off its trestles (LFT)', 'Working in body armour and helmet, and by red or dimmed light', 'Heat and cold in the tent'] },
+      sources: ['Tent, stretcher on trestles, pouches, whiteboard and monitors on poles: public photographs of UK airborne and commando medical units on exercise, published on GOV.UK by the Ministry of Defence (Airborne medics put through their paces; Commando medics ready for contingency operations); sizes read by eye, labels and display page our own', 'The stretcher is 2290 mm long and 580 mm wide over the poles, the common military stretcher’s size', 'The casualty, the monitor and the ventilator are generic; no wounds are shown'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-38']
+    };
+  }
   /* ---------------- nuclear glovebox line (a UK nuclear site's laboratory; generic, indicative; ENV-37) ----------------
      A line of stainless steel gloveboxes on a frame, after the public photographs of the gloveboxes in use at one UK nuclear site: large windows
      bolted in, two rows of round glove ports, a column of instruments between two boxes, pipes overhead, a trolley of liquid nitrogen in the aisle. The
@@ -3288,6 +3470,9 @@ const HFE_ENV = (() => {
     ultrasoundRoom(),
     pharmacyIsolator(),
     nuclearGlovebox(),
+    fieldHospital(),
+    radiologyRoom(),
+    roboticTheatre(),
     cupola(),
     operatingTheatre(),
     {
@@ -3453,6 +3638,7 @@ const HFE_ENV = (() => {
   const DESK_KEYS = ['deskStyle', 'deskWidth', 'deskDepth', 'deskT', 'legroom'];   // a desk with these is still the template's
   // ws: the workstation as it is set, for the parts of a console that follow its desk (left out: as the template has it)
   // role: whose workstation ws is; where that place works at something that rises (rise), its height moves all that rises with it
+  // (riseFrom: the height it is modelled at, where the place's own work surface is set to another)
   function resolve(id, params, edits, ws, role) {
     const e = structuredClone(BY[id] || BY[DEFAULT]);
     for (const p of e.params || []) {
@@ -3464,7 +3650,7 @@ const HFE_ENV = (() => {
     // every fitting by its place in the template: s<n> shared, r<n> at every seat
     for (const [list, pre] of [[e.fixtures, 's'], [e.roleFixtures, 'r']]) (list || []).forEach((f, i) => { f.key = pre + (i + 1); });
     if (edits) { e.edits = edits; applyEdits(e, edits); }
-    const R = ws && role && e.roles.find(r => r.id === role), lift = R && R.rise ? (ws.deskH || 0) - roleWs(e, R).deskH : 0;
+    const R = ws && role && e.roles.find(r => r.id === role), lift = R && R.rise ? (ws.deskH || 0) - (R.riseFrom ?? roleWs(e, R).deskH) : 0;
     if (lift) { for (const f of e.fixtures) if (f.rise === R.rise) f.place = compose({ y: lift }, f.place || {}); for (const c of e.controls || []) if (c.rise === R.rise) c.at[1] += lift; }
     if (ws && (e.roleFixtures || []).some(f => f.desk)) {
       const same = DESK_KEYS.every(k => ws[k] === undefined || e.ws[k] === undefined || ws[k] === e.ws[k]), up = (ws.deskH || e.ws.deskH) - e.ws.deskH;
@@ -3560,7 +3746,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, FH, RR, RB, RB_HOOD, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -4438,7 +4624,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '938452dfe81e', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
+const BUILD = '37c28ed2d468', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
 const K = HFE_LINKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
