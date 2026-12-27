@@ -751,7 +751,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build 391c671fff30</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build ca50b71ba2a2</span></footer>
 </div>
 
 <div id="show" hidden role="dialog" aria-modal="true" aria-label="Present">
@@ -5291,6 +5291,84 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-09', 'ENV-17', 'ENV-33']
     };
   }
+  /* ---------------- intensive care bed space (a UK single room of 2021; generic, indicative; ENV-34) ----------------
+     A single room of an adult intensive care unit, laid out after public photographs of the unit opened at a London hospital in
+     2021: a wall of windows with a visitors' bench under it, the bed clear of the head wall, two ceiling pendants that carry the
+     monitor, the pumps and the computer, a ventilator on its trolley, a coloured panel with the wash basin, a glazed sliding door to
+     the corridor and fitted cupboards round a television. -x is the window side, -z the head wall. The bed, the patient and what is
+     fixed to them rise together with the height of the mattress (rise: 'bed'). pipeline/icu builds its model from these numbers. */
+  const IC = {
+    half: 2700, height: 3000, bed: { half: 480, head: -2150, foot: 70, top: 720, hip: -1000, raise: 30 }, bench: { x: -2110, y: 450 },
+    window: { x: -2700, y: [560, 2820], z: [-2420, 2050] }, door: { z: [-650, 1750], y: 2350 }, joinery: { x: [-2100, 900], z: 2130, y: 2620 }, side: { x: [1180, 2280], y: 2100 },
+    pend: [{ x: -1500, z: -2180 }, { x: 1130, z: -2230 }], vent: { x: -1010, z: -1690, half: 210 }, basin: { x: [1880, 2430] },
+    monitor: { x: -930, y: 1690, z: -2010, size: 17, yaw: 150 }, screen: { x: -990, y: 1262, z: -1610, size: 15, yaw: 142 }, tv: { x: -520, y: 1560, z: 2120 }, tray: 900
+  };
+  function icuSolids() {
+    const S = IC, W = S.half, H = S.height, B = S.bed, J = S.joinery, V = S.vent, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    for (const s of [-1, 1]) { st({ k: 'plate', axis: 'x', at: s * W, face: -s, pts: [[-W, 0], [W, 0], [W, H], [-W, H]] }); st({ k: 'plate', axis: 'z', at: s * W, face: -s, pts: [[-W, 0], [W, 0], [W, H], [-W, H]] }); }
+    bx(-W, S.bench.x, 0, S.bench.y, -W, 2100); bx(...J.x, 0, J.y, J.z, W, 'rack');
+    // the pendants: a column under two arms, its lower end carrying what hangs on it
+    for (const p of S.pend) { bx(p.x - 110, p.x + 110, 780, 1760, p.z - 130, p.z + 130, 'console'); bx(p.x - 50, p.x + 50, 1760, 2560, p.z - 50, p.z + 50, 'console'); }
+    bx(S.pend[0].x - 60, 60, 2430, 2560, -2260, -2100, 'console'); bx(-60, S.pend[1].x + 60, 2570, 2700, -2310, -2150, 'console');
+    bx(710, 1010, 950, 1560, -2250, -1990, 'console'); bx(-1650, -1350, 960, 1500, -2060, -1890, 'console'); bx(960, 1500, 760, 930, -2230, -1935, 'console');       // the pumps on both, the drawer
+    bx(1460, 2110, S.tray - 25, S.tray, -1500, -1270, 'console');       // the keyboard's tray on its arm
+    // the ventilator on its trolley
+    bx(V.x - V.half, V.x + V.half, 90, 1080, V.z - V.half, V.z + V.half, 'rack');
+    // the bed: its base on the floor, then what rises: the mattress, the raised back, the patient
+    const t = Math.tan(B.raise * Math.PI / 180), z1 = -1850, y1 = B.top + (B.hip - z1) * t, z2 = -1750, y2 = B.top + (B.hip - z2) * t;
+    bx(-300, 300, 90, 360, -1900, -200, 'metal');
+    out.push({ k: 'box', x: 0, y: (B.top + 440) / 2, z: (B.head + B.foot) / 2, d: 2 * B.half - 60, h: B.top - 440, w: B.foot - B.head, mat: 'metal', part: 'bed', rise: 'bed', name: 'Bed and patient' });
+    const rise = { rise: 'bed' };
+    st({ k: 'prism', axis: 'x', pts: [[B.hip, B.top], [z1, y1], [z1, B.top]], a0: -B.half + 50, a1: B.half - 50, ...rise }, 'console');
+    st({ k: 'prism', axis: 'x', pts: [[B.hip, B.top], [B.hip, B.top + 150], [-1100, B.top + 215], [-1500, B.top + 440], [z2 + 60, y2 + 100], [z2, y2]], a0: -140, a1: 140, ...rise }, 'console');
+    bx(-170, 170, B.top, B.top + 130, B.hip, -160, 'console', rise);
+    return out;
+  }
+  function intensiveCare() {
+    const S = IC, B = S.bed, m = S.monitor, v = S.screen, P = S.pend, off = { solver: 'body', chair: 'stool', armrests: false, seatH: 600, deskStyle: 'none', deskWidth: 1200, deskDepth: 100, deskT: 30, stance: 'standing', objects: [] };
+    // a display fixed in the room, as someone standing at (x, z) and facing yaw sees it; h: the height its top and bottom are given from
+    const seen = (q, asp, x, z, yaw, h, tilt) => { const a = yaw * Math.PI / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), dx = q.x - x, dz = q.z - z; return { ...scr(q.size, asp, dx * c + dz * s, -dx * s + dz * c, ((q.yaw + yaw + 540) % 360) - 180, Math.round(q.y - disp(q.size, asp, {}).h / 2 * Math.cos(tilt * Math.PI / 180) - h), tilt), base: h, mount: 'model' }; };
+    // what the eyes are on, held as a small target lying on the patient and leaning back to face the person
+    const look = (x, z, y, ...q) => ({ count: 1 + q.length, layout: 'custom', dist: x, bottom: 0, tilt: 60, list: [{ ...scr(7, '4:3', x, z, 0, y - 27 - B.top, 60), mount: 'model' }, ...q] });
+    const wall = (o, name, pic, w, h) => ({ k: 'disp', tilt: 0, ...o, w, h, name, pic, part: 'face-' + pic, stand: false }), md = disp(m.size, '4:3', {}), vd = disp(v.size, '16:9', {});
+    const nz = -1330, cx = 1690, cz = -1230, tz = -1200, lamps = [[-1750, -700], [-1750, 900], [1900, -700], [1900, 900], [0, 1500], [0, 300]];
+    return {
+      id: 'intensive-care', name: 'Intensive care bed space (single room)', family: 'Medical: intensive care', domain: 'medical', status: 'preview',
+      summary: 'A single room of a UK intensive care unit opened in 2021, modelled in detail with a ventilated patient sitting up at 30°: a nurse at the bedside, a nurse at the computer on the high stool, and a clinician leaning over the bed to move the patient. The height of the mattress moves the bed and the patient, so that people of different heights can be compared at one bed (set it under Work surface). After public photographs of one real unit; the sizes are indicative.',
+      blurb: 'Bedside care, charting and moving the patient',
+      roles: [{ id: 'bedside', name: 'Nurse at the bedside (standing)', seat: 'bedside', bay: 0, z: 0, at: { x: B.half + 20, z: nz, yaw: 180 }, eye: 1600, rise: 'bed', deskLabel: 'Height of the mattress', pics: [] },
+        { id: 'charting', name: 'Nurse at the computer (high stool)', seat: 'chart', bay: 1, z: 0, at: { x: cx, z: cz, yaw: -90 }, eye: 1350, deskLabel: 'Height of the keyboard tray', pics: ['epr'],
+          ws: { ...off, stance: 'seated', deskH: S.tray, seatMin: 540, seatMax: 800, seatDepth: 400, seatWidth: 420, seatGap: 60, seatH: 660, recline: 0, footFwd: 5, legroom: 60,
+            screens: { count: 2, layout: 'custom', dist: 500, bottom: 0, tilt: 8, list: [{ ...scr(19, '4:3', 480, 0, 0, 130, 8), mount: 'arm' }, seen(m, '4:3', cx, cz, -90, S.tray, 8)] },
+            objects: [{ id: 'o1', type: 'keyboard', kb: 'full', x: 150, z: 30, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' }, { id: 'o2', type: 'mouse', x: 150, z: 320, yaw: 0, use: 'frequent' }], hands: { L: 'o1', R: 'o2' } } },
+        { id: 'moving', name: 'Clinician leaning over to move the patient (standing)', seat: 'moving', bay: 2, z: 0, at: { x: -B.half - 20, z: tz, yaw: 0 }, eye: 1600, rise: 'bed', deskLabel: 'Height of the mattress', pics: [],
+          ws: { ...off, deskH: B.top, screens: look(B.half + 20, 0, 960), hands: { L: 'ctl:shoulder', R: 'ctl:hip' } } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.half, width: 2 * S.half, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: { ...off, deskH: B.top, screens: look(B.half - 60, 40, 1080, seen(m, '4:3', B.half + 20, nz, 180, B.top, 8), seen(v, '16:9', B.half + 20, nz, 180, B.top, 10)), hands: { L: 'ctl:cannula', R: 'ctl:line' } },
+      controls: [
+        { id: 'line', label: 'Ports of the line under the patient’s collarbone', kind: 'handle', bay: 0, face: 'patient', at: [95, 1100, -1400], rise: 'bed' }, { id: 'cannula', label: 'Cannula in the patient’s forearm', kind: 'handle', bay: 0, face: 'patient', at: [250, 905, -1080], rise: 'bed' },
+        { id: 'pump-top', label: 'Top syringe pump', kind: 'pushbutton', bay: 0, face: 'pumps', at: [860, 1480, -1985] }, { id: 'pump-low', label: 'Bottom syringe pump', kind: 'pushbutton', bay: 0, face: 'pumps', at: [860, 1050, -1985] },
+        { id: 'vent-near', label: 'Ventilator setting, from the far side of the bed', kind: 'knob', bay: 0, face: 'ventilator', at: [v.x + 140, 1120, v.z + 60] }, { id: 'bed-keys', label: 'Bed controls on the side rail', kind: 'pushbutton', bay: 0, face: 'bed', at: [B.half + 12, 610, -900], rise: 'bed' },
+        { id: 'drawer', label: 'Drawer under the keyboard', kind: 'handle', bay: 1, face: 'pendant', at: [1250, 850, -1930] }, { id: 'gas', label: 'Oxygen outlet on the pendant', kind: 'knob', bay: 1, face: 'pendant', at: [P[1].x + 116, 1540, P[1].z + 60] },
+        { id: 'shoulder', label: 'Far shoulder of the patient', kind: 'handle', bay: 2, face: 'patient', at: [170, 1130, -1430], rise: 'bed' }, { id: 'hip', label: 'Far hip of the patient', kind: 'handle', bay: 2, face: 'patient', at: [170, 880, -960], rise: 'bed' },
+        { id: 'vent-side', label: 'Ventilator setting', kind: 'knob', bay: 2, face: 'ventilator', at: [v.x + 140, 1120, v.z + 60] }],
+      controlFaces: { patient: 'The patient', pumps: 'Syringe pumps', ventilator: 'Ventilator', bed: 'Bed controls', pendant: 'Pendant by the door' },
+      fixtures: [...icuSolids(),
+        wall({ x: m.x, y: m.y, z: m.z, yaw: m.yaw, tilt: 8 }, 'Patient monitor', 'obs', md.w, md.h), wall({ x: v.x, y: v.y, z: v.z, yaw: v.yaw, tilt: 10 }, 'Ventilator display', 'vent', vd.w, vd.h),
+        wall({ x: S.tv.x, y: S.tv.y, z: S.tv.z, yaw: -90 }, 'Television facing the bed', 'tv', 930, 523),
+        { k: 'box', x: 980, y: 730, z: -260, d: 420, h: 40, w: 800, mat: 'metal', part: 'table', name: 'Overbed table' }],
+      // drawn by a model built and lit in Blender (pipeline/icu)
+      model: { glb: 'intensiveCare', shell: true, params: false, chair: 'stool', objects: { o1: 'keyboard', o2: 'mouse' }, pics: ['epr'],
+        surfaces: { floor: ['floor', 900, 0.12], bench: ['fabric', 90, 0.4], blanket: ['fabric', 90, 0.6], sheet: ['fabric', 120, 0.4] },
+        light: { exposure: 0.92, backdrop: '#cfd6da', outside: 1.3, sun: 0.7, sunColour: [1, 0.99, 0.97], sunDir: [-0.7, 1, 0.1], shade: 0.5, lamps: lamps.map(([x, z]) => ({ p: [x, 2980, z], to: [x + 1, 0, z], w: 900, h: 120, c: [1, 0.99, 0.97], r: 8 })) } },
+      view: { from: [1350, 1950, 2000], at: [-150, 1000, -1500] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Turning and proning a patient as a team (LFT)', 'Five people round the bed in an emergency (HBN 04-02 4.14)', 'What the nurse at the computer can see of the patient and the pumps', 'Alarm sounds: where each comes from and whether it is heard outside the door'] },
+      sources: ['Room and fittings: public photographs of the adult intensive care unit opened at Chelsea and Westminster Hospital in 2021, published by the hospital, its charity, its architect and its contractor; sizes read by eye, labels and display pages our own', 'Bed space of at least 25.5 m², access from all sides, ceiling of 3 m, what hangs on the pendants: Health Building Note 04-02, Critical care units (2013), 4.6, 4.14 and 4.17; this room is 29 m²', 'The patient, the bed and the equipment are generic; the places of the three people are ours'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-34']
+    };
+  }
   /* ---------------- search and rescue helicopter cabin (S-92 class; generic, indicative; ENV-28) ----------------
      The cabin of a medium rescue helicopter in the hover with its door open, laid out after public photographs and plan
      views of S-92 rescue cabins: the search console and its seat forward on the left, the winch operator's seat behind the
@@ -5734,6 +5812,7 @@ const HFE_ENV = (() => {
     landingCraft(),
     rescueCabin(),
     ambulance(),
+    intensiveCare(),
     operatingTheatre(),
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
@@ -6005,7 +6084,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, AM, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, AM, IC, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -6016,7 +6095,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
    (core/hmi_station.js) with its displays and panels. A frame is one page on one display of a set; frames that share a
    display (slot) are its pages. Both live in doc.canvas; the screens themselves are the prototype's own (core/hmi.js).
    The page's script is one scope, in this order: canvas.js, library.js, inspector.js, panes.js, present.js. */
-const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = '391c671fff30';
+const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = 'ca50b71ba2a2';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r = Math.round, r1 = v => String(Math.round(v * 10) / 10), copy = o => JSON.parse(JSON.stringify(o)), GL = { ok: '✓', warn: '!', bad: '✕' }, DPR = () => Math.min(2, devicePixelRatio || 1);
