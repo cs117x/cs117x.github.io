@@ -949,7 +949,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 51ca203e65b2</span></footer>
+  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build e95020c7a9d5</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -2568,9 +2568,14 @@ const HFE_ENV = (() => {
       const lt = laptop({ x: 300, z: -500, yaw: 30, deckY: 760, tilt: 18, ref: 760 });
       return {
         id: 'lorry-cab', name: 'Lorry driver’s cab', family: 'Land: logistics vehicle', domain: 'land', status: 'preview',
-        summary: 'A right-hand-drive military lorry cab: suspension seat, steering wheel, a vehicle display on an arm above the dashboard and a rugged laptop on a pedestal mount by the centre console. No desk. For reach to the wheel, the laptop and display, and head clearance.',
+        summary: 'A right-hand-drive military lorry cab, modelled in detail: suspension seat, steering wheel, instruments and switches, the gear console on the engine cover, a centre seat and a passenger seat with a roof hatch over it, a vehicle display on an arm above the dashboard and a rugged laptop on a pedestal mount. No desk. For reach to the wheel, the laptop and display, and head clearance.',
         blurb: 'Suspension seat, wheel and a laptop on a mount',
         roles: [{ id: 'driver', name: 'Driver (right seat)', z: 560 }],
+        // drawn by a model built and lit in Blender (pipeline/lorry): daylight from a road in open country all round the cab
+        model: { glb: 'lorryCab', shell: true, params: false, chair: 'crew', objects: { w: 'wheel', lt: 'laptop' }, pics: ['route', 'load'],
+          surfaces: { leatherS: ['fabric', 120, 0.4], leather: ['fabric', 120, 0.4], floor: ['floor', 500, 0.5] },
+          light: { exposure: 1.3, backdrop: '#b9c3cc', outside: 1.6, sun: 1.0, sunColour: [1, 0.98, 0.95], sunDir: [0.6, 0.75, 0.2], shade: 0.5, lamps: [] } },
+        view: { from: [-950, 1480, -900], at: [420, 900, -120] },
         shell: { kind: 'box', internal: { length: 2300, width: 1950, height: 1650 }, frontGap: 60, glass: ['front'] },
         params: Object.values(room('Cab internal width (side to side)', 'Cab internal depth (windscreen to back wall)', 'Floor to roof lining')),
         ws: {
@@ -2586,20 +2591,28 @@ const HFE_ENV = (() => {
         },
         panelSlots: LORRY_SLOTS,
         roleFixtures: [
-          // dashboard, steering column shroud and pedals
-          { k: 'box', x: 1000 - 140, y: 900, z: -300, d: 380, h: 260, w: 1500, mat: 'console' }, slotFixture(LORRY_SLOTS[0]),
-          { k: 'box', x: 600, y: 90, z: 100, d: 50, h: 160, w: 70, mat: 'dark', tilt: 30 },
-          { k: 'box', x: 600, y: 110, z: -80, d: 50, h: 160, w: 110, mat: 'dark', tilt: 30 }
+          // dashboard right across the cab, the instruments' hood on it, and the accelerator and brake pedals
+          { k: 'box', x: 1000 - 140, y: 900, z: -560, d: 380, h: 260, w: 2280, mat: 'console', stand: true }, slotFixture(LORRY_SLOTS[0]),
+          { k: 'box', x: 790, y: 1055, z: 0, d: 200, h: 50, w: 470, mat: 'dark', stand: true },
+          { k: 'box', x: 600, y: 90, z: 100, d: 50, h: 160, w: 70, mat: 'dark', tilt: 30, stand: true },
+          { k: 'box', x: 600, y: 110, z: -80, d: 50, h: 160, w: 110, mat: 'dark', tilt: 30, stand: true }
         ],
         fixtures: [
-          // passenger (commander) seat and the roof hatch above it, centre console
-          { k: 'box', front: 1300, y: 230, z: -560, d: 480, h: 460, w: 500, mat: 'console' },
-          { k: 'box', front: 1560, y: 820, z: -560, d: 90, h: 700, w: 480, mat: 'console', tilt: 12 },
-          { k: 'cyl', front: 1250, z: -560, y0: 1630, y1: 1650, r: 330, mat: 'dark' },
-          { k: 'box', front: 1150, y: 200, z: 0, d: 600, h: 400, w: 300, mat: 'console' }
+          // passenger (commander) seat and the roof hatch above it
+          { k: 'box', front: 1300, y: 230, z: -560, d: 480, h: 460, w: 500, mat: 'console', stand: true },
+          { k: 'box', front: 1560, y: 820, z: -560, d: 90, h: 700, w: 480, mat: 'console', tilt: 12, stand: true },
+          { k: 'cyl', front: 1250, z: -560, y0: 1630, y1: 1650, r: 330, mat: 'dark', stand: true },
+          // the engine cover between the seats, and on it the gear console beside the driver with its lever, and the centre seat
+          { k: 'box', front: 1362, y: 210, z: 0, d: 1175, h: 420, w: 540, mat: 'console', stand: true },
+          { k: 'box', front: 1125, y: 480, z: 185, d: 540, h: 120, w: 160, mat: 'dark', stand: true },
+          { k: 'box', front: 1040, y: 600, z: 185, d: 50, h: 120, w: 45, mat: 'dark', stand: true },
+          { k: 'box', front: 1355, y: 510, z: -105, d: 480, h: 180, w: 380, mat: 'console', stand: true },
+          { k: 'box', front: 1610, y: 900, z: -105, d: 90, h: 620, w: 380, mat: 'console', tilt: 12, stand: true },
+          // the panel of air vents over the windscreen
+          { k: 'box', front: 165, y: 1590, z: 0, d: 330, h: 120, w: 1500, mat: 'dark', stand: true }
         ],
         checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Direct vision through the windscreen and mirrors (driver’s field of view)', 'Pedal reach and travel, knee clearance to the wheel and column', 'Head clearance with a helmet, and ingress and egress over the step', 'Seat suspension travel and vibration (later)'] },
-        sources: ['Layout after public photographs of military and commercial lorry cabs; indicative dimensions only', 'Steering wheels of 450 to 550 mm on heavy goods vehicles (typical)', 'Rugged laptop of the size of current 14 inch semi-rugged models, about 345 × 235 × 33 mm; generic, no product geometry', 'Def Stan 00-250 and MIL-STD-1472 for the planned checks'],
+        sources: ['Layout after public photographs of right-hand-drive military lorry cabs (three seats, the gear console on the engine cover, a roof hatch); indicative dimensions only', 'The laptop and the display on its arm are our own additions, for a vehicle fitted with a command system', 'Steering wheels of 450 to 550 mm on heavy goods vehicles (typical)', 'Rugged laptop of the size of current 14 inch semi-rugged models, about 345 × 235 × 33 mm; generic, no product geometry', 'Def Stan 00-250 and MIL-STD-1472 for the planned checks'],
         reqs: ['ENV-07', 'ENV-08', 'ENV-14']
       };
     })(),
@@ -3852,7 +3865,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '51ca203e65b2', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
+const BUILD = 'e95020c7a9d5', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
 const K = HFE_LINKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
