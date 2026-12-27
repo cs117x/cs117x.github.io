@@ -857,7 +857,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hta.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build a8a2045c7c46</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hta.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 041df5c2e13b</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -3344,6 +3344,81 @@ const HFE_ENV = (() => {
     };
   }
 
+  /* ---------------- landing craft wheelhouse (generic, indicative; ENV-31) ----------------
+     The wheelhouse of a landing craft of the vehicle and personnel class, about 15 m long, beside a view over its covered troop bay and bow
+     ramp. The outside follows public photographs of the class; the inside follows the one public inside view of a landing craft's pilot house
+     found, in the US Army's operator's manual for a larger craft: the coxswain stands at the wheel before an instrument shelf under the
+     windows, with the engine levers to the right and the ramp's lever within reach. LC, in mm: x0 is the console's edge in the shell's
+     frame (x ahead, 0 the middle of the wheelhouse); face, the raked face the displays are in; wall, half and cant, the front wall, half the
+     width and the corner taken off each side; sill and head, the windows; well, ramp and stern, the craft outside. pipeline/landing_craft
+     reads the sizes from here. */
+  const LC = { x0: 380, cox: 300, nav: -480, face: [[335, 960], [455, 1290]], con: 770, wall: 1000, aft: -1000, half: 1150, cant: 380, sill: 1310, head: 1760, roof: 2080,
+    front: [[-740, -60], [60, 740]], side: [[-560, 60], [170, 520]], rear: [[-1040, -560], [560, 1040]], door: [-330, 330], beam: 2150, deck: 150, well: { half: 1350, x0: 1500, x1: 9300, top: 1240 }, ramp: { x: 9750, top: 1900, half: 1450 }, stern: -4100 };
+  function landingSolids() {
+    const X = x => x + LC.x0, Y = (a, b) => ({ y: (a + b) / 2, h: b - a }), out = [], t = 40, w = LC.half + t / 2;
+    const add = (k, o) => out.push({ k, stand: true, ...o }), b = (x, z, d, w_, y0, y1, o = {}) => add('box', { x, z, d, w: w_, ...Y(y0, y1), mat: 'console', ...o });
+    const flat = LC.half - LC.cant, bays = (list, lo, hi) => { const e = [lo, ...list.flat(), hi], r = []; for (let i = 0; i < e.length; i += 2) if (e[i + 1] > e[i]) r.push([e[i], e[i + 1]]); return r; };
+    // the front wall, below and above its windows and between them; the canted corners; the sides; the rear wall with its door
+    b(LC.wall + t / 2, 0, t, 2 * flat, 0, LC.sill); b(LC.wall + t / 2, 0, t, 2 * flat, LC.head, LC.roof); for (const [p, q] of bays(LC.front, -flat, flat)) b(LC.wall + t / 2, (p + q) / 2, t, q - p, LC.sill, LC.head);
+    const cx = LC.wall - LC.cant / 2 + 14, cz = LC.half - LC.cant / 2 + 14, cl = LC.cant * Math.SQRT2;
+    for (const s of [-1, 1]) {
+      for (const [y0, y1] of [[0, LC.sill], [LC.head, LC.roof]]) b(cx, s * cz, t, cl, y0, y1, { yaw: s * 45 });
+      for (const e of [-1, 1]) b(cx - e * (cl / 2 - 40) * Math.SQRT1_2, s * (cz + e * (cl / 2 - 40) * Math.SQRT1_2), t, 80, LC.sill, LC.head, { yaw: s * 45 });
+      const x1 = LC.wall - LC.cant; b((LC.aft + x1) / 2, s * w, x1 - LC.aft, t, 0, LC.sill); b((LC.aft + x1) / 2, s * w, x1 - LC.aft, t, LC.head, LC.roof);
+      for (const [p, q] of bays(LC.side, LC.aft, x1)) b((p + q) / 2, s * w, q - p, t, LC.sill, LC.head);
+    }
+    const rx = LC.aft - t / 2; for (const s of [-1, 1]) { const [p, q] = [LC.door[1], LC.half], m = LC.rear[1]; b(rx, s * (p + q) / 2, t, q - p, 0, LC.sill); b(rx, s * (p + q) / 2, t, q - p, LC.head, LC.roof); for (const [a, c] of bays([m], p, q)) b(rx, s * (a + c) / 2, t, c - a, LC.sill, LC.head); }
+    b(rx, 0, t, LC.door[1] - LC.door[0], 0, LC.sill, { name: 'Door, lower half' }); b(rx, 0, t, LC.door[1] - LC.door[0], LC.head, LC.roof);
+    b((LC.aft + LC.wall) / 2, 0, LC.wall - LC.aft + 2 * t, 2 * (LC.half + t), LC.roof, LC.roof + t, { name: 'Deckhead' });
+    // the console: a level shelf, the raked face and the ledge under the windows, on a cupboard with toe room; a small shelf in each corner
+    const P = p => p.map(([x, y]) => [X(x), y]);
+    add('prism', { axis: 'z', a0: -LC.con, a1: LC.con, pts: P([[0, 910], [0, 950], [LC.face[0][0], 950], ...LC.face, [LC.wall - LC.x0, 1295], [LC.wall - LC.x0, 910]]), mat: 'console', name: 'Console' });
+    b(X(360), 0, 2 * (LC.wall - X(360)), 2 * LC.con, 0, 910, { name: 'Console cupboards' });
+    add('cyl', { x: 900, z: LC.cox, y0: 1295, y1: 1365, r: 62, mat: 'dark', name: 'Compass' });
+    // over the windows: the radio and lighting panel; on the rear wall, the switchboard; a folding seat to port and lockers to starboard
+    b(X(500), 60, 200, 900, 1810, 2010, { name: 'Overhead panel', mat: 'rack' }); b(LC.aft + 75, -445, 150, 200, 1000, 1900, { mat: 'rack', name: 'Switchboard' });
+    b(LC.aft + 200, 760, 400, 700, 0, 820, { mat: 'rack', name: 'Lifejacket locker' }); b(-480, -LC.half + 60, 420, 100, 420, 900, { mat: 'dark', name: 'Folding seat, stowed' });
+    // the craft: side decks, the canopy over the troop bay, the ramp up at the bow, the after deck
+    const W = LC.well; for (const s of [-1, 1]) b((LC.stern + LC.ramp.x) / 2, s * (LC.beam + W.half) / 2, LC.ramp.x - LC.stern, LC.beam - W.half, -500, LC.deck - 1);
+    add('prism', { axis: 'x', a0: W.x0, a1: W.x1, pts: [[-W.half, 0], [-W.half, 620], [-W.half + 520, W.top], [W.half - 520, W.top], [W.half, 620], [W.half, 0]], mat: 'rack', name: 'Canopy over the troop bay' });
+    b(LC.ramp.x + 60, 0, 120, 2 * LC.ramp.half, 0, 1080, { mat: 'metal', name: 'Bow ramp' });
+    return out;
+  }
+  function landingCraft() {
+    const [[x0, y0], [x1, y1]] = LC.face, tilt = 20, deskH = 950, on = (size, z, y) => { const h = size * 25.4 * 0.6; return { ...scr(size, '4:3', Math.round(x0 + (y - y0) * (x1 - x0) / (y1 - y0) - 12), z, 0, Math.round(y + 9 - h / 2 * Math.cos(tilt * Math.PI / 180) - deskH), tilt), mount: 'flush' }; };
+    const ws = { solver: 'body', stance: 'standing', chair: 'crew', armrests: false, seatH: 450, deskStyle: 'none', deskSize: 'custom', deskWidth: 1540, deskDepth: LC.wall - LC.x0, deskH, deskT: 40, legroom: 120 };
+    return {
+      id: 'landing-craft', name: 'Landing craft wheelhouse', family: 'Maritime: amphibious', domain: 'maritime', status: 'preview',
+      summary: 'The wheelhouse of a landing craft (vehicle and personnel class) under way, modelled in detail: the coxswain standing at the wheel with the engine levers to the right, and a second crew member standing beside, one hand on a grab handle and the other on the ramp’s lever, before a console of displays and gauges under the windows, with the covered troop bay and the bow ramp ahead. For standing reach, display placement, and sightlines over the console and the ramp.',
+      blurb: 'Coxswain and second crew member standing in a wheelhouse',
+      roles: [{ id: 'cox', name: 'Coxswain (standing)', z: LC.cox, eye: 1600 },
+        { id: 'crew2', name: 'Second crew member (standing)', z: LC.nav, bay: 0, eye: 1600, pics: ['route'],
+          ws: { ...ws, screens: { count: 1, layout: 'custom', dist: on(12.1, 0, 1160).x, bottom: 0, tilt, list: [on(12.1, 0, 1160)] }, objects: [{ id: 'gr', type: 'stick', model: 'stick-side', x: 95, z: -215, yaw: 0, base: deskH, use: 'frequent' }, { id: 'rl', type: 'stick', model: 'stick-side', x: 95, z: 215, yaw: 0, base: deskH, use: 'frequent' }], hands: { L: 'gr', R: 'rl' } } }],
+      controls: [{ id: 'light', label: 'Searchlight handle', kind: 'handle', bay: 0, face: 'deckhead', at: [LC.x0 + 200, 1840, LC.nav - 60] }],
+      controlFaces: { deckhead: 'Deckhead' },
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * LC.half, width: LC.wall - LC.aft, height: LC.roof }, frontGap: 0 },
+      stations: 'mirror',
+      params: [],
+      ws: { ...ws,
+        screens: { count: 2, layout: 'custom', bottom: 0, tilt, list: [on(12.1, -300, 1160), on(12.1, 300, 1160)] },
+        objects: [
+          { id: 'w', type: 'wheel', model: 'wheel-helm', x: 150, z: 0, base: 1170, tilt: 35, use: 'frequent' },
+          { id: 't', type: 'throttle', model: 'throttle-generic', x: 120, z: 320, yaw: 0, base: deskH, use: 'frequent' }
+        ],
+        hands: { L: 'w', R: 't' }
+      },
+      fixtures: landingSolids(),
+      // drawn by a model built and lit in Blender (pipeline/landing_craft), by daylight through the windows
+      model: { glb: 'landingCraft', shell: true, params: false, chair: 'crew', objects: { w: 'wheel', t: 'levers', rl: 'ramp', gr: 'grab' }, pics: ['radar', 'chart'],
+        surfaces: { deck: ['floor', 300, 0.8], canopy: ['fabric', 90, 0.5], bag: ['fabric', 90, 0.5] },
+        light: { exposure: 1.2, backdrop: '#b4bdc4', outside: 2.6, sun: 0.7, sunColour: [1, 0.99, 0.97], sunDir: [0.5, 0.9, -0.35], shade: 0.6, lamps: [] } },
+      view: { from: [-1250, 1720, -780], at: [480, 1180, 120] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture' && g !== 'Trunk and seat'), planned: ['Sightline from the standing eye point over the console and the bow ramp', 'Head clearance to the deckhead and fittings with a helmet', 'Standing posture in a seaway: grab handles and bracing (ENV-10)', 'Door transit with kit', 'Reading the displays with night vision goggles worn'] },
+      sources: ['Landing craft vehicle and personnel class, about 15.7 m long and 4.3 m wide, three crew (public descriptions)', 'Wheelhouse shape, windows, mast and the two crew behind the front window: Crown copyright and press photographs of the class; sizes read by eye', 'Inside: the class’s own is not shown publicly, so the standing helm, instrument shelf, engine levers and ramp lever follow the pilot house in US Army TM 55-1905-217-12 (LCM-8, public domain), with present-day displays; the layout is ours and no craft is copied', 'Def Stan 00-250 and MIL-STD-1472 for the planned checks'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-09', 'ENV-10', 'ENV-14', 'ENV-31']
+    };
+  }
+
   /* ---------------- airborne mission crew cabin (generic, indicative; ENV-22) ----------------
      Mission consoles along both sides of a narrow-body cabin, each with one large display set in a light panel, a shelf with the keyboard and
      trackball, and a communications panel beside it, under a rounded stowage and duct fairing. The general style follows public
@@ -4042,28 +4117,7 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-08', 'ENV-14', 'ENV-26']
     },
     raidingCraft(),
-    {
-      id: 'landing-craft', name: 'Landing craft wheelhouse', family: 'Maritime: amphibious', domain: 'maritime', status: 'preview',
-      summary: 'The coxswain standing at the console of a small enclosed wheelhouse on a landing craft (vehicle and personnel class): helm wheel, throttle, a radar display on an arm and a chart display in the console, with windows all round. For standing reach, sightlines over the console and head clearance.',
-      blurb: 'Standing coxswain in a small wheelhouse',
-      roles: [{ id: 'cox', name: 'Coxswain (standing)', z: 0 }],
-      shell: { kind: 'box', internal: { length: 1500, width: 1500, height: 2000 }, frontGap: 40, glass: ['front', 'sides'], door: { side: 'rear', z: 0, width: 600, height: 1800 } },
-      params: Object.values(room('Wheelhouse internal width (side to side)', 'Wheelhouse internal depth', 'Deck to deckhead')),
-      ws: {
-        solver: 'body', stance: 'standing', chair: 'crew', seatH: 450,
-        deskStyle: 'console', deskSize: 'custom', deskWidth: 1200, deskDepth: 520, deskH: 1000, deskT: 40, legroom: 120,
-        screens: { count: 2, layout: 'custom', bottom: 0, tilt: 30, list: [{ ...scr(10.4, '4:3', 400, -330, 15, 160, 8), mount: 'arm' }, { ...scr(12.1, '4:3', 330, 260, -10, 0, 35), mount: 'flush' }] },
-        objects: [
-          { id: 'w', type: 'wheel', model: 'wheel-helm', x: 170, z: -20, base: 1130, tilt: 28, use: 'frequent' },
-          { id: 't', type: 'throttle', model: 'throttle-generic', x: 160, z: 330, yaw: 0, use: 'frequent' }
-        ],
-        hands: { L: 'w', R: 't' }
-      },
-      roleFixtures: [{ k: 'box', x: 560, y: 1700, z: 0, d: 250, h: 200, w: 1400, mat: 'rack' }],
-      checks: { now: ALL_NOW.filter(g => g !== 'Furniture' && g !== 'Trunk and seat'), planned: ['Sightline from the standing eye point over the console and the bow ramp', 'Head clearance to the deckhead and fittings with a helmet', 'Standing posture in a seaway: grab handles and bracing (ENV-10)', 'Door transit with kit'] },
-      sources: ['Landing craft vehicle and personnel class, as operated by the Royal Marines (public descriptions); all wheelhouse dimensions indicative, not any craft', 'Def Stan 00-250 and MIL-STD-1472 for the planned checks'],
-      reqs: ['ENV-07', 'ENV-08', 'ENV-09', 'ENV-10', 'ENV-14']
-    },
+    landingCraft(),
     rescueCabin(),
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
@@ -4332,7 +4386,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -4430,7 +4484,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'a8a2045c7c46';
+const BUILD = '041df5c2e13b';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
