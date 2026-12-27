@@ -944,7 +944,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build ebfcae8bc49e</span></footer>
+  <footer class="status"><span id="sb-file">untitled.heart.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 26a65f77982e</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -4135,45 +4135,6 @@ const HFE_ENV = (() => {
       sources: ['Landing craft vehicle and personnel class, as operated by the Royal Marines (public descriptions); all wheelhouse dimensions indicative, not any craft', 'Def Stan 00-250 and MIL-STD-1472 for the planned checks'],
       reqs: ['ENV-07', 'ENV-08', 'ENV-09', 'ENV-10', 'ENV-14']
     },
-    (() => {
-      const CABIN_LAMPS = [-3700, -1850, 0, 1850, 3700].flatMap(z => [[-420, z], [420, z]]);   // the cabin's roof lamps, in the shell's frame
-      const lt = laptop({ x: 320, z: 0, yaw: 0, deckY: 700, tilt: 15, ref: 700 });
-      return {
-        id: 'helicopter-cabin', name: 'Helicopter cabin (heavy-lift class)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
-        summary: 'Mission operators on crew seats facing the cabin wall of a heavy-lift helicopter, modelled in detail and in flight with the ramp open, each with a rugged laptop on a mounting tray and a display on a wall mount, and troop seats along the opposite wall. No desk. For reach and display placement in a cabin with low headroom.',
-        blurb: 'Crew seats facing the cabin wall, no desk',
-        roles: [{ id: 'op1', name: 'Mission operator 1', z: -700 }, { id: 'op2', name: 'Mission operator 2', z: 700, pics: ['load', 'camera'] }],
-        // CH-47 class cabin: about 9.3 m long, 2.29 m wide and 1.98 m high (public type data); consoles face the side wall
-        shell: { kind: 'box', internal: { length: 9300, width: 2290, height: 1980 }, frontGap: 60, door: { side: 'rear', z: -3800, width: 900, height: 1650 } },
-        stations: 'mirror',
-        params: Object.values(room('Cabin length', 'Cabin width (wall to wall)', 'Cabin floor to roof')),
-        ws: {
-          chair: 'crew', armrests: false, seatH: 440, seatMin: 380, seatMax: 500, seatDepth: 440, seatWidth: 460, recline: 10, footFwd: 10, headH: 740,
-          deskStyle: 'none', deskSize: 'custom', deskWidth: 600, deskDepth: 760, deskH: 700, deskT: 25, legroom: 700,
-          screens: { count: 2, layout: 'custom', bottom: 0, tilt: 10, list: [lt.scr, { ...scr(10.4, '4:3', 640, 0, 0, 420, 8), mount: 'arm' }] },
-          objects: [lt.kb],
-          hands: { L: 'lt', R: 'lt' }
-        },
-        roleFixtures: [{ k: 'box', x: 810, y: 1280, z: 0, d: 10, h: 320, w: 380, mat: 'glass', stand: true }],
-        // drawn by a model built and lit in Blender (pipeline/heli_cabin): lamps along the roof, and daylight from the windows and the open ramp
-        model: { glb: 'helicopterCabin', shell: true, params: false, chair: 'crew', objects: { lt: 'laptop' }, pics: ['route', 'camera'], desk: { home: 'op1', parts: ['tray', 'mount'] },
-          surfaces: { quilt: ['fabric', 160, 0.6], webR: ['fabric', 60, 0.8] },
-          light: { exposure: 1.1, backdrop: '#101316', outside: 1.5, sun: 0.7, sunColour: [1, 0.97, 0.92], sunDir: [-0.3, 1, 0.2], shade: 0.5, lamps: CABIN_LAMPS.map(([x, z]) => ({ p: [x, 1840, z], to: [x + 1, 0, z], w: 260, h: 260, c: [1, 0.96, 0.9], r: 18 })) } },
-        view: { from: [-900, 1500, -3300], at: [300, 900, 800] },
-        fixtures: [
-          // troop seats along the opposite wall, and the floor rails
-          // (they stop short of the crew door)
-          { k: 'box', front: 2290 - 230, y: 420, z: 420, d: 420, h: 50, w: 7280, mat: 'console', stand: true },
-          { k: 'box', front: 2290 - 25, y: 800, z: 420, d: 30, h: 650, w: 7280, mat: 'wall', stand: true },
-          ...[-500, 500].map(dz => ({ k: 'cyl', axis: 'z', front: 1145 + dz, y: 8, z: 0, len: 9000, r: 10, mat: 'metal', stand: true })),
-          { k: 'box', front: 270, y: 380, z: 3150, d: 480, h: 760, w: 1500, mat: 'rack', part: 'cargo', name: 'Strapped cargo' },
-          { k: 'box', front: 250, y: 720, z: -3300, d: 440, h: 1440, w: 620, mat: 'rack', part: 'rack', name: 'Equipment rack' }
-        ],
-        checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Head clearance to the roof and fittings when standing to move along the cabin (ENV-09)', 'Crash-attenuating seat stroke clearance below the seat', 'Laptop and tray restraint and the strike envelope in a crash (later)', 'Vibration and display legibility in flight (later)'] },
-        sources: ['CH-47 class cabin, about 9.3 × 2.29 × 1.98 m (public type data)', 'Operator stations, trays and display mounts indicative; not any aircraft fit', 'Rugged laptop of the size of current 14 inch semi-rugged models, about 345 × 235 × 33 mm; generic', 'Def Stan 00-970 and MIL-STD-1472 for the planned checks'],
-        reqs: ['ENV-07', 'ENV-08', 'ENV-14', 'ENV-27']
-      };
-    })(),
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
       summary: 'Two pilots side by side in a medium-lift helicopter, modelled in detail and seen in flight over the sea: crashworthy seats, a cyclic between each pilot’s knees and a collective beside the seat, yaw pedals, five displays across the instrument panel, two larger control displays at the head of the centre console, console rails for panels between the seats and overhead, chin windows, a large windscreen and crew doors. For reach to the flight controls and consoles, sightlines over the panel and through the chin windows, and head clearance.',
@@ -4539,7 +4500,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'ebfcae8bc49e';
+const BUILD = '26a65f77982e';
 const Q = HFE_HEART, SH = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
