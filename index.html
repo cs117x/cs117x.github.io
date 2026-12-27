@@ -99,17 +99,13 @@ h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;te
 canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* room for the drift: at rest the hero itself fills the column */
 @media (max-width:860px){canvas{height:calc((100vw - 40px)*.98)}}
 /* the heroes' own controls, small and out of the way: 24 px targets round 8 px dots */
-.turns{position:absolute;left:0;right:0;top:100%;display:flex;justify-content:center;align-items:center}
-.turns[hidden]{display:none}
-.turns button{width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;border-radius:50%}
-.turns button::before{content:"";width:8px;height:8px;border-radius:50%;background:#6b747e;transition:background .2s}
-.turns button:hover::before{background:var(--ink)}
-.turns button[aria-pressed="true"]::before{background:var(--accent)}
-.turns button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.turns .pause{margin-left:6px}
-.turns .pause::before{width:7px;height:9px;border-radius:0;background:linear-gradient(90deg,#8b949e 0 2.5px,transparent 2.5px 4.5px,#8b949e 4.5px)}
-.turns .pause:hover::before{background:linear-gradient(90deg,var(--ink) 0 2.5px,transparent 2.5px 4.5px,var(--ink) 4.5px)}
-.turns .pause.off::before{width:0;height:0;background:none!important;border:5px solid transparent;border-left:8px solid #8b949e;border-right:0}
+.heroes{position:absolute;left:0;right:0;top:100%;display:flex;justify-content:center;align-items:center}
+.heroes[hidden]{display:none}
+.heroes button{width:24px;height:24px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center;border-radius:50%}
+.heroes button::before{content:"";width:8px;height:8px;border-radius:50%;background:#6b747e;transition:background .2s}
+.heroes button:hover::before{background:var(--ink)}
+.heroes button[aria-pressed="true"]::before{background:var(--accent)}
+.heroes button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .foot{padding-block:0 24px;font-size:12px;color:var(--faint)}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px}
 .by{display:inline-flex;align-items:center;gap:10px}
@@ -201,11 +197,10 @@ canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* ro
   </section>
   <figure class="figure">
     <canvas id="c" role="img" aria-label="A 3D model, loading"></canvas>
-    <div class="turns" role="group" aria-label="3D models" hidden>
-      <button type="button" data-hero="control-room" aria-pressed="true" aria-label="Nuclear control room" title="Nuclear control room"></button>
+    <div class="heroes" role="group" aria-label="3D models" hidden>
+      <button type="button" data-hero="control-room" aria-pressed="false" aria-label="Nuclear control room" title="Nuclear control room"></button>
       <button type="button" data-hero="space-station" aria-pressed="false" aria-label="International Space Station" title="International Space Station"></button>
       <button type="button" data-hero="surgical-robot" aria-pressed="false" aria-label="Surgical robot" title="Surgical robot"></button>
-      <button type="button" class="pause"></button>
     </div>
   </figure>
 </main>
@@ -487,17 +482,17 @@ function surgicalRobot() {
     } };
 }
 
-// ---------------- the heroes, in turn (Dylan, 2026-12-27) ----------------
-// Each is shown for HOLD seconds, then fades to the page's black and the next fades in. The next one is only fetched once the
-// one before it is on screen. A dot goes straight to a hero, and the last button stops and starts the turns.
+// ---------------- the heroes: one at random on each page load (Dylan, 2026-12-27) ----------------
+// Never the one shown on the last visit, so that a reload always brings another. Only the model shown is fetched; a dot goes to
+// another hero, fading through the page's black.
 const HEROES = {
   'control-room': { make: controlRoom, alt: "The main control room of a generic nuclear power station (our own model, indicative only), seen from behind the operators' desk: a horseshoe of five control boards with alarm tiles above, a core map, mimic diagrams, meters and control switches, and blank displays on the desk and the wall, drifting gently from side to side" },
   'space-station': { make: spaceStation, alt: 'The International Space Station in sunlight against black space, seen from above and ahead on its port side (simplified from a 3D model by NASA; NASA does not endorse this site): the long truss with eight solar array wings that turn to follow the sun, white radiators, and the modules below it, drifting gently from side to side' },
   'surgical-robot': { make: surgicalRobot, alt: "A robotic surgery system (our own model, indicative only): a white cart whose boom carries four arms, each holding an instrument on a rail and moving slowly, with the surgeon's console in front and the vision trolley behind" },
 };
-const KEYS = Object.keys(HEROES), HOLD = num('hold', 14), FADE = num('fade', .8);
-const dots = KEYS.map(k => document.querySelector(`.turns [data-hero="${k}"]`)), pause = document.querySelector('.turns .pause');       // the social image (tools/brand.py) has no buttons
-let at = null, held = 0, next = null, paused = reduce, t = num('t', 0), last = performance.now(), composer = null, render = null, bloom = null;
+const KEYS = Object.keys(HEROES), FADE = num('fade', .8);
+const dots = KEYS.map(k => document.querySelector(`.heroes [data-hero="${k}"]`));       // the social image (tools/brand.py) has no buttons
+let at = null, t = num('t', 0), last = performance.now(), composer = null, render = null, bloom = null;
 const hero = k => HEROES[k].it ||= (() => {
   const it = HEROES[k].make(); it.key = k; it.ready = it.load().then(() => { it.ok = true; canvas.dataset.loaded = KEYS.filter(q => HEROES[q].it?.ok).join(' '); return true; }).catch(e => { console.warn('hero ' + k, e); it.failed = true; return false; }); return it;
 })();
@@ -525,34 +520,29 @@ function draw(now) {
 let going = 0;
 const mark = k => dots.forEach((d, i) => d?.setAttribute('aria-pressed', String(KEYS[i] === k)));
 async function show(k) {
-  const mine = ++going, it = hero(k); if (at === it) { next = after(k); return; }
-  mark(k);
+  const mine = ++going, it = hero(k); mark(k); if (at === it) { canvas.style.opacity = 1; return; }       // back to the one shown, perhaps in mid-fade
   if (!(await it.ready)) { if (mine === going && after(k)) show(after(k)); return; }
   if (mine !== going) return;
   if (at) { canvas.style.opacity = 0; await new Promise(r => setTimeout(r, FADE * 1000)); if (mine !== going) return; }
-  at = it; held = 0; frame(); draw(performance.now());       // its first drawing builds its shaders, behind the black
+  at = it; frame(); draw(performance.now());       // its first drawing builds its shaders, behind the black
   canvas.setAttribute('aria-label', HEROES[k].alt); canvas.dataset.hero = k; canvas.dataset.ready = '1'; canvas.style.opacity = 1;
-  mark(k); next = after(k); if (next && !paused) (window.requestIdleCallback || setTimeout)(() => hero(next));
 }
 function loop(now) {
   const dt = Math.min(now - last, 50); last = now;
   if (!reduce) t += dt * 0.00016;
-  if (at) {
-    held += dt / 1000; draw(now);
-    if (!paused && next && held > HOLD) { if (hero(next).ok) { held = 0; show(next); } else if (hero(next).failed) next = after(at.key); }
-  }
+  draw(now);
   if (!qs.has('still')) requestAnimationFrame(loop);
 }
-if (qs.has('still')) paused = true;
-if (pause) {
-  const said = () => { pause.title = paused ? 'Turn through the 3D models' : 'Stop turning through the 3D models'; pause.setAttribute('aria-label', paused ? 'Turn through the 3D models' : 'Stop turning through the 3D models'); pause.classList.toggle('off', paused); };
-  pause.addEventListener('click', () => { paused = !paused; held = 0; said(); if (!paused && next) hero(next); });
-  dots.forEach((d, i) => d.addEventListener('click', () => show(KEYS[i])));
-  said(); document.querySelector('.turns').hidden = false;
+if (dots[0]) { dots.forEach((d, i) => d.addEventListener('click', () => show(KEYS[i]))); document.querySelector('.heroes').hidden = false; }
+function pick() {
+  const LAST = 'hfe-lab-hero'; let was = null; try { was = localStorage.getItem(LAST); } catch (e) { /* private window: any hero will do */ }
+  const from = KEYS.filter(k => k !== was), k = from[Math.floor(Math.random() * from.length)];
+  try { localStorage.setItem(LAST, k); } catch (e) { /* as above */ }
+  return k;
 }
 canvas.style.transition = `opacity ${FADE}s ease`;
 new ResizeObserver(size).observe(canvas); size();
-show(KEYS.includes(qs.get('hero')) ? qs.get('hero') : KEYS[0]).then(() => requestAnimationFrame(loop));
+show(KEYS.includes(qs.get('hero')) ? qs.get('hero') : pick()).then(() => requestAnimationFrame(loop));
 </script>
 </body>
 </html>
