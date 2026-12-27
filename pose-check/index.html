@@ -167,6 +167,7 @@ const HFE_SOLVER = (() => {
     MHRIG: 'MakeHuman default skeleton (makehuman/data/rigs/default.mhskel, CC0 1.0, Data Collection AB, Joel Palmius, Jonas Hauquier): the chain of deforming bones from the pelvis to the head (spine05 to spine01, neck01 to neck03, head) is the link model\'s spine and neck, one segment per bone, so the body surface is skinned bone for bone. The vertebrae each bone carries are read from where its joints sit on the base mesh (pipeline/manikin/build_manikin.py prints them). A tool convention, to be verified.',
     LEVELS: 'Representative segmental ranges of motion (flexion plus extension, lateral bend to one side, axial rotation to one side) from White A.A., Panjabi M.M. (1990) Clinical Biomechanics of the Spine, 2nd ed., Lippincott, Table 2-3 (cervical, as Table 2-1 and 2-2 for C0 to C2), Table 2-6 (thoracic) and Table 2-9 (lumbar), summed over the joints each spine and neck segment carries and shared out in those proportions (the motion of the spine as a whole, divided between its levels, after Monheit G., Badler N.I. (1991) A kinematic model of the human spine and torso. IEEE Comput Graph Appl 11(2):29–38). Each level is limited to its share of the whole range. The values are representative, to be verified against the tables.',
     NASA: 'NASA-STD-3001 Volume 2, Appendix E, Table E.3-1 Unsuited Range of Motion (nasa.gov, page updated 22 April 2026): measured in 1 g in the 2007/2008 study in the NASA Johnson Space Center Anthropometry and Biomechanics Facility. Single values for a crew population, not percentiles. US Government work.',
+    NBP: 'Neutral body posture in weightlessness: NASA-STD-3000 volume 1 (Man-Systems Integration Standards), 3.3.4.3, from Skylab crews. Included angles of hip 128°, knee 133°, ankle 111° and elbow 122°, the upper arm 36° forward and 39° out, the head 24° down. Later crews measured on the station and in flight differ from it by several degrees and from each other by more (Kim and Young 2019, NASA; STS-57), so it is a starting posture and not a limit. US Government work.',
     NASA1979: 'NASA-STD-3001 Volume 2, Appendix E, Table E.3-1, rows marked "1979 Study": Thornton W., Jackson J., Anthropometric Study of Astronaut Candidates, 1979 to 1980 (unpublished data, NASA-JSC, SP-2-86L-064), kept in the table because the 2007/2008 study did not re-measure them.',
     DELEVA: 'de Leva P. (1996) Adjustments to Zatsiorsky–Seluyanov\'s segment inertia parameters. J Biomech 29(9):1223–1230, Table 4: segment mass as a share of body mass and centre-of-mass position along the segment, young adult men and women.'
   };
@@ -934,11 +935,19 @@ const HFE_SOLVER = (() => {
        kneeling      both knees and the tucked toes on the floor, trunk upright
        halfKneeling  right knee and toes down, left foot flat in front
        prone         lying face down on the pelvis and thighs, propped on the elbows, head up
+       floating      weightless (ENV-41): held only by the insteps hooked under a foot rail (spec.rail, { x, y }, the rail's
+                     centre). Nothing is balanced or stood on: the body turns freely about the rail, and every joint is drawn
+                     to the neutral body posture measured in orbit (NEUTRAL)
      spec: { stance, floor (y, default 0), x (default 0: ankles for standing and crouching, knees for kneeling, hip joint
      for prone; a preference held with weight place per mm, default 1, or fixed when place is 0), width (ankle or knee spacing, default the hip-joint spacing), hands: { L, R } (world wrist points),
      gaze (world point), sex (for the mass distribution), margin (mm the centre of mass keeps inside the support,
      default 20), lim, extra (more targets) } */
-  const STANCES = ['standing', 'crouching', 'kneeling', 'halfKneeling', 'prone'];
+  const STANCES = ['standing', 'crouching', 'kneeling', 'halfKneeling', 'prone', 'floating'];
+  // the neutral body posture in weightlessness, as joint angles in degrees of flexion (NASA-STD-3000 vol. 1, 3.3.4.3, from
+  // Skylab: included angles of hip 128, knee 133, ankle 111 and elbow 122; upper arm 36 forward and 39 out; head 24 down).
+  // The figure's trunk is one straight line, so the trunk is left as it is. Crews differ widely about it.
+  const NEUTRAL = { 'thigh*.flex': 52, 'shank*.flex': 47, 'foot*.dorsi': -21, 'upperarm*.flex': 36, 'upperarm*.abd': 39, 'forearm*.flex': 58, 'head.flex': 24 };
+  const RAIL_R = 16;   // the foot rail's radius, mm (a handrail)
   // preferred joint angles (degrees), the pelvis's starting pitch, and how firmly the centre of mass is drawn to the middle
   // of the support (feet: to mid-foot; kneeling: none, as the body rests over the knees, not between the knees and toes)
   const STANCE_PREF = {
@@ -946,7 +955,8 @@ const HFE_SOLVER = (() => {
     crouching:    { tilt: -38, pull: 0.2, j: { 'lumbar.flex': 20, 'trunk.flex': 10, 'thigh*.flex': 80, 'shank*.flex': 85, 'foot*.dorsi': 15, 'forearm*.flex': 60, 'upperarm*.flex': 30, 'upperarm*.abd': 10, 'head.flex': -20 } },
     kneeling:     { tilt: 0, pull: 0, j: { 'shank*.flex': 90, 'foot*.dorsi': -10, 'toes*.dorsi': 60, 'forearm*.flex': 10, 'upperarm*.abd': 5 } },
     halfKneeling: { tilt: 0, pull: 0.02, j: { 'thighL.flex': 90, 'shankL.flex': 90, 'shankR.flex': 90, 'footR.dorsi': -10, 'toesR.dorsi': 60, 'forearm*.flex': 10, 'upperarm*.abd': 5 } },
-    prone:        { tilt: -90, j: { 'lumbar.flex': -10, 'trunk.flex': -5, 'head.flex': -40, 'upperarm*.flex': 150, 'upperarm*.abd': 20, 'forearm*.flex': 100, 'foot*.dorsi': -45, 'toes*.dorsi': 30, 'thigh*.flex': -5 } }
+    prone:        { tilt: -90, j: { 'lumbar.flex': -10, 'trunk.flex': -5, 'head.flex': -40, 'upperarm*.flex': 150, 'upperarm*.abd': 20, 'forearm*.flex': 100, 'foot*.dorsi': -45, 'toes*.dorsi': 30, 'thigh*.flex': -5 } },
+    floating:     { tilt: 0, j: NEUTRAL }
   };
   /* ---- pose library ----
      Named postures on top of the stances. A pose is a stance, preferred joint angles (degrees, '*' for both sides; laid
@@ -973,9 +983,11 @@ const HFE_SOLVER = (() => {
     kneelingAtEase:    { stance: 'kneeling', label: 'Upright, arms by the sides', hands: 'free', gaze: 'free', j: { 'forearm*.flex': 10, 'upperarm*.abd': 6 } },
     halfKneeling:      { stance: 'halfKneeling', label: 'At the controls' },
     halfKneelingAtEase:{ stance: 'halfKneeling', label: 'Upright, arms by the sides', hands: 'free', gaze: 'free', j: { 'forearm*.flex': 10, 'upperarm*.abd': 6 } },
-    prone:             { stance: 'prone', label: 'Propped on the elbows' }
+    prone:             { stance: 'prone', label: 'Propped on the elbows' },
+    floating:          { stance: 'floating', label: 'At the controls' },
+    floatingNeutral:   { stance: 'floating', label: 'Neutral body posture, at rest', hands: 'free', gaze: 'free' }
   };
-  const STANCE_LABEL = { seated: 'Seated', standing: 'Standing', crouching: 'Crouching', kneeling: 'Kneeling', halfKneeling: 'Half kneeling (right knee down)', prone: 'Prone' };
+  const STANCE_LABEL = { seated: 'Seated', standing: 'Standing', crouching: 'Crouching', kneeling: 'Kneeling', halfKneeling: 'Half kneeling (right knee down)', prone: 'Prone', floating: 'Weightless, feet under a rail' };
   // the pose to use: the named one when it belongs to the stance, else the stance's own
   const poseFor = (stance, id) => POSES[id] && POSES[id].stance === (stance || 'seated') ? { id, ...POSES[id] } : { id: stance || 'seated', ...POSES[stance || 'seated'] };
   // does the pose keep the task's target for this hand ('L' or 'R'), and for the gaze
@@ -1034,6 +1046,14 @@ const HFE_SOLVER = (() => {
       kneeDown('R', x0, wz);
       footFlat('L', x0 + R.Lthigh, -wz);
       pelvisY = y0 + rr.shank[0] + R.Lthigh;
+    } else if (st === 'floating') {
+      // the insteps under the rail: held there, but free to turn about it
+      const rail = spec.rail || { x: x0, y: y0 + R.Hm }, top = [0.27 * R.FL, -0.45 * R.Hm, 0];
+      for (const [k, s_] of [['L', -1], ['R', 1]]) {
+        on('foot' + k, top, [rail.x, rail.y - RAIL_R, s_ * wz], [1, 1, 1]);
+        T.push({ type: 'aim', seg: 'foot' + k, local: [0, 0, 1], world: [0, 0, 1], w: 3 });   // side by side, not rolled over
+      }
+      init['pelvis.ty'] = rail.y + 0.9 * (R.Lshank + R.Lthigh); init['pelvis.tx'] = rail.x - 0.45 * R.Lthigh;
     } else {
       // prone: on the abdomen, thighs and knees, propped on the elbows
       // the abdomen rests on the floor (the lower end of the trunk's capsule), the hip joint placed at x0
@@ -1046,8 +1066,8 @@ const HFE_SOLVER = (() => {
       }
       pelvisY = y0 + rr.trunk[0];
     }
-    init['pelvis.tx'] = st === 'prone' ? x0 : x0 + (st === 'halfKneeling' ? 0.3 * R.Lthigh : st === 'crouching' ? -0.3 * R.Lthigh : 0);
-    init['pelvis.ty'] = st === 'crouching' ? y0 + R.Hm + 0.45 * (R.Lshank + R.Lthigh) : pelvisY;
+    if (st !== 'floating') init['pelvis.tx'] = st === 'prone' ? x0 : x0 + (st === 'halfKneeling' ? 0.3 * R.Lthigh : st === 'crouching' ? -0.3 * R.Lthigh : 0);
+    if (st !== 'floating') init['pelvis.ty'] = st === 'crouching' ? y0 + R.Hm + 0.45 * (R.Lshank + R.Lthigh) : pelvisY;
     // an arm with a hand target starts raised forward, so it comes to a control from in front rather than from below
     for (const k of ['L', 'R']) if (spec.hands && spec.hands[k] && st !== 'prone') Object.assign(init, { [`upperarm${k}.flex`]: 45 * D2R, [`upperarm${k}.abd`]: 10 * D2R, [`forearm${k}.flex`]: 70 * D2R, [`forearm${k}.pron`]: 60 * D2R });
     const q0 = qOf(sk, init);
@@ -1071,7 +1091,9 @@ const HFE_SOLVER = (() => {
       T.push({ type: 'look', seg: 'head', origin: sk.lm.eye[1], local: [Math.cos(-ed), Math.sin(-ed), 0], world: gaze, w: st === 'prone' ? 0.5 : 2, scale: 300 });   // prone, the body stays on the floor rather than straining to look up
     } else T.push({ type: 'aim', seg: 'head', local: [0, 1, 0], world: [0, 1, 0], w: st === 'prone' || headPref ? 0 : 0.5 });
     if (contacts.length) T.push({ type: 'com', contacts, margin: spec.margin == null ? 20 : spec.margin, sex: spec.sex, w: 5, pull: STANCE_PREF[st].pull });
-    T.push({ type: 'above', y: y0, w: 5 });
+    // weightless there is no floor to stay above; free of any task, the body is drawn upright only enough to give one answer
+    if (st === 'floating') T.push({ type: 'aim', seg: 'trunk', local: [0, 1, 0], world: [0, 1, 0], w: 0.05 });
+    else T.push({ type: 'above', y: y0, w: 5 });
     if (spec.extra) T.push(...spec.extra);
     // the trunk may extend from the seated reference (which is slightly reclined) when standing up straight
     const lim = { ...(spec.lim || {}) };
@@ -1103,6 +1125,15 @@ const HFE_SOLVER = (() => {
     }
     const c = com(sk, res.F, spec.sex), poly = S.contacts.length ? supportPoly(sk, res.F, S.contacts) : null;
     return { ...res, stance: spec.stance || 'standing', com: c, support: poly, stability: poly ? insidePoly([c[0], c[2]], poly) : null, targets: S.targets };
+  }
+
+  // how far a solved body is from the weightless neutral posture: each joint's difference in degrees, and the largest
+  function fromNeutral(sk, q) {
+    const joints = {}; let max = 0, worst = '';
+    for (const [k, v] of Object.entries(NEUTRAL)) for (const s_ of k.includes('*') ? ['L', 'R'] : ['']) {
+      const id = k.replace('*', s_), d = q[sk.dofIndex[id]] * R2D - v; joints[id] = d; if (Math.abs(d) > max) { max = Math.abs(d); worst = id; }
+    }
+    return { joints, max, worst };
   }
 
   /* ---- shapes for contact: signed distance (mm, negative inside), world frame ----
@@ -1304,7 +1335,7 @@ const HFE_SOLVER = (() => {
   }
   const qOf = (sk, obj) => { const q = new Array(sk.dofs.length).fill(0); for (const [k, v] of Object.entries(obj)) if (k in sk.dofIndex) q[sk.dofIndex[k]] = v; return q; };
 
-  return { SOURCES, ROM, ROM_SETS, ROM_NASA, useRom, romSet, SPINE_SHARE, SEG_ROM, RIG, LEVEL_SHARE, levelAngles, POSES, STANCE_LABEL, poseFor, poseHand, poseGaze, poseAngles, jointReg, trunkAngle, SEGMENT_MASS, STANCES, residuals, reference, comParts, com, hull, insidePoly, stance, pose, skeleton, fk, point, dir, landmarks, capsLandmarks, capsuleRadii, capsules, partName, box, boxFromMinMax, pointBox, capsuleBox, clearance, capsuleShape, capsuleCapsule, capsuleObstacle, segSeg, SELF_PAIRS, trunkShape, selfClearance, contacts, romReport, romText, solve, angles, qOf, rotAxis, sdf, hand, handGeom, handPose, DIGITS, GRASP_MAX, mv, mtv, D2R, R2D };
+  return { SOURCES, ROM, ROM_SETS, ROM_NASA, useRom, romSet, SPINE_SHARE, SEG_ROM, RIG, LEVEL_SHARE, levelAngles, POSES, STANCE_LABEL, poseFor, poseHand, poseGaze, poseAngles, jointReg, trunkAngle, SEGMENT_MASS, STANCES, residuals, reference, comParts, com, hull, insidePoly, stance, pose, NEUTRAL, RAIL_R, fromNeutral, skeleton, fk, point, dir, landmarks, capsLandmarks, capsuleRadii, capsules, partName, box, boxFromMinMax, pointBox, capsuleBox, clearance, capsuleShape, capsuleCapsule, capsuleObstacle, segSeg, SELF_PAIRS, trunkShape, selfClearance, contacts, romReport, romText, solve, angles, qOf, rotAxis, sdf, hand, handGeom, handPose, DIGITS, GRASP_MAX, mv, mtv, D2R, R2D };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_SOLVER;
 
@@ -2385,7 +2416,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_POSEVA
 </script>
 <script>
 (() => {
-const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', BUILD = '0e44ea436f8e';
+const MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/', MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', BUILD = 'b92ca3cb952a';
 const MANIKIN = {"stature": 1754.0, "sittingheight": 917.0, "eyeheightsitting": 808.0, "shoulderheightsitting": 600.0, "cervicaleheightsitting": 692.0, "elbowrestheight": 235.0, "shoulderelbowlength": 368.0, "radialestylionlength": 271.0, "handlength": 190.0, "poplitealheight": 402.0, "kneeheightsitting": 560.0, "buttockkneelength": 615.0, "buttockpopliteallength": 474.0, "thighclearance": 190.0, "lateralmalleolusheight": 74.0, "footlength": 274.0, "footbreadthhorizontal": 114.0, "biacromialbreadth": 443.0, "bideltoidbreadth": 553.0, "hipbreadthsitting": 435.0, "buttockdepth": 253.0, "chestdepth": 282.0, "abdominalextensiondepthsitting": 280.0, "headlength": 205.0, "headbreadth": 156.0, "tragiontopofhead": 130.0, "weightkg": 101.4};
 const $ = s => document.querySelector(s);
 const C = HFE_CAPTURE, V = HFE_POSEVAL, E = HFE_ERGO;

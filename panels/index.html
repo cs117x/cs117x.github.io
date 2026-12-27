@@ -793,7 +793,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-s" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build 3b97c91585c3</span></footer>
+  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build 9ffce0bcddd2</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -5108,6 +5108,83 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-37']
     };
   }
+  /* ---------------- the Cupola of the International Space Station (ENV-41) ----------------
+     The seven-window module where crew work the station's robotic arm. Its sizes are NASA's: the shapes come from the interior
+     model NASA publishes (3D Resources, "ISS (E) (Internal)"), and what is below is read off that model. The way up is
+     towards the Earth, as crew at the robotic workstation have it: the windows are overhead and around the head, and the legs
+     hang in Node 3 below. Nothing here is a floor; y 0 is 829 mm below the hatchway. pipeline/cupola builds its model. */
+  const CU = {
+    hatch: 829, ring: [872, 1106, 1010], shelf: 1478, half: 738, bench: [921, 1179], bezel: 26,   // the hatchway; the wall ring; where the windows' frames start; the equipment boxes round the hatchway
+    low: { r: 800, y: 1552 }, high: { r: 520, y: 2030 }, top: { y: 2044, r: 400, out: 536 },         // the window frames' foot and head, as distance to the flats; the frame of the round window
+    monitors: [[500, 1634, -1, 0], [371, 1634, -281, 45], [350, 1634, 290, -30]], size: 12.3,         // x, y, z and turn of the three displays: middle, left, right
+    panel: { x: [277, 652], y: [1018, 1200], z: [-531, -164] }, shelf2: { x: [353, 722], y: [1143, 1220], z: [-157, 503] }, post: { x: [607, 760], y: [907, 1448] },
+    thc: { x: 462, y: 1385, z: -226 }, rhc: { x: 470, y: 1262, z: 274 }, ball: { x: 420, y: 1236, z: 410 },
+    rail: { x: 200, y: 300 }, node: 690
+  };
+  function cupolaSolids() {
+    const C = CU, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat }), D = Math.PI / 180;
+    // a flat piece of wall facing the axis, in six or eight round it: from (r0, y0) to (r1, y1), w wide, 40 mm thick
+    const facet = (deg, r0, y0, r1, y1, w, mat) => {
+      const L = Math.hypot(r1 - r0, y1 - y0), r = (r0 + r1) / 2 + 20 * (y1 - y0) / L, y = (y0 + y1) / 2 + 20 * (r0 - r1) / L;
+      st({ k: 'box', x: r * Math.cos(deg * D), y, z: r * Math.sin(deg * D), d: 40, h: L, w, yaw: -deg, tilt: Math.atan2(r0 - r1, y1 - y0) / D }, mat);
+    };
+    for (let i = 0; i < 12; i++) facet(i * 30 + 15, C.ring[2] - 6, C.hatch, C.ring[2] - 6, C.shelf, 545);
+    // the ledge from the wall ring in to the windows' frames, and the hatchway's rim
+    for (let i = 0; i < 6; i++) { const a = i * 60 + 30; st({ k: 'box', x: 905 * Math.cos(a * D), y: C.shelf + 20, z: 905 * Math.sin(a * D), d: 190, h: 40, w: 1040, yaw: -a }); }
+    for (const [x, z, d, w] of [[870, 0, 260, 840], [-870, 0, 260, 840], [0, 870, 840, 260], [0, -870, 840, 260]]) st({ k: 'box', x, y: (C.bench[0] + C.bench[1]) / 2, z, d, h: C.bench[1] - C.bench[0], w }, 'rack');
+    // six side windows, each a frame round its glass, and the round window overhead drawn as six flats
+    for (let i = 0; i < 6; i++) {
+      const a = i * 60 + 30, { low: l, high: h, top: t } = C, at = k => [l.r + (h.r - l.r) * k, l.y + (h.y - l.y) * k];
+      facet(a, ...at(0), ...at(0.12), 900, 'frame'); facet(a, ...at(0.88), ...at(1), 620, 'frame'); facet(a, ...at(0.12), ...at(0.88), 640, 'glass');
+      const b = a + 30, m = 1 / Math.cos(30 * D), e = k => [m * at(k)[0] - 25, at(k)[1]]; facet(b, ...e(0), ...e(1), 130, 'frame');
+      st({ k: 'box', x: 455 * Math.cos(a * D), y: t.y + 20, z: 455 * Math.sin(a * D), d: 110, h: 40, w: 560, yaw: -a }, 'frame');
+    }
+    st({ k: 'cyl', x: 0, z: 0, r: t_(C), y0: 2086, y1: 2108 }, 'glass');
+    // the robotic workstation: the control panel, the tray with the laptop's back, the post, and the box of each hand controller
+    const bx = (x0, x1, y0, y1, z0, z1, mat = 'console') => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0 }, mat), P = C.panel, S = C.shelf2;
+    st({ k: 'prism', axis: 'z', pts: [[P.x[0], P.y[0]], [P.x[1], P.y[0]], [P.x[1], 1277], [P.x[0], P.y[1] - 8]], a0: P.z[0], a1: P.z[1] }, 'console');
+    bx(...S.x, ...S.y, S.z[0], 350); bx(...S.x, ...S.y, 350, S.z[1]); bx(606, 700, 907, 1448, -170, -92); bx(606, 700, 907, 1448, 159, 236);
+    bx(500, 634, 1321, 1448, -328, -125, 'dark'); bx(366, 604, 1220, 1256, 210, 338, 'dark'); bx(366, 646, 1019, 1143, 210, 338, 'dark');
+    // the way down into Node 3: its walls either side of the legs
+    for (const s of [-1, 1]) { bx(s < 0 ? -C.node - 40 : C.node, s < 0 ? -C.node : C.node + 40, -700, 780, -670, 680, 'wall'); }
+    return out;
+  }
+  const t_ = C => C.top.r - 20;
+  function cupola() {
+    const C = CU, ref = 1200, h = disp(C.size, '4:3', {}).h;
+    return {
+      id: 'iss-cupola', name: 'Cupola, International Space Station', family: 'Space', domain: 'space', status: 'preview',
+      summary: 'The seven-window Cupola of the International Space Station, drawn from the interior model NASA publishes: an astronaut floats at the robotic workstation, feet under a rail in Node 3 below, with the three displays, the two hand controllers and the Earth filling the windows. Weightless, so nothing is scored for body weight: RULA, REBA, arm strength and balance are left out, and the posture is compared with the neutral one measured in orbit.',
+      blurb: 'Robotic arm workstation, weightless',
+      roles: [{ id: 'operator', name: 'Robotic arm operator (weightless)', seat: 'rws', bay: 0, z: 0, at: { x: 0, z: 0, yaw: 0 }, eye: 1780 }],
+      // the wall ring is 2.07 m across inside; from the hatchway to the round window is 1.26 m (NASA's model)
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2070, width: 2070, height: 2108 }, frontGap: 0 },
+      params: [],
+      ws: {
+        solver: 'body', stance: 'floating', railX: C.rail.x, railH: C.rail.y, chair: 'crew', armrests: false, seatH: 430, deskStyle: 'none', deskH: ref, deskWidth: 660, deskDepth: 100, deskT: 30, shoe: 0,
+        screens: { count: 3, layout: 'custom', dist: 500, bottom: 0, tilt: 0, list: C.monitors.map(([x, y, z, yaw]) => ({ ...scr(C.size, '4:3', x, z, yaw, Math.round(y - h / 2 - ref), 0), mount: 'flush' })) },
+        // the rotational hand controller, under the right hand
+        objects: [{ id: 'o1', type: 'stick', model: 'stick-side', x: C.rhc.x, z: C.rhc.z, yaw: 0, base: C.rhc.y, use: 'frequent' }],
+        hands: { L: 'ctl:thc', R: 'o1' }
+      },
+      controls: [
+        { id: 'thc', label: 'Translational hand controller', kind: 'handle', bay: 0, face: 'rws', at: [C.thc.x, C.thc.y, C.thc.z] },
+        { id: 'estop', label: 'Emergency stop (safing)', kind: 'pushbutton', bay: 0, face: 'rws', at: [345, 1222, -250] },
+        { id: 'camera', label: 'Camera select', kind: 'knob', bay: 0, face: 'rws', at: [345, 1222, -440] },
+        { id: 'ball', label: 'Trackball', kind: 'pushbutton', bay: 0, face: 'rws', at: [C.ball.x, C.ball.y, C.ball.z] },
+        { id: 'rail-l', label: 'Window handrail, left', kind: 'handle', bay: 0, face: 'rails', at: [352, 1465, -630] }, { id: 'rail-r', label: 'Window handrail, right', kind: 'handle', bay: 0, face: 'rails', at: [352, 1465, 640] },
+        { id: 'audio', label: 'Audio terminal', kind: 'knob', bay: 0, face: 'rails', at: [-560, 1420, 560] }],
+      controlFaces: { rws: 'Robotic workstation controls', rails: 'Handrails and audio terminal' },
+      fixtures: cupolaSolids(),
+      model: { glb: 'issCupola', shell: true, params: false, chair: 'crew', objects: { o1: 'stick' }, pics: ['arm', 'armL', 'armR'],
+        light: { exposure: 1.0, backdrop: '#05070b', outside: 1.4, sun: 0.9, sunColour: [0.93, 0.97, 1], sunDir: [-0.25, 1, 0.2], shade: 0.5, lamps: [[0, 0]].map(([x, z]) => ({ p: [x, 2060, z], to: [x, 0, z + 1], w: 700, h: 700, c: [0.8, 0.92, 1], r: 9 })) } },
+      view: { from: [-1900, 1130, 1720], at: [150, 1620, 0] },
+      checks: { now: ALL_NOW.filter(g => !['Furniture', 'Posture scores', 'Strength', 'Trunk and seat'].includes(g)), planned: ['A second crew member at the windows', 'Force reacted at the foot rail when a control is pushed or a stowage bag is moved', 'Outside view of the arm past the window frames, for each eye position', 'The lengthening of the spine in weightlessness (NASA-STD-3001 gives about 3% of stature)'] },
+      sources: ['Shapes and sizes: NASA 3D Resources, "ISS (E) (Internal)", github.com/nasa/NASA-3D-Resources (free to use; NASA does not endorse this site)', 'Module: 2.95 m across, 1.5 m high, six side windows and one 80 cm round window, two crew (ESA and eoPortal, ISS Cupola)', 'Neutral body posture: NASA-STD-3000 vol. 1, 3.3.4.3, from Skylab crews', 'The foot rail’s place, the grip of the right hand controller and the display pages are our own; the emergency stop and camera controls are placed by eye on the control panel'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-14', 'ENV-41']
+    };
+  }
+
   /* ---------------- search and rescue helicopter cabin (S-92 class; generic, indicative; ENV-28) ----------------
      The cabin of a medium rescue helicopter in the hover with its door open, laid out after public photographs and plan
      views of S-92 rescue cabins: the search console and its seat forward on the left, the winch operator's seat behind the
@@ -5546,6 +5623,7 @@ const HFE_ENV = (() => {
     ultrasoundRoom(),
     pharmacyIsolator(),
     nuclearGlovebox(),
+    cupola(),
     operatingTheatre(),
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
@@ -5817,7 +5895,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, AM, IC, US, IS, GB, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -6153,7 +6231,7 @@ const HFE_EVIDENCE = (() => {
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
 HFE_PROJECT_UI.init({ tool: 'panel', name: 'Panel Builder' });   // the shared project's button (core/project.js, apps/common/project_ui.js)
-const BUILD = '3b97c91585c3';
+const BUILD = '9ffce0bcddd2';
 const P = HFE_PANEL;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
