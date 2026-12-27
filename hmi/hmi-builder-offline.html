@@ -734,7 +734,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build 8d6a8e270913</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build 33c0984ced9a</span></footer>
 </div>
 
 <div id="show" hidden role="dialog" aria-modal="true" aria-label="Present">
@@ -1464,7 +1464,7 @@ const HFE_HMI = (() => {
   /* ---------------- widget types ----------------
      props: what Interface Studio's inspector edits. kind: text, num, expr, actions, var, colour, select, items, tracks, bool, image, lines */
   const P = (k, label, kind, opt) => ({ k, label, kind, ...(opt || {}) });
-  const SIZE = P('size', 'Text size (px)', 'num'), VIS = P('visibleWhen', 'Visible when', 'expr');
+  const SIZE = P('size', 'Text size (px)', 'num'), VIS = P('visibleWhen', 'Visible when', 'expr'), EVEN = P('even', 'All text at the text size', 'bool');   // EVEN is not in def, so older files are unchanged
   const CLR = ['green', 'amber', 'red', 'cyan', 'white', 'grey', 'magenta', 'blue'];
   const TYPES = {
     panel:   { name: 'Panel', group: 'Layout', w: 240, h: 160, def: { title: '', fill: PANEL, stroke: EDGE },
@@ -1502,12 +1502,12 @@ const HFE_HMI = (() => {
     // ---- flight instruments: generic glass-cockpit conventions (attitude in the middle, speed tape left, altitude tape
     // right, heading below), drawn in our own style; not the layout or look of any manufacturer's display
     attitude: { name: 'Attitude indicator', group: 'Flight', w: 400, h: 400, def: { pitch: '', roll: '', range: 25, size: 16 },
-               props: [P('pitch', 'Pitch variable (°, nose up +)', 'var'), P('roll', 'Roll variable (°, right wing down +)', 'var'), P('range', 'Pitch shown above and below (°)', 'num'), SIZE, VIS] },
+               props: [P('pitch', 'Pitch variable (°, nose up +)', 'var'), P('roll', 'Roll variable (°, right wing down +)', 'var'), P('range', 'Pitch shown above and below (°)', 'num'), SIZE, EVEN, VIS] },
     tape:    { name: 'Speed or altitude tape', group: 'Flight', w: 110, h: 400, def: { var: '', label: 'KT', span: 80, step: 10, labelEvery: 2, side: 'left', bug: '', decimals: 0, min: null, size: 20 },
                props: [P('var', 'Variable', 'var'), P('label', 'Label', 'text'), P('span', 'Range shown (units)', 'num'), P('step', 'Tick every (units)', 'num'), P('labelEvery', 'Number every n ticks', 'num'),
-                       P('side', 'Tape sits on the', 'select', { opts: ['left', 'right'] }), P('bug', 'Selected value variable', 'var'), P('min', 'Red below (units)', 'num'), P('decimals', 'Decimal places', 'num'), SIZE, VIS] },
+                       P('side', 'Tape sits on the', 'select', { opts: ['left', 'right'] }), P('bug', 'Selected value variable', 'var'), P('min', 'Red below (units)', 'num'), P('decimals', 'Decimal places', 'num'), SIZE, EVEN, VIS] },
     compass: { name: 'Heading rose', group: 'Flight', w: 400, h: 220, def: { var: '', style: 'arc', course: '', bug: '', size: 16 },
-               props: [P('var', 'Heading variable (°)', 'var'), P('style', 'Style', 'select', { opts: ['arc', 'rose'] }), P('course', 'Course variable (°)', 'var'), P('bug', 'Heading bug variable (°)', 'var'), SIZE, VIS] },
+               props: [P('var', 'Heading variable (°)', 'var'), P('style', 'Style', 'select', { opts: ['arc', 'rose'] }), P('course', 'Course variable (°)', 'var'), P('bug', 'Heading bug variable (°)', 'var'), SIZE, EVEN, VIS] },
     hud:     { name: 'Head-up display', group: 'Flight', w: 900, h: 700, def: { pitch: '', roll: '', heading: '', speed: '', alt: '', fpa: '', gload: '', colour: '#46ff7a', size: 22 },
                props: [P('pitch', 'Pitch variable', 'var'), P('roll', 'Roll variable', 'var'), P('heading', 'Heading variable', 'var'), P('speed', 'Airspeed variable', 'var'), P('alt', 'Altitude variable', 'var'),
                        P('fpa', 'Flight path angle variable (°)', 'var'), P('gload', 'Normal acceleration variable (g)', 'var'), P('colour', 'Symbology colour', 'colour'), SIZE, VIS] },
@@ -2210,7 +2210,7 @@ const HFE_HMI = (() => {
         if (!a) continue; const y = hy - a * k; if (Math.abs(y) > R * 0.95) continue;
         const L = a % 10 === 0 ? R * 0.42 : a % 5 === 0 ? R * 0.22 : R * 0.1;
         g.beginPath(); g.moveTo(-L / 2, y); g.lineTo(L / 2, y); g.stroke();
-        if (a % 10 === 0) { txt(g, String(Math.abs(a)), -L / 2 - 6, y, px * 0.85, '#fff', 'right', true); txt(g, String(Math.abs(a)), L / 2 + 6, y, px * 0.85, '#fff', 'left', true); }
+        if (a % 10 === 0 && !(w.even && Math.abs(y) > R * 0.6)) { txt(g, String(Math.abs(a)), -L / 2 - 6, y, px * (w.even ? 1 : 0.85), '#fff', 'right', true); txt(g, String(Math.abs(a)), L / 2 + 6, y, px * (w.even ? 1 : 0.85), '#fff', 'left', true); }
       }
       g.restore();
       // roll scale (fixed) and pointer (moves with the sky)
@@ -2239,7 +2239,7 @@ const HFE_HMI = (() => {
         for (let t = first, i = 0; t <= v + span / 2; t += step, i++) {
           const y = cy - (t - v) * k, n = Math.round(t / step), major = n % (+w.labelEvery || 2) === 0;
           g.beginPath(); g.moveTo(edge, y); g.lineTo(edge + dir * (major ? 16 : 9), y); g.stroke();
-          if (major) txt(g, String(Math.round(t)), edge + dir * 22, y, px * 0.8, '#e9eef2', right ? 'left' : 'right');
+          if (major) txt(g, String(Math.round(t)), edge + dir * 22, y, px * (w.even ? 1 : 0.8), '#e9eef2', right ? 'left' : 'right');
         }
         const b = +sc[w.bug];
         if (w.bug && Number.isFinite(b)) { const y = Math.min(w.y + w.h, Math.max(w.y, cy - (b - v) * k)); g.fillStyle = COLOURS.magenta; g.beginPath(); g.moveTo(edge, y); g.lineTo(edge - dir * 12, y - 9); g.lineTo(edge - dir * 12, y + 9); g.closePath(); g.fill(); }
@@ -2251,7 +2251,7 @@ const HFE_HMI = (() => {
       else { g.moveTo(w.x + w.w + 10, cy); g.lineTo(w.x + w.w, cy - bh / 2); g.lineTo(w.x + 2, cy - bh / 2); g.lineTo(w.x + 2, cy + bh / 2); g.lineTo(w.x + w.w, cy + bh / 2); }
       g.closePath(); g.fill(); g.stroke();
       txt(g, ok ? v.toFixed(Math.max(0, w.decimals | 0)) : '–', w.x + w.w / 2, cy + 1, px, '#ffffff', 'center', true);
-      if (w.label) { g.fillStyle = '#000'; g.fillRect(w.x, w.y, w.w, hb); txt(g, w.label, w.x + w.w / 2, w.y + hb / 2, px * 0.7, COLOURS.cyan, 'center', true); }
+      if (w.label) { g.fillStyle = '#000'; g.fillRect(w.x, w.y, w.w, hb); txt(g, w.label, w.x + w.w / 2, w.y + hb / 2, px * (w.even ? 1 : 0.7), COLOURS.cyan, 'center', true); }
     },
     compass(g, w, sc) {
       const h = +sc[w.var] || 0, px = +w.size || 16, rose = w.style === 'rose', top = px * 1.5 + 18;
@@ -2260,9 +2260,9 @@ const HFE_HMI = (() => {
       g.strokeStyle = '#e9eef2'; g.lineWidth = 2;
       for (let d = 0; d < 360; d += 5) {
         const a = rad(d); if (!rose && Math.sin(a) > -0.35) continue;
-        const l = d % 30 === 0 ? 16 : d % 10 === 0 ? 11 : 6;
+        const l = d % 30 === 0 ? 16 : d % 10 === 0 ? 11 : 6, q = R - (w.even ? 16 + px * 0.65 : 30);
         g.beginPath(); g.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.lineTo(cx + Math.cos(a) * (R - l), cy + Math.sin(a) * (R - l)); g.stroke();
-        if (d % 30 === 0) { const lab = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d] || String(d / 10); txt(g, lab, cx + Math.cos(a) * (R - 30), cy + Math.sin(a) * (R - 30), px * 0.9, '#e9eef2', 'center', true); }
+        if (d % 30 === 0) { const lab = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[d] || String(d / 10); txt(g, lab, cx + Math.cos(a) * q, cy + Math.sin(a) * q, px * (w.even ? 1 : 0.9), '#e9eef2', 'center', true); }
       }
       const pointer = (d, c, kind) => {
         if (!Number.isFinite(d)) return; const a = rad(d);
@@ -2676,7 +2676,8 @@ const HFE_HMI = (() => {
     { name: 'fpa', type: 'number', init: 1.5, unit: '°' }, { name: 'gload', type: 'number', init: 1.0, unit: 'g' }, { name: 'mach', type: 'number', init: 0.62 },
     { name: 'selSpd', type: 'number', init: 330, unit: 'kt' }, { name: 'selAlt', type: 'number', init: 20000, unit: 'ft' }, { name: 'selHdg', type: 'number', init: 60, unit: '°' },
     { name: 'crs', type: 'number', init: 50, unit: '°' }, { name: 'apMode', type: 'text', init: 'HDG' }, { name: 'vMode', type: 'text', init: 'ALT ACQ' }, { name: 'ap', type: 'bool', init: true }];
-  const softkeys = (y, items) => ({ id: 'keys', type: 'menu', x: 12, y, w: 1000, h: 50, orient: 'row', size: 17, items });
+  const FT = 52, WPTS = [['ALPHA', '052', 18], ['BRAVO', '071', 46], ['CHARLIE', '118', 83], ['HOME', '228', 140]];   // the flight displays' text size, in pixels
+  const softkeys = items => ({ id: 'keys', type: 'menu', x: 0, y: 666, w: 1024, h: 100, orient: 'row', gap: 32, size: FT, items });
   const PRESETS = {
     process: { name: 'Process mimic: transfer line', group: 'Plant', screens: 2,
       summary: 'Two tanks, two pumps and a valve as a mimic with levels, a trend, an alarm list and a control page with set point entry. Everything on it is a common control-room element, and the plant is made up.',
@@ -2708,30 +2709,31 @@ const HFE_HMI = (() => {
       build: () => ({ vars: FLIGHT_VARS.concat([{ name: 'aoa', type: 'number', init: 1.5, unit: '°' }, { name: 'drift', type: 'number', init: 0, unit: '°' }, { name: 'hudFmt', type: 'text', init: 'uk' }]),
         screens: [{ id: 'symb', name: 'Head-up symbology', w: 1000, h: 1000, bg: '#000000', widgets: [{ id: 'hudsym', type: 'symbology', x: 0, y: 0, w: 1000, h: 1000, format: 'uk', formatVar: 'hudFmt', colour: '#46ff7a' }] }] }) },
     flight: { name: 'Glass cockpit: primary flight and navigation displays', group: 'Flight', screens: 2,
-      summary: 'A primary flight display (attitude, speed and altitude tapes with selected-value bugs, vertical speed, heading arc and a mode strip) and a navigation display (heading rose with course and heading bug, waypoints). Soft keys change the selected heading and altitude and switch pages.',
+      summary: 'A primary flight display (attitude, speed and altitude tapes with selected-value bugs, vertical speed, heading arc and a mode strip) and a navigation display (heading rose with course and heading bug, waypoints). Soft keys change the selected heading and altitude and switch pages. Text and keys are sized to be read and pressed in flight on an 8 inch display.',
       suggest: [{ env: 'fast-jet', role: 'pilot', node: 'ws.scr.0', screen: 'pfd' }, { env: 'fast-jet', role: 'pilot', node: 'ws.scr.1', screen: 'nd' }],
-      build: () => ({ vars: FLIGHT_VARS.concat([{ name: 'wpt', type: 'number', init: 1 }]), screens: [
+      build: () => ({ vars: FLIGHT_VARS.concat([{ name: 'wpt', type: 'number', init: 1 }, { name: 'brg', type: 'text', init: '052', unit: '°' }, { name: 'dst', type: 'number', init: 18, unit: 'NM' }]), screens: [
+        // sized for an 8 inch, 4:3 head-down display at 700 mm: 24 minutes of arc (MIL-STD-1472H 5.17.18.3), 15 mm keys 5 mm apart
         { id: 'pfd', name: 'Primary flight display', w: 1024, h: 768, bg: '#05080b', widgets: [
-          { id: 'fma', type: 'panel', x: 0, y: 0, w: 1024, h: 60, title: '', fill: '#0b1117', stroke: '#26323d' },
-          L('m1', 140, 12, 200, 36, 'SPD {selSpd}', 20, 'green', { align: 'centre' }), L('m2', 412, 12, 200, 36, '{apMode}', 20, 'green', { align: 'centre', bold: true }),
-          L('m3', 684, 12, 200, 36, '{vMode}', 20, 'cyan', { align: 'centre' }), { id: 'apl', type: 'lamp', x: 900, y: 12, w: 100, h: 36, text: 'AP', onWhen: 'ap', colour: 'green', size: 18 },
-          { id: 'adi', type: 'attitude', x: 262, y: 80, w: 500, h: 500, pitch: 'pitch', roll: 'roll', range: 25, size: 16 },
-          { id: 'spd', type: 'tape', x: 120, y: 80, w: 120, h: 500, var: 'ias', label: 'KT', span: 80, step: 10, labelEvery: 2, side: 'left', bug: 'selSpd', min: 160, decimals: 0, size: 22 },
-          { id: 'altt', type: 'tape', x: 784, y: 80, w: 130, h: 500, var: 'alt', label: 'FT', span: 800, step: 100, labelEvery: 2, side: 'right', bug: 'selAlt', min: null, decimals: 0, size: 22 },
-          { id: 'vsb', type: 'bar', x: 930, y: 120, w: 84, h: 420, label: 'V/S', var: 'vs', min: -4000, max: 4000, warn: null, alarm: null, dir: 'high', unit: '', orient: 'column', size: 16 },
-          L('mach', 120, 590, 120, 30, 'M {mach:2}', 20, 'white', { align: 'centre' }),
-          L('salt', 784, 590, 130, 30, '{selAlt}', 20, 'cyan', { align: 'centre' }),
-          { id: 'hsi', type: 'compass', x: 262, y: 586, w: 500, h: 120, var: 'hdg', style: 'arc', course: 'crs', bug: 'selHdg', size: 16 },
-          softkeys(712, [{ text: 'HDG −', onClick: 'selHdg = (selHdg + 355) % 360' }, { text: 'HDG +', onClick: 'selHdg = (selHdg + 5) % 360' },
-            { text: 'ALT −', onClick: 'selAlt = selAlt - 500' }, { text: 'ALT +', onClick: 'selAlt = selAlt + 500' }, { text: 'AP', onClick: 'toggle ap', activeWhen: 'ap' }, { text: 'NAV ▸', onClick: 'goto nd' }])] },
+          { id: 'fma', type: 'panel', x: 0, y: 0, w: 1024, h: 100, title: '', fill: '#0b1117', stroke: '#26323d' },
+          L('m1', 8, 14, 250, 72, 'SPD {selSpd:0}', FT, 'green', { align: 'centre' }), L('m2', 290, 14, 170, 72, '{apMode}', FT, 'green', { align: 'centre', bold: true }),
+          L('m3', 490, 14, 270, 72, '{vMode}', FT, 'cyan', { align: 'centre' }), { id: 'apl', type: 'button', x: 852, y: 2, w: 164, h: 96, text: 'AP', onClick: 'toggle ap', activeWhen: 'ap', enabledWhen: '', size: FT },
+          { id: 'spd', type: 'tape', x: 8, y: 108, w: 160, h: 480, var: 'ias', label: 'KT', span: 80, step: 10, labelEvery: 2, side: 'left', bug: 'selSpd', min: 160, decimals: 0, size: FT, even: true },
+          { id: 'adi', type: 'attitude', x: 186, y: 108, w: 500, h: 332, pitch: 'pitch', roll: 'roll', range: 20, size: FT, even: true },
+          { id: 'altt', type: 'tape', x: 704, y: 108, w: 180, h: 480, var: 'alt', label: 'FT', span: 800, step: 100, labelEvery: 2, side: 'right', bug: 'selAlt', min: null, decimals: 0, size: FT, even: true },
+          L('vsl', 890, 108, 130, 60, 'V/S', FT, 'white', { align: 'centre' }),
+          { id: 'vsb', type: 'bar', x: 890, y: 108, w: 130, h: 480, label: '', var: 'vs', min: -4000, max: 4000, warn: null, alarm: null, dir: 'high', unit: '', orient: 'column', size: FT },
+          L('mach', 8, 592, 178, 60, 'M {mach:2}', FT, 'white', { align: 'left' }),
+          L('salt', 704, 592, 180, 60, '{selAlt}', FT, 'cyan', { align: 'centre' }),
+          { id: 'hsi', type: 'compass', x: 190, y: 444, w: 500, h: 212, var: 'hdg', style: 'arc', course: 'crs', bug: 'selHdg', size: FT, even: true },
+          softkeys([{ text: 'HDG−', onClick: 'selHdg = (selHdg + 355) % 360' }, { text: 'HDG+', onClick: 'selHdg = (selHdg + 5) % 360' },
+            { text: 'ALT−', onClick: 'selAlt = selAlt - 500' }, { text: 'ALT+', onClick: 'selAlt = selAlt + 500' }, { text: 'NAV', onClick: 'goto nd' }])] },
         { id: 'nd', name: 'Navigation display', w: 1024, h: 768, bg: '#05080b', widgets: [
-          { id: 'rose', type: 'compass', x: 152, y: 20, w: 620, h: 680, var: 'hdg', style: 'rose', course: 'crs', bug: 'selHdg', size: 20 },
-          L('gs', 16, 16, 220, 30, 'GS {ias} KT', 20, 'white'), L('wind', 16, 52, 220, 30, 'WIND 270/25', 18, 'cyan'),
-          L('nxt', 790, 16, 220, 30, 'NEXT WPT', 16, 'grey'),
-          { id: 'wpts', type: 'table', x: 790, y: 50, w: 222, h: 260, columns: 'WPT | BRG | NM', rows: ['ALPHA | 052 | 18', 'BRAVO | 071 | 46', 'CHARLIE | 118 | 83', 'HOME | 228 | 140'], var: 'wpt', size: 16 },
-          L('tip', 790, 320, 222, 60, 'Press a waypoint to select it', 14, 'grey'),
-          softkeys(712, [{ text: '◂ PFD', onClick: 'goto pfd' }, { text: 'CRS −', onClick: 'crs = (crs + 355) % 360' }, { text: 'CRS +', onClick: 'crs = (crs + 5) % 360' },
-            { text: 'HDG −', onClick: 'selHdg = (selHdg + 355) % 360' }, { text: 'HDG +', onClick: 'selHdg = (selHdg + 5) % 360' }])] }
+          { id: 'rose', type: 'compass', x: 62, y: 4, w: 560, h: 648, var: 'hdg', style: 'rose', course: 'crs', bug: 'selHdg', size: FT, even: true },
+          L('gs', 8, 4, 240, 60, 'GS {ias:0}', FT, 'white'), L('wind', 436, 4, 312, 60, 'W 270/25', FT, 'cyan', { align: 'right' }),
+          { id: 'wpts', type: 'menu', x: 760, y: 0, w: 256, h: 512, orient: 'column', gap: 32, size: FT, items: WPTS.map(([n, b, nm], i) => ({ text: n, onClick: `wpt = ${i + 1}; brg = '${b}'; dst = ${nm}`, activeWhen: `wpt == ${i + 1}` })) },
+          L('brg', 760, 516, 256, 60, '{brg}°', FT, 'white', { align: 'centre' }), L('dst', 760, 580, 256, 60, '{dst} NM', FT, 'white', { align: 'centre' }),
+          softkeys([{ text: 'PFD', onClick: 'goto pfd' }, { text: 'CRS−', onClick: 'crs = (crs + 355) % 360' }, { text: 'CRS+', onClick: 'crs = (crs + 5) % 360' },
+            { text: 'HDG−', onClick: 'selHdg = (selHdg + 355) % 360' }, { text: 'HDG+', onClick: 'selHdg = (selHdg + 5) % 360' }])] }
       ] }) },
     hud: { name: 'Head-up display', group: 'Flight', screens: 1,
       summary: 'Monochrome green symbology on black: pitch ladder (dashed below the horizon), flight path marker, waterline mark, heading scale, airspeed and altitude boxes and normal acceleration. Shares its flight variables with the glass cockpit preset.',
@@ -5736,7 +5738,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
    (core/hmi_station.js) with its displays and panels. A frame is one page on one display of a set; frames that share a
    display (slot) are its pages. Both live in doc.canvas; the screens themselves are the prototype's own (core/hmi.js).
    The page's script is one scope, in this order: canvas.js, library.js, inspector.js, panes.js, present.js. */
-const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = '8d6a8e270913';
+const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = '33c0984ced9a';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r = Math.round, r1 = v => String(Math.round(v * 10) / 10), copy = o => JSON.parse(JSON.stringify(o)), GL = { ok: '✓', warn: '!', bad: '✕' }, DPR = () => Math.min(2, devicePixelRatio || 1);
