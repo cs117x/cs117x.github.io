@@ -979,7 +979,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.qsort.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 600a13315ff2</span></footer>
+  <footer class="status"><span id="sb-file">untitled.qsort.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build f402eb975a59</span></footer>
 </div>
 <div class="take" id="take" hidden></div>
 <button class="btn kexit" id="kexit" hidden title="Facilitator: leave the hand-over screen">Exit hand-over</button>
@@ -2819,6 +2819,73 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-40']
     };
   }
+  /* ---------------- fusion remote handling control room (the UK control room JET's robots are worked from, 2023; indicative; ENV-43) ----------------
+     The operator of a two-armed robot inside a fusion reactor sits with no desk, a master arm hanging from overhead at each hand, facing a wall of
+     camera views; what the robot's hands feel is fed back through the arms. After the UK Atomic Energy Authority's public photograph of the upgraded
+     control room at Culham (taken November 2023, published February 2024). Beside the operator, where the photograph does not reach, a desk of our own
+     for the camera operator and the boom operator, whose jobs are in published papers. The handles rise and fall with the height set for
+     them. pipeline/remote_handling builds its model from these numbers. */
+  const RH = {
+    x: 3000, z: 3700, height: 3100, seat: [250, -900],
+    wall: { x: 2320, size: 43, cols: [-1924, -962, 0, 962, 1924], rows: [455, 1000, 1545], back: 160 }, top: { x: 2180, size: 65, cols: [-1455, 0, 1455], y: 2110, tilt: -10 },
+    grip: { x: 270, z: 225, base: 820 }, arm: { joint: 215, out: 200, top: 2330, r: 42 }, head: { x: [40, 560], y: [2130, 2480], half: 590 },
+    pod: { x: [-60, 220], z: [480, 690], h: 660 }, pedals: { x: [640, 820], half: 260, h: 60 },
+    desk: { x: [250, 1050], z: [780, 3420], h: 730, t: 25 }, cam: 1470, boom: 2730, monitor: 24, racks: { x: [-2990, -2190], z: [-3300, -900] }, door: { x: [-2000, -1080], y: 2050 },
+    lamps: [[-1500, -2100], [-1500, 0], [-1500, 2100], [600, -2700], [600, 2100]]
+  };
+  function remoteHandlingSolids() {
+    const S = RH, W = S.wall, T = S.top, D = S.desk, A = S.arm, G = S.grip, [sx, sz] = S.seat, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    for (const s of [-1, 1]) { st({ k: 'plate', axis: 'x', at: s * S.x, face: -s, pts: [[-S.z, 0], [S.z, 0], [S.z, S.height], [-S.z, S.height]] }); st({ k: 'plate', axis: 'z', at: s * S.z, face: -s, pts: [[-S.x, 0], [S.x, 0], [S.x, S.height], [-S.x, S.height]] }); }
+    bx(-S.x, S.x, S.height, S.height + 30, -S.z, S.z, 'glass');
+    // the wall of camera views, its larger row above, and the plinth under it
+    const w = disp(W.size, '16:9', {}), t = disp(T.size, '16:9', {});
+    bx(W.x + 6, W.x + W.back, W.rows[0] - 10, W.rows[2] + w.h + 10, sz + W.cols[0] - w.w / 2 - 10, sz + W.cols[4] + w.w / 2 + 10, 'dark'); bx(W.x + 20, W.x + 420, 0, W.rows[0] - 10, sz + W.cols[0] - w.w / 2, sz + W.cols[4] + w.w / 2, 'rack');
+    bx(T.x + 40, T.x + 210, T.y + 20, T.y + t.h, sz + T.cols[0] - t.w / 2, sz + T.cols[2] + t.w / 2, 'dark');
+    // the master arms: their housing overhead, then each arm down to its joint above the hand
+    bx(sx + S.head.x[0], sx + S.head.x[1], S.head.y[0], S.head.y[1], sz - S.head.half, sz + S.head.half, 'metal'); bx(sx + 140, sx + 460, S.head.y[1], S.height, sz - 160, sz + 160, 'metal');
+    for (const s of [-1, 1]) {
+      const y = G.base + A.joint, z = sz + s * G.z; st({ k: 'tube', pts: [[sx + G.x, y, z + s * 20], [sx + G.x, y + 90, z + s * 40], [sx + G.x, A.top, z + s * A.out]], r: A.r, part: 'masters', rise: 'masters', stand: undefined, name: s < 0 ? 'Left master arm' : 'Right master arm' }, 'metal');
+    }
+    bx(sx + S.pod.x[0], sx + S.pod.x[1], 0, S.pod.h, sz + S.pod.z[0], sz + S.pod.z[1], 'console', { part: 'pod', stand: undefined, name: 'Side stand with the arm controls' }); bx(sx + S.pedals.x[0], sx + S.pedals.x[1], 0, S.pedals.h, sz - S.pedals.half, sz + S.pedals.half, 'metal');
+    // the desk of the camera and boom operators
+    bx(...D.x, D.h - D.t, D.h, ...D.z, 'desk', { part: 'desk', rise: 'desk', stand: undefined, name: 'Camera and boom operators’ desk' });
+    for (const z of [D.z[0] + 30, (D.z[0] + D.z[1]) / 2, D.z[1] - 30]) bx(D.x[0] + 420, D.x[1] - 40, 0, D.h - D.t - 60, z - 25, z + 25, 'metal');
+    bx(S.racks.x[0], S.racks.x[1], 0, 2000, ...S.racks.z, 'rack');
+    return out;
+  }
+  function remoteHandling() {
+    const S = RH, W = S.wall, D = S.desk, G = S.grip, [sx, sz] = S.seat, rd = y => Math.round(y), off = { solver: 'body', chair: 'highback', armrests: false, seatH: 470, seatDepth: 440, seatWidth: 490, deskStyle: 'none', deskWidth: 1200, deskDepth: 100, deskT: 25, legroom: 900, stance: 'seated' };
+    // the views the robot's operator works by: straight ahead and those either side
+    const view = (r, c) => ({ ...scr(W.size, '16:9', W.x - sx, W.cols[c], 0, rd(W.rows[r] - G.base), 0), mount: 'model' });
+    const pair = n => ({ count: 2, layout: 'custom', dist: 530, bottom: 110, tilt: 5, list: [-1, 1].map(s => ({ ...scr(S.monitor, '16:9', 530, s * 285, -s * 14, 0) })) });
+    const at = z => ({ x: D.x[0], z, yaw: 0 }), desk = { ...off, deskWidth: 1260, deskDepth: D.x[1] - D.x[0], deskT: D.t, deskH: D.h, screens: pair() };
+    const kb = { id: 'kb', type: 'keyboard', kb: 'full', x: 200, z: -40, yaw: 0, homeRowH: 30, tilt: 4, use: 'frequent' }, ms = { id: 'ms', type: 'mouse', x: 200, z: 260, yaw: 0, use: 'frequent' };
+    const con = (id, label, kind, dx, y, dz) => ({ id, label, kind, bay: 0, face: 'stand', at: [sx + dx, y, sz + dz] }), px = (S.pod.x[0] + S.pod.x[1]) / 2, pz = (S.pod.z[0] + S.pod.z[1]) / 2;
+    return {
+      id: 'fusion-remote-handling', name: 'Fusion remote handling control room', family: 'Energy: fusion', domain: 'industry', status: 'preview',
+      summary: 'The room a robot inside a fusion reactor is worked from, modelled in detail. The operator sits with no desk, a hanging master arm in each hand, and works entirely by the camera views on the wall ahead; the arms push back with what the robot’s hands feel. A camera operator and a boom operator sit at the desk beside. The handles rise and fall together (set their height under Work surface). After one public photograph of the UK room; the sizes, and the desk beside, are indicative.',
+      blurb: 'Two master arms and a wall of camera views',
+      roles: [{ id: 'manipulator', name: 'Robot operator at the master arms (seated)', seat: 'manop', bay: 0, z: 0, at: { x: sx, z: sz, yaw: 0 }, eye: 1200, rise: 'masters', deskLabel: 'Height of the handles’ lower ends', pics: [] },
+        { id: 'camera', name: 'Camera operator (seated)', seat: 'camop', bay: 1, z: 0, at: at(S.cam), eye: 1200, rise: 'desk', deskLabel: 'Desk height', pics: ['select', 'ring'], ws: { ...desk, objects: [kb, ms, { id: 'js', type: 'stick', model: 'stick-side', x: 230, z: -330, yaw: 0, use: 'frequent' }], hands: { L: 'js', R: 'ms' } } },
+        { id: 'boom', name: 'Boom operator (seated)', seat: 'boomop', bay: 1, z: 0, at: at(S.boom), eye: 1200, rise: 'desk', deskLabel: 'Desk height', pics: ['model', 'steps'], ws: { ...desk, objects: [kb, ms], hands: { L: 'kb', R: 'ms' } } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.z, width: 2 * S.x, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: { ...off, deskH: G.base, screens: { count: 3, layout: 'custom', dist: W.x - sx, bottom: 0, tilt: 0, list: [view(1, 2), view(1, 1), view(1, 3)] },
+        objects: [-1, 1].map(s => ({ id: s < 0 ? 'mL' : 'mR', type: 'stick', model: 'stick-side', x: G.x, z: s * G.z, yaw: 0, use: 'frequent' })), hands: { L: 'mL', R: 'mR' } },
+      controls: [con('stop', 'Emergency stop for the arms', 'pushbutton', px - 75, S.pod.h + 45, pz), con('brake', 'Arm brakes on or off', 'pushbutton', px - 5, S.pod.h + 12, pz - 45), con('index', 'Uncouple the handles to move them back', 'pushbutton', px - 5, S.pod.h + 12, pz + 45), con('force', 'Force feedback level', 'knob', px + 55, S.pod.h + 18, pz - 45)],
+      controlFaces: { stand: 'Side stand' },
+      fixtures: remoteHandlingSolids(),
+      // drawn by a model built and lit in Blender (pipeline/remote_handling)
+      model: { glb: 'remoteHandling', shell: true, params: false, chair: 'highback', objects: { mL: 'masterL', mR: 'masterR', kb: 'keyboard', ms: 'mouse', js: 'joystick' }, pics: ['gripper', 'robot', 'behind'],
+        surfaces: { carpet: ['fabric', 160, 0.8], cloth: ['fabric', 90, 0.6], deskW: ['desk', 1600, 0.1] },
+        light: { exposure: 1.0, backdrop: '#2b3036', outside: 1.0, sun: 0.35, sunColour: [0.96, 0.98, 1], sunDir: [-0.5, 1, 0.2], shade: 0.5, lamps: S.lamps.map(([x, z]) => ({ p: [x, S.height - 15, z], to: [x + 1, 0, z], w: 580, h: 580, c: [1, 0.99, 0.96], r: 6 })) } },
+      view: { from: [-2150, 1950, -1500], at: [900, 930, 330] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Holding the arms up over a long session, with the force they push back with', 'Judging depth and direction from flat camera views that do not line up with the hands', 'Working the foot switches without looking', 'What the camera, boom and robot operators need to tell each other, and when'] },
+      sources: ['The master arms, their handles, the chair and the wall of camera views: the photograph of the upgraded Remote Handling Control Room at Culham published by the UK Atomic Energy Authority on GOV.UK (JET’s Remote Handling upgrades among the world’s most advanced, 26 February 2024); sizes read by eye', 'The jobs of the robot operator and the camera operator, foot switches at the operator’s feet, and the live model of the vessel: published papers on JET remote handling (KIT, publikationen.bibliothek.kit.edu/270029828; EUROfusion, NJOC-CPR(17)18641)', 'The desk beside, the side stand and the pages on its displays are ours; the camera views are pictures of our own model of the vessel (pipeline/jet)'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-43']
+    };
+  }
   /* ---------------- radiology reporting room (a UK hospital's reporting centre of 2022; generic, indicative; ENV-39) ----------------
      Six reporting desks one behind another along a wall, after public photographs of the reporting centre built at one UK hospital in 2022: sit-stand
      desks between blue sound-absorbing screens, four displays each (two of them upright, for the pictures), small dimmed ceiling spots over the desks,
@@ -3515,6 +3582,7 @@ const HFE_ENV = (() => {
     fieldHospital(),
     radiologyRoom(),
     roboticTheatre(),
+    remoteHandling(),
     cupola(),
     operatingTheatre(),
     {
@@ -3788,7 +3856,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, FH, RR, RB, RB_HOOD, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, FH, RR, RB, RB_HOOD, RH, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -5515,7 +5583,7 @@ const HFE_GUIDE = (() => {
 })();
 
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
-const BUILD = '600a13315ff2', Q = HFE_QSORT;
+const BUILD = 'f402eb975a59', Q = HFE_QSORT;
 const WS_URL = (document.querySelector('meta[name="hfe-workspace"]') || {}).content || 'https://hfe-lab.dev/workspace/';
 const SYSML_URL = (document.querySelector('meta[name="hfe-sysml"]') || {}).content || 'https://hfe-lab.dev/sysml/';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
