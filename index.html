@@ -201,6 +201,8 @@ canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* ro
       <button type="button" data-hero="control-room" aria-pressed="false" aria-label="Nuclear control room" title="Nuclear control room"></button>
       <button type="button" data-hero="space-station" aria-pressed="false" aria-label="International Space Station" title="International Space Station"></button>
       <button type="button" data-hero="surgical-robot" aria-pressed="false" aria-label="Surgical robot" title="Surgical robot"></button>
+      <button type="button" data-hero="fast-jet" aria-pressed="false" aria-label="Fast-jet cockpit" title="Fast-jet cockpit"></button>
+      <button type="button" data-hero="glovebox" aria-pressed="false" aria-label="Nuclear glovebox" title="Nuclear glovebox"></button>
     </div>
   </figure>
 </main>
@@ -482,6 +484,27 @@ function surgicalRobot() {
     } };
 }
 
+// ---------------- two of the Workspace environments, staged on black ----------------
+// Our own models with their light baked in for this page (pipeline/typhoon and pipeline/glovebox, --hero). Their frame (mm): Y up,
+// the operator looking along -Z. v: the view (look, angle, elevation), what must fit, the light's strength and where it fades to black (the floor sooner).
+function staged(url, v) {
+  const scene = black(), cam = new THREE.PerspectiveCamera(24, 1, 200, 30000), look = new V3(num('tx', v.look[0]), num('ty', v.look[1]), num('tz', v.look[2]));
+  return { scene, cam, fit: v.fit, clip: [4000, 9000, 200], bloom: v.bloom,
+    async load() {
+      const top = await model(url);
+      top.traverse(o => {
+        if (!o.isMesh) return; const m = o.material;
+        if (m.name.startsWith('pic.')) { m.emissiveIntensity = m.userData.glow = v.pics; m.roughness = .25; }
+        m.envMapIntensity = num('env', 1); baked(m, num('light', v.light), m.name === 'floor' && v.floor || v.fade);
+        if (m.name === 'pic.hud') { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.side = THREE.DoubleSide; m.envMapIntensity = 0; }       // light on the head-up display's glass
+      });
+      scene.add(top); reflections(scene, scene, .02, 50, 20000);
+    },
+    draw(t, dist) { orbit(cam, look, dist, rad(num('angle', v.angle)) + (reduce ? 0 : rad(num('sway', v.sway)) * Math.sin(t * 1.25)), rad(num('elev', v.elev))); } };
+}
+const typhoon = () => staged('/workspace/models/typhoonHero.glb', { look: [0, 740, -200], angle: -30, elev: 36, sway: 14, fit: [2150, 2050], light: 1.5, fade: [0, -350, 800, 1750], pics: 1, bloom: [.18, .9] });
+const glovebox = () => staged('/workspace/models/gloveboxHero.glb', { look: [-830, 1110, -800], angle: -24, elev: 8, sway: 15, fit: [2760, 2720], light: 1.4, fade: [-850, -900, 950, 1800], floor: [-850, -1000, 450, 1230], pics: 1, bloom: [.18, .9] });
+
 // ---------------- the heroes: one at random on each page load (Dylan, 2026-12-27) ----------------
 // Never the one shown on the last visit, so that a reload always brings another. Only the model shown is fetched; a dot goes to
 // another hero, fading through the page's black.
@@ -489,6 +512,8 @@ const HEROES = {
   'control-room': { make: controlRoom, alt: "The main control room of a generic nuclear power station (our own model, indicative only), seen from behind the operators' desk: a horseshoe of five control boards with alarm tiles above, a core map, mimic diagrams, meters and control switches, and blank displays on the desk and the wall, drifting gently from side to side" },
   'space-station': { make: spaceStation, alt: 'The International Space Station in sunlight against black space, seen from above and ahead on its port side (simplified from a 3D model by NASA; NASA does not endorse this site): the long truss with eight solar array wings that turn to follow the sun, white radiators, and the modules below it, drifting gently from side to side' },
   'surgical-robot': { make: surgicalRobot, alt: "A robotic surgery system (our own model, indicative only): a white cart whose boom carries four arms, each holding an instrument on a rail and moving slowly, with the surgeon's console in front and the vision trolley behind" },
+  'fast-jet': { make: typhoon, alt: "The cockpit of a fast jet after the Typhoon (our own model from public photographs, indicative only) at night, seen from above and behind its empty ejection seat: three glowing displays with keys round them, a head-up display under the canopy's frame, a centre stick and twin throttles, drifting gently from side to side" },
+  'glovebox': { make: glovebox, alt: 'A nuclear glovebox in a dark laboratory (our own model, indicative only), lit from inside: a steel box with a large bolted window, two rows of round glove ports, and cans, valves and tongs behind the glass, drifting gently from side to side' },
 };
 const KEYS = Object.keys(HEROES), FADE = num('fade', .8);
 const dots = KEYS.map(k => document.querySelector(`.heroes [data-hero="${k}"]`));       // the social image (tools/brand.py) has no buttons
