@@ -857,7 +857,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hta.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 7afce07f1b8e</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hta.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 576d00ead763</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -2948,15 +2948,8 @@ const HFE_ENV = (() => {
     width: { key: 'width', label: W, path: ['shell', 'internal', 'width'], min: 1200, max: 20000, step: 10 },
     height: { key: 'height', label: H, path: ['shell', 'internal', 'height'], min: 1500, max: 6000, step: 10 }, ...extra });
 
-  /* ---------------- detailed fast-jet cockpit (generic, indicative) ----------------
-     A single-seat fast-jet cockpit drawn in some detail: tub walls and sills, side consoles with control panels, an
-     instrument panel with knee wells and a centre pedestal, a glareshield with the head-up display's body, the canopy
-     with its windscreen and aft bows and mirrors. It is an original, generic design: the proportions follow public
-     guidance on aircrew station geometry (MIL-STD-1333, MIL-STD-1472) and public photographs of the type in general,
-     and copy no particular aircraft. Lengths in mm in the role frame (the panel's near face at x = 0, the floor at y = 0,
-     +z to the pilot's right). The displays themselves are the workstation's screens (ws.screens), so Interface Studio's
-     screens show on them; the ejection seat and rudder pedals follow the seat and feet (ejectionSeat, pedals below).
-     Extra fixture kinds used here (drawn by object(), solid unless deco):
+  /* ---------------- shapes the cockpits share ----------------
+     Extra fixture kinds for detailed geometry (drawn by object(), solid unless deco):
        { k: 'prism', axis: 'x' | 'y' | 'z', pts: [[u, v], ...], a0, a1 }  a polygon extruded along axis from a0 to a1;
            axis z: (u, v) = (x, y); axis x: (u, v) = (z, y); axis y: (u, v) = (x, z)
        { k: 'plate', axis: 'x' | 'z', at, face: 1 | -1, pts }   a one-sided wall facing +axis (face 1) or -axis; seen
@@ -2965,65 +2958,62 @@ const HFE_ENV = (() => {
        { k: 'cyl', axis: 'x', x, y, z, len, r }  a cylinder along x (knobs and dials on the panel face)
        deco: true   drawn only: small details that no check measures against (knobs, switches, bezels' buttons) */
   const arcPts = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
-  const CK = { halfW: 525, sill: 885, sillF: 965, back: -1500, front: 300, conTop: 600, conIn: 295, panTop: 905, panLow: 668,
-    canopy: { x: -650, y: 885, rx: 1100, ry: 520, rz: 540 } };
+  const CK = { canopy: { x: -650, y: 885, rx: 1100, ry: 520, rz: 540 } };   // the wide-display cockpit's canopy
   // a point on the canopy (half ellipsoid) at fore-and-aft x and angle t round the section (0 = right sill, pi = left)
   const canopyAt = (x, t, grow = 0) => { const c = CK.canopy, k = Math.sqrt(Math.max(0, 1 - ((x - c.x) / c.rx) ** 2)); return [x, c.y + (c.ry * k + grow) * Math.sin(t), (c.rz * k + grow) * Math.cos(t)]; };
-  function consolePanel(out, x0, x1, z0, z1, kinds) {
-    // a console control panel: a raised plate with knobs (k), toggle switches (t) and a small readout (d), laid out in
-    // rows across the panel
-    const y = CK.conTop, d = x1 - x0, w = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    out.push({ k: 'box', x: cx, y: y + 4, z: cz, d: d - 6, h: 8, w: w - 6, mat: 'cockpit2', deco: true });
-    kinds.forEach((row, i) => {
-      const xr = x1 - (i + 0.5) * d / kinds.length;
-      [...row].forEach((ch, j) => {
-        const zr = z0 + (j + 0.5) * w / row.length;
-        if (ch === 'k') out.push({ k: 'cyl', x: xr, z: zr, y0: y + 8, y1: y + 24, r: 11, mat: 'black', deco: true });
-        else if (ch === 't') out.push({ k: 'cyl', x: xr, z: zr, y0: y + 8, y1: y + 26, r: 3, mat: 'metal', deco: true });
-        else if (ch === 'd') out.push({ k: 'box', x: xr, y: y + 10, z: zr, d: d / kinds.length * 0.6, h: 4, w: w / row.length * 0.8, mat: 'lcd', deco: true });
-      });
-    });
-  }
-  function jetCockpit() {
-    const out = [], { halfW: Wz, sill, sillF, back, front } = CK;
-    // tub walls, the bulkhead behind the seat, and the sills (canopy longerons) along their tops
-    const side = [[back, 0], [front, 0], [front, sillF], [0, sillF], [-380, sill], [back, sill]];
+
+  /* ---------------- fast-jet cockpit, after the Typhoon (ENV-42) ----------------
+     The front cockpit of a single-seat Typhoon as the RAF has flown it since about 2008, read by eye from openly licensed photographs:
+     three square head-down displays, the middle one lower, in a panel with leg tunnels either side of a sloping pedestal; a centre stick
+     on the pedestal's foot between the thighs; twin throttles on the left console; a wide head-up display on its control unit; keys on
+     the left of the glareshield and a small attitude display on its right; panels sloping up from the consoles; an ejection seat leaning
+     back 18°; and a frame between the windscreen and the canopy just ahead of the pilot. Arrangement and proportions only: positions are
+     judged, none is taken from a drawing, and the legends, values and pages are ours.
+     TY: the sizes the drawing and the model (pipeline/typhoon) share, in the seat's frame (x = 0 at the panel, the floor at y = 0). */
+  const TY = { halfW: 500, sill: 800, sillF: 850, back: -1500, front: 420, conTop: 600, conIn: 290, conF: -190, conUp: 815, panW: 640, panTop: 903, panLow: 690, tilt: 15,
+    disp: 150, dispX: -28, dispY: 800, dispZ: 206, midX: -36, midY: 725, rim: 22, gsTop: 1003, hudW: 104, hudX: -96, hudLow: 838, hudTop: 1000, pedW: 104, footW: 72, stickX: -305, stickY: 425, footX: -345,
+    openW: 440, canH: 600, bowX: -110, bowTop: -40, aft: -2400, nose: 1500, x0: 400 };
+  function typhoon() {
+    const out = [], T = TY, Wz = T.halfW, side = [[T.back, 0], [T.front, 0], [T.front, T.sillF], [0, T.sillF], [-450, T.sill], [T.back, T.sill]];
     out.push({ k: 'plate', axis: 'z', at: -Wz, face: 1, pts: side, mat: 'cockpit', deco: true }, { k: 'plate', axis: 'z', at: Wz, face: -1, pts: side, mat: 'cockpit', deco: true });
-    out.push({ k: 'plate', axis: 'x', at: back, face: 1, pts: [[-Wz, 0], [Wz, 0], [Wz, sill], [-Wz, sill]], mat: 'cockpit', deco: true });
-    for (const s of [-1, 1]) out.push({ k: 'tube', pts: [[back, sill + 10, s * (Wz + 6)], [-380, sill + 10, s * (Wz + 6)], [0, sillF + 10, s * (Wz + 6)], [front, sillF + 10, s * (Wz + 6)]], r: 17, mat: 'cockpit2', deco: true });
-    // side consoles: flat tops at console height, rising at the front into the instrument panel
-    const con = [[-1050, 0], [front, 0], [front, 705], [120, 705], [-110, CK.conTop], [-1050, CK.conTop]];
-    out.push({ k: 'prism', axis: 'z', pts: con, a0: CK.conIn, a1: Wz, mat: 'cockpit' }, { k: 'prism', axis: 'z', pts: con, a0: -Wz, a1: -CK.conIn, mat: 'cockpit' });
-    // console control panels round the side-stick (right) and the throttle (left)
-    consolePanel(out, -1000, -820, 310, 510, ['kdk', 'kk']); consolePanel(out, -810, -620, 310, 510, ['ttttt', 'k k']); consolePanel(out, -610, -430, 310, 510, ['kkk', 'tt t']);
-    consolePanel(out, -400, -130, 410, 510, ['k', 'k', 't']);
-    consolePanel(out, -1000, -820, -510, -310, ['tttt', 'kk']); consolePanel(out, -810, -620, -510, -310, ['kdk', 'kk']); consolePanel(out, -610, -430, -510, -310, ['ttt', 'k']);
-    consolePanel(out, -400, -130, -510, -440, ['k', 't', 'k']);
-    out.push({ k: 'box', x: -265, y: CK.conTop + 2, z: -330, d: 300, h: 4, w: 60, mat: 'black', deco: true });   // throttle quadrant slot
-    // instrument panel: full width above the knee wells, down to the consoles outboard; a narrow pedestal between the
-    // pilot's legs carries the lower panel
-    out.push({ k: 'prism', axis: 'x', a0: -2, a1: front, pts: [[-Wz, CK.panTop], [Wz, CK.panTop], [Wz, CK.conTop], [300, CK.conTop], [300, CK.panLow], [-300, CK.panLow], [-300, CK.conTop], [-Wz, CK.conTop]], mat: 'cockpit' });
-    out.push({ k: 'box', x: 240, y: CK.panLow / 2, z: 0, d: 120, h: CK.panLow, w: 120, mat: 'cockpit' });
-    // glareshield over the panel, and the head-up display's body in it
-    out.push({ k: 'prism', axis: 'z', a0: -420, a1: 420, pts: [[-70, 950], [-60, CK.panTop], [front, CK.panTop], [front, 985], [40, 985]], mat: 'black' });
-    out.push({ k: 'box', x: 130, y: 1000, z: 0, d: 190, h: 70, w: 170, mat: 'black', deco: true });
-    // up-front controls between the displays: a keypad with a scratchpad readout, and a standby instrument below
-    out.push({ k: 'box', x: -8, y: 845, z: 0, d: 12, h: 96, w: 118, mat: 'cockpit2', deco: true }, { k: 'box', x: -15, y: 880, z: 0, d: 4, h: 16, w: 96, mat: 'lcd', deco: true });
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out.push({ k: 'box', x: -16, y: 856 - r * 22, z: (c - 1) * 30, d: 6, h: 15, w: 22, mat: 'black', deco: true });
-    out.push({ k: 'cyl', axis: 'x', x: -10, y: 742, z: 0, len: 16, r: 44, mat: 'cockpit2', deco: true }, { k: 'cyl', axis: 'x', x: -19, y: 742, z: 0, len: 4, r: 37, mat: 'lcd', deco: true });
-    // outboard of the displays: landing gear lever (left), caution lights and standby gauges (right)
-    out.push({ k: 'box', x: -8, y: 800, z: -430, d: 12, h: 170, w: 120, mat: 'cockpit2', deco: true }, { k: 'box', x: -45, y: 820, z: -430, d: 70, h: 14, w: 14, mat: 'metal', deco: true }, { k: 'cyl', axis: 'x', x: -85, y: 820, z: -430, len: 22, r: 22, mat: 'yellow', deco: true });
-    out.push({ k: 'box', x: -8, y: 830, z: 430, d: 12, h: 110, w: 130, mat: 'cockpit2', deco: true });
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out.push({ k: 'box', x: -16, y: 862 - r * 30, z: 392 + c * 38, d: 5, h: 20, w: 30, mat: r === 0 && c === 1 ? 'yellow' : 'lcd', deco: true });
-    for (const z of [-470, -390, 390, 470]) out.push({ k: 'cyl', axis: 'x', x: -8, y: 720, z, len: 14, r: 30, mat: 'black', deco: true });
-    // canopy: the transparency, its frame along the sills, the windscreen bow and the aft bow, and three mirrors
-    const c = CK.canopy;
-    out.push({ k: 'dome', x: c.x, y: c.y, z: 0, rx: c.rx, ry: c.ry, rz: c.rz, mat: 'glass' });
-    for (const s of [-1, 1]) out.push({ k: 'tube', pts: arcPts(16, u => canopyAt(-1180 + u * 1370, s > 0 ? 0 : Math.PI, 6)), r: 15, mat: 'cockpit2', deco: true });
-    for (const x of [190, -1180]) out.push({ k: 'tube', pts: arcPts(24, u => canopyAt(x, u * Math.PI, 8)), r: x > 0 ? 20 : 26, mat: 'cockpit2', deco: true });
-    for (const t of [0.35, 0.5, 0.65]) { const p = canopyAt(175, t * Math.PI, -20); out.push({ k: 'box', x: p[0], y: p[1], z: p[2], d: 12, h: 42, w: t === 0.5 ? 150 : 90, yaw: 0, tilt: 0, mat: 'black', deco: true }); }
+    out.push({ k: 'plate', axis: 'x', at: T.back, face: 1, pts: [[-Wz, 0], [Wz, 0], [Wz, T.sill], [-Wz, T.sill]], mat: 'cockpit', deco: true });
+    for (const s of [-1, 1]) {
+      out.push({ k: 'tube', pts: [[T.back, T.sill, s * (Wz - 20)], [-450, T.sill, s * (Wz - 20)], [0, T.sillF, s * (Wz - 20)], [T.front, T.sillF, s * (Wz - 20)]], r: 30, mat: 'cockpit2', deco: true });
+      // a flat console, sloping up ahead of the hand to the panel; the leg tunnel is between it and the pedestal
+      out.push({ k: 'prism', axis: 'z', pts: [[-1050, 0], [T.front, 0], [T.front, T.conUp], [0, T.conUp], [T.conF, T.conTop], [-1050, T.conTop]], a0: s > 0 ? T.panW / 2 + 2 : -Wz, a1: s > 0 ? Wz : -T.panW / 2 - 2, mat: 'cockpit' });
+      out.push({ k: 'box', x: (T.conF - 1050) / 2, y: T.conTop / 2, z: s * (T.panW / 2 + 1 + T.conIn) / 2, d: 1050 + T.conF, h: T.conTop, w: T.panW / 2 + 1 - T.conIn, mat: 'cockpit' });
+      // the glareshield's cheeks: a keypad on the left, switches on the right, turned towards the pilot
+      out.push({ k: 'box', x: -22, y: 892, z: s * 382, d: 60, h: 176, w: 108, yaw: -s * 24, tilt: -14, mat: 'black' });
+    }
+    // the glareshield over the outer displays, and the head-up display's control unit standing out from the middle of it
+    out.push({ k: 'prism', axis: 'z', a0: -T.panW / 2, a1: T.panW / 2, pts: [[-26, T.panTop + 4], [-14, T.gsTop - 12], [30, T.gsTop], [T.front, T.gsTop - 70], [T.front, T.panTop + 1], [0, T.panTop + 1]], mat: 'black' });
+    out.push({ k: 'prism', axis: 'z', a0: -T.hudW, a1: T.hudW, pts: [[T.hudX + 16, T.hudTop - 34], [T.hudX, T.hudLow], [0, T.hudLow], [0, T.gsTop - 14], [T.hudX + 40, T.hudTop]], mat: 'black' });
+    // the pedestal: under the middle display, sloping back to a foot between the thighs that carries the stick
+    out.push({ k: 'prism', axis: 'z', a0: -T.pedW, a1: T.pedW, pts: [[-1, 689], [-1, 640], [-60, 612], [-190, 440], [-190, 0], [260, 0], [260, 689]], mat: 'cockpit' });
+    out.push({ k: 'prism', axis: 'z', a0: -T.footW, a1: T.footW, pts: [[-189, 440], [-225, T.stickY], [T.footX, T.stickY], [T.footX, T.stickY - 26], [-270, T.stickY - 40], [-250, 0], [-189, 0]], mat: 'cockpit' });
+    out.push({ k: 'disp', w: 72, h: 72, x: -27, y: 950, z: T.dispZ + 4, yaw: 0, tilt: 8, part: 'standby', pic: 'standby', name: 'Attitude display' });
+    out.push({ k: 'disp', w: 104, h: 48, x: T.hudX + 1, y: 898, z: 0, yaw: 0, tilt: 7, part: 'link', pic: 'link', name: 'Data link display' });
+    // the canopy: a clear shell either side of the frame between it and the windscreen, and the head-up display's own body
+    out.push({ k: 'dome', x: -700, y: T.sill, z: 0, rx: 1700, ry: T.canH, rz: T.openW + 20, mat: 'glass' });
+    out.push({ k: 'tube', pts: arcPts(20, u => tyBow(u * Math.PI)), r: 24, mat: 'cockpit2', deco: true });
     return out;
   }
+  // the frame between the windscreen and the canopy at angle t round it (0 = right sill, pi = left), its top leaning a little forward
+  const tyBow = t => { const c = TY, h = c.canH - 30; return [c.bowX + (c.bowTop - c.bowX) * Math.sin(t), c.sillF - 20 + (h - 20) * Math.sin(t) ** 0.9, (c.openW + 4) * Math.cos(t)]; };
+  const typhoonWs = () => ({
+    chair: 'ejection', armrests: false, recline: 18, seatH: 425, seatMin: 340, seatMax: 490, seatDepth: 420, seatWidth: 460, seatGap: 345, footFwd: 34, footrest: 0, pedals: true, legSpread: 90,
+    deskSize: 'custom', deskWidth: TY.panW, deskDepth: 260, deskH: TY.panTop, deskT: TY.panTop - TY.panLow, legroom: 300, deskStyle: 'panel',
+    // the outer head-down displays, the head-up display's combiner and the middle head-down display. The first three keep the places
+    // Interface Studio's flight presets show on (core/hmi.js)
+    screens: { count: 4, layout: 'custom', bottom: -175, tilt: TY.tilt, list: [
+      ...[-1, 1].map(s => ({ ...scr(8.35, '1:1', TY.dispX, s * TY.dispZ, 0, 0), bezel: 'mfd', rim: TY.rim })),
+      { ...scr(16, '4:3', 60, 0, 0, 271, -25), bezel: 'hud' }, { ...scr(8.35, '1:1', TY.midX, 0, 0, TY.midY - TY.dispY), bezel: 'mfd', rim: TY.rim }] },
+    objects: [
+      { id: 'o1', type: 'stick', model: 'stick-centre', x: TY.stickX, z: 0, yaw: 0, base: TY.stickY, use: 'frequent' },
+      { id: 'o2', type: 'throttle', model: 'throttle-twin', x: -385, z: -388, yaw: 0, base: TY.conTop, use: 'frequent' }
+    ],
+    hands: { L: 'o2', R: 'o1' }
+  });
   /* ---------------- fast-jet cockpit with one wide display (generic, indicative) ----------------
      A single-seat cockpit of the newest kind: one 20 by 8 inch touch display across the panel under a deep hood, a standby
      display and a few knobs on a narrow pedestal below it, sloping panels either side down to the consoles, a side-stick on
@@ -4372,31 +4362,22 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-08', 'ENV-19', 'ENV-20']
     },
     {
-      id: 'fast-jet', name: 'Fast-jet cockpit', family: 'Air: fixed wing', domain: 'air', status: 'preview',
-      summary: 'A single-seat cockpit drawn in detail: an ejection seat, side-stick and throttle on side consoles with their control panels, an instrument panel with two multifunction displays, up-front controls and knee wells, a head-up display on the glareshield, rudder pedals, and the canopy with its bows. For panel reach, knee clearance, sightlines to the displays and over the nose.',
-      blurb: 'Ejection seat, side-stick, MFDs and HUD',
-      roles: [{ id: 'pilot', name: 'Pilot', z: 0 }],
-      // the shell is the tub between the sills: its walls are drawn by the cockpit's own plates (walls: false), and
-      // still bound the body for collision
-      shell: { kind: 'box', internal: { length: 1050, width: 2400, height: 1150 }, ceiling: false, walls: false, frontGap: 40 },
-      ws: {
-        chair: 'ejection', armrests: false, recline: 17, seatH: 380, seatMin: 300, seatMax: 450, seatDepth: 420, seatWidth: 460, seatGap: 330, footFwd: 34, footrest: 0, pedals: true,
-        deskSize: 'custom', deskWidth: 900, deskDepth: 260, deskH: 900, deskT: 230, legroom: 300, deskStyle: 'panel',
-        // two multifunction displays in the panel and the head-up display's combiner on the glareshield (screen 3); the
-        // Interface Studio's flight presets show on them (core/hmi.js)
-        screens: { count: 3, layout: 'custom', bottom: -180, tilt: 10, list: [
-          { ...scr(8.4, '4:3', -14, -200, 0, 0), bezel: 'mfd' }, { ...scr(8.4, '4:3', -14, 200, 0, 0), bezel: 'mfd' },
-          { ...scr(6, '4:3', 60, 0, 0, 312, -20), bezel: 'hud' }, scr(24, '16:10', 450, 0, 0, 0)] },
-        objects: [
-          { id: 'o1', type: 'stick', x: -230, z: 330, yaw: 0, base: 600, use: 'frequent' },
-          { id: 'o2', type: 'throttle', x: -260, z: -330, yaw: 0, base: 600, use: 'frequent' }
-        ],
-        hands: { L: 'o2', R: 'o1' }
-      },
-      roleFixtures: jetCockpit(),
-      checks: { now: ALL_NOW, planned: ['Design eye point and over-the-nose vision (MIL-STD-1333)', 'Ejection clearance lines for knees and helmet', 'Reach to panel controls with harness locked', 'Stick and throttle motion envelopes'] },
-      sources: ['Original generic design, not any aircraft type', 'MIL-STD-1333 (aircrew station geometry) and MIL-STD-1472 for proportions and the planned checks', 'Seat back angle, panel, console, glareshield and canopy positions are indicative'],
-      reqs: ['ENV-07', 'ENV-08']
+      id: 'fast-jet', name: 'Fast-jet cockpit, Typhoon', family: 'Air: fixed wing', domain: 'air', status: 'preview',
+      summary: 'The cockpit of a single-seat Typhoon, modelled in detail and seen in flight above cloud: three square head-down displays with their keys, a wide head-up display, a centre stick on the pedestal between the knees, twin throttles on the left console, an ejection seat leaning back 18°, and the frame between windscreen and canopy. For reach to the panel, knee and shin clearance beside the pedestal, sightlines to the displays and over the nose.',
+      blurb: 'Typhoon: centre stick, three displays and a HUD',
+      roles: [{ id: 'pilot', name: 'Pilot', z: 0, parts: ['panel-low', 'panel'] }],
+      // the tub between the sills: its walls are drawn by the cockpit's own plates (walls: false). Panel near face at TY.x0
+      shell: { kind: 'box', internal: { length: 1100, width: 2400, height: 1150 }, ceiling: false, walls: false, frontGap: 540 },
+      ws: typhoonWs(),
+      fixtures: shiftX(typhoon(), TY.x0).map(f => f.part ? f : { ...f, stand: true }),
+      model: { glb: 'typhoonCockpit', shell: true, params: false, chair: 'ejection', objects: { o1: 'stick', o2: 'throttle' }, pics: ['attack', 'systems', 'hud', 'map'], desk: { home: 'pilot', parts: ['panel-low', 'panel'] },
+        surfaces: { mesh: ['fabric', 60, 0.8] },
+        // daylight above cloud, from the sky baked round it (pipeline/typhoon/build.py), and the sun behind the left shoulder
+        light: { exposure: 1.3, backdrop: '#9fb6c8', outside: 1.5, sun: 2, sunColour: [1, 0.96, 0.88], sunDir: [-0.35, 0.85, -0.4], shade: 0.95, lamps: [] } },
+      view: { from: [-1420, 1640, -640], at: [-60, 790, 40] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Design eye point and over-the-nose vision (MIL-STD-1333)', 'Ejection clearance lines for knees and helmet', 'Reach to panel controls with harness locked', 'Stick and throttle motion envelopes'] },
+      sources: ['Laid out after openly licensed photographs of the Typhoon cockpit on Wikimedia Commons (tribp, 2012; Adronadam, RAF aircraft at Fairford, 2010; ReaL-FrienD, 2007; MOD, 2006): arrangement and proportions, read by eye', 'Display size, about 150 mm square: Flight International, Sensor fusion, 1999', 'Not a drawing or the maker’s data: seat, panel, console, stick and canopy positions are judged and indicative; legends, values and pages are ours'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-19', 'ENV-42']
     },
     {
       id: 'wide-display-jet', name: 'Fast-jet cockpit, one wide display', family: 'Air: fixed wing', domain: 'air', status: 'preview',
@@ -4821,7 +4802,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, AM, IC, US, IS, GB, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, AM, IC, US, IS, GB, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -4919,7 +4900,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '7afce07f1b8e';
+const BUILD = '576d00ead763';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
