@@ -843,7 +843,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 7851333ec4a1</span></footer>
+  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 46a7e5af3cf3</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -3981,6 +3981,91 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-08', 'ENV-11', 'ENV-17', 'ENV-18']
     };
   }
+  /* ---------------- search and rescue helicopter cabin (S-92 class; generic, indicative; ENV-28) ----------------
+     The cabin of a medium rescue helicopter in the hover with its door open, laid out after public photographs and plan
+     views of S-92 rescue cabins: the search console and its seat forward on the left, the winch operator's seat behind the
+     door on the right, the litters along the right wall, and the kit, the extra fuel tank, folding seats and stowage along the
+     left. The aircraft's nose is the shell's front wall. pipeline/rescue_cabin builds its model from these numbers. */
+  const SR = {
+    half: 1005, front: 3050, aft: -3050, end: -4250, roof: 1830, bend: 360,      // half the width; the two bulkheads; the ramp; the roof and the round of its corners
+    gang: [-215, 310, 1690], door: [1730, 2960, 1640], sill: 1005,               // the way to the cockpit (z, z, height); the open door (x, x, height)
+    windows: { L: [-2480, -1480, 1150], R: [1250, 300, -560, -1420] }, hatch: -2560, bubble: 1960, wy: 1130,
+    console: { z: [-880, -240], x: 2640, shelf: 690, knee: 260 }, seatZ: -560, opSeat: { x: 1560, z: 660 },
+    folding: { L: [-1700, -2210, -2720], R: [300, -2310, -2820] },
+    litter: { x: [-1960, 40], z: [385, 935], top: 560, low: 150 },
+    cable: { x: 2345, z: 1345 }, pendant: { x: 2575, y: 1080, z: 1150 }, mask: { x: -205, y: 850, z: 660 },
+    monitor: { fwd: 465, y: 1010, tilt: 8 }, medic: -430
+  };
+  function rescueSolids() {
+    const S = SR, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat }), H = S.roof, W = S.half, [d0, d1, dh] = S.door, [g0, g1, gh] = S.gang;
+    const bx = (x0, x1, y0, y1, z0, z1, mat) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0 }, mat);
+    st({ k: 'plate', axis: 'z', at: -W, face: 1, pts: [[S.end, 0], [S.front, 0], [S.front, H], [S.end, H]] });
+    st({ k: 'plate', axis: 'z', at: W, face: -1, pts: [[S.end, 0], [d0, 0], [d0, dh], [d1, dh], [d1, 0], [S.front, 0], [S.front, H], [S.end, H]] });
+    st({ k: 'plate', axis: 'x', at: S.front, face: -1, pts: [[-W, 0], [g0, 0], [g0, gh], [g1, gh], [g1, 0], [W, 0], [W, H], [-W, H]] });
+    st({ k: 'plate', axis: 'x', at: S.end, face: 1, pts: [[-W, 0], [W, 0], [W, H], [-W, H]] });
+    bx(S.end, S.front, H, H + 30, -W, W, 'glass');
+    // the roof's round corners, as wedges (cut back over the door)
+    const wedge = (s, a0, a1, lo) => st({ k: 'prism', axis: 'x', pts: [[s * W, lo], [s * W, H], [s * (W - (H - lo)), H]], a0, a1 }), low = H - 290;
+    wedge(-1, S.end, S.front, low); wedge(1, S.end, d0, low); wedge(1, d0, d1, dh); wedge(1, d1, S.front, low);
+    const C = S.console;
+    st({ k: 'prism', axis: 'z', pts: [[S.front, 0], [C.x + 20, 0], [C.x + 20, C.shelf - 30], [C.x, C.shelf], [C.x + 70, 960], [S.front, 960]], a0: C.z[0], a1: C.z[1] }, 'rack');
+    bx(C.x - 190, C.x + 20, C.shelf - 30, C.shelf, C.z[0], C.z[1], 'rack');
+    const L = S.litter, lx = [L.x[0], L.x[1]];
+    bx(...lx, L.top - 70, L.top, ...L.z, 'console'); bx(lx[0] + 200, lx[1] - 40, L.top, L.top + 190, 450, 870, 'console'); bx(...lx, L.low - 40, L.low, ...L.z, 'console'); bx(lx[0] + 150, lx[1] - 250, L.low, L.low + 230, 430, 910, 'dark');
+    bx(S.opSeat.x - 450, S.opSeat.x, 60, 430, S.opSeat.z - 235, S.opSeat.z + 235, 'dark'); bx(S.opSeat.x - 640, S.opSeat.x - 480, 330, 1290, S.opSeat.z - 235, S.opSeat.z + 235, 'dark');
+    for (const [s, list] of [[-1, S.folding.L], [1, S.folding.R]]) for (const x of list) { bx(x - 235, x + 235, 390, 440, Math.min(s * 960, s * 560), Math.max(s * 960, s * 560), 'console'); bx(x - 235, x + 235, 440, 1150, Math.min(s * 990, s * 890), Math.max(s * 990, s * 890), 'console'); }
+    return out;
+  }
+  function rescueCabin() {
+    const S = SR, C = S.console, bot = (size, aspect, y, tilt, ref) => Math.round(y - disp(size, aspect, {}).h / 2 * Math.cos(tilt * Math.PI / 180) - ref);
+    const off = { solver: 'body', chair: 'crew', armrests: false, seatH: 430, deskStyle: 'none', deskH: 800, deskWidth: 1200, deskDepth: 100, deskT: 30, objects: [] };
+    const one = (q, y, ref, mount) => ({ count: 1, layout: 'custom', dist: q.x, bottom: 0, tilt: q.tilt, list: [{ ...q, dy: bot(q.size, q.aspect, y, q.tilt, ref), mount }] });
+    const at = (x, z) => ({ x, z, yaw: 90 }), M = S.monitor, spots = [2500, 1500, 500, -500, -1500, -2500, -3600].flatMap(x => [[x, -330], [x, 330]]);
+    return {
+      id: 'rescue-cabin', name: 'Search and rescue helicopter cabin (S-92 class)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
+      summary: 'The cabin of a medium rescue helicopter in the hover over the sea, modelled in detail: the winchman seated at the search console, the winch operator standing at the open door with the cable and the hand controller, and the winch paramedic kneeling beside a casualty on the litter. Laid out by eye from public photographs and plan views; the sizes are indicative.',
+      blurb: 'Search console, winch door and casualty care',
+      roles: [{ id: 'winchman', name: 'Winchman at the search console', seat: 'sar', bay: 0, z: S.seatZ },
+        { id: 'winch-op', name: 'Winch operator at the door (standing)', seat: 'door', bay: 1, z: 0, at: at(S.cable.x, S.sill), eye: 1600, pics: [],
+          // what is watched is the strop on the hook, outside and below the sill
+          ws: { ...off, stance: 'standing', screens: one(scr(16, '4:3', S.cable.z - S.sill, 0, 0, 0, 40), 640, 800, 'model'),
+            // both are gripped, so they are drawn as stick grips: the hand controller in the left hand, the cable in the right
+            objects: [{ id: 'pd', type: 'stick', model: 'stick-side', x: S.pendant.z - S.sill, z: S.cable.x - S.pendant.x, yaw: 0, base: S.pendant.y - 95, use: 'frequent' }, { id: 'cb', type: 'stick', model: 'stick-side', x: S.cable.z - S.sill, z: 0, yaw: 0, base: 1135, use: 'frequent' }],
+            hands: { L: 'pd', R: 'cb' } } },
+        { id: 'paramedic', name: 'Winch paramedic with a casualty (kneeling)', seat: 'med', bay: 2, z: 0, at: at(S.medic, S.litter.z[0]), eye: 1150, pics: ['vitals'],
+          ws: { ...off, stance: 'kneeling', deskH: S.litter.top, screens: one(scr(8.4, '4:3', M.fwd, 0, 0, 0, M.tilt), M.y, S.litter.top, 'arm'), hands: { L: 'ctl:mask', R: 'ctl:monitor' } } }],
+      // S-92 class cabin: about 6.1 m long, 2.01 m wide and 1.83 m high (public type data)
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.half, width: S.front - S.aft, height: S.roof }, frontGap: 0 },
+      params: [],
+      ws: {
+        solver: 'body', chair: 'crew', armrests: false, seatH: 430, seatMin: 380, seatMax: 500, seatDepth: 450, seatWidth: 470, seatGap: 60, recline: 10, footFwd: 5, headH: 760,
+        deskStyle: 'none', deskSize: 'custom', deskWidth: 640, deskDepth: S.front - C.x + 190, deskH: C.shelf, deskT: 30, legroom: 190,
+        screens: one(scr(15, '4:3', 300, 0, 0, 0, 5), 1165, C.shelf, 'inset'),
+        objects: [{ id: 'o1', type: 'keyboard', kb: 'tkl', x: 80, z: -90, yaw: 0, homeRowH: 26, tilt: 4, use: 'frequent' }, { id: 'o2', type: 'stick', model: 'stick-side', x: 62, z: 225, yaw: 0, use: 'frequent' }],
+        hands: { L: 'o1', R: 'o2' }
+      },
+      controls: [
+        { id: 'radio', label: 'Radio select', kind: 'knob', bay: 0, face: 'panel', at: [2650, 790, -640] }, { id: 'intercom', label: 'Intercom volume', kind: 'knob', bay: 0, face: 'panel', at: [2650, 790, -480] },
+        { id: 'pendant', label: 'Winch hand controller', kind: 'handle', bay: 1, face: 'winch', at: [S.pendant.x, S.pendant.y, S.pendant.z] }, { id: 'cable', label: 'Winch cable', kind: 'handle', bay: 1, face: 'winch', at: [S.cable.x, 1230, S.cable.z] },
+        { id: 'door-handle', label: 'Grab handle, front of the door', kind: 'handle', bay: 1, face: 'winch', at: [2905, 1250, 985] },
+        { id: 'mask', label: 'Oxygen mask', kind: 'handle', bay: 2, face: 'care', at: [S.mask.x, S.mask.y, S.mask.z] },
+        { id: 'monitor', label: 'Patient monitor keys', kind: 'pushbutton', bay: 2, face: 'care', at: [S.medic - 30, M.y - 89, S.litter.z[0] + M.fwd - 14] },
+        { id: 'oxygen', label: 'Oxygen outlet on the wall', kind: 'knob', bay: 2, face: 'care', at: [-130, 1010, 975] }],
+      controlFaces: { panel: 'Radio and intercom panel', winch: 'Winch controls and door handle', care: 'Medical equipment' },
+      fixtures: [...rescueSolids(),
+        { k: 'box', x: 1100, y: 330, z: -745, d: 960, h: 660, w: 480, mat: 'rack', part: 'kit', name: 'Netted kit box' },
+        { k: 'box', x: -300, y: 780, z: -640, d: 1300, h: 1560, w: 690, mat: 'rack', part: 'tank', name: 'Extra fuel tank' },
+        { k: 'box', x: -3640, y: 815, z: -735, d: 1060, h: 1630, w: 500, mat: 'rack', part: 'shelves', name: 'Netted stowage' }],
+      // drawn by a model built and lit in Blender (pipeline/rescue_cabin): spotlights in the roof, and daylight at the open door and the windows
+      model: { glb: 'rescueCabin', shell: true, params: false, chair: 'crew', objects: { o1: 'keyboard', o2: 'stick', pd: 'pendant', cb: 'cable' }, pics: ['camera'],
+        surfaces: { leather: ['fabric', 120, 0.25], webG: ['fabric', 60, 0.7], bag: ['fabric', 90, 0.5], curtain: ['fabric', 160, 0.6] },
+        light: { exposure: 1.0, backdrop: '#a9bccb', outside: 1.6, sun: 0.9, sunColour: [1, 0.98, 0.95], sunDir: [0.15, 1, 0.45], shade: 0.55, lamps: spots.map(([x, z]) => ({ p: [x, 1800, z], to: [x + 1, 0, z], w: 130, h: 130, c: [1, 0.97, 0.92], r: 18 })) } },
+      view: { from: [-4050, 1570, 850], at: [250, 800, 560] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Head clearance under the roof and the door with a flying helmet', 'Loads on the back and shoulders when a casualty is brought in over the sill (LFT)', 'Two crew working together in the gangway beside the litter', 'Sea-state and hover motion: tether length, footing and grab handles (ENV-10)', 'Legibility of the search console in sunlight from the open door'] },
+      sources: ['S-92 class cabin, about 6.1 × 2.01 × 1.83 m (public type data)', 'Crew positions: AAIU Ireland Final Report 2021-008 (winchman at the forward left SAR station, winch operator at the seat behind the main door)', 'Layout and look: Lockheed Martin S-92 multi-mission brochure (2024) and press photographs of coastguard S-92 cabins; sizes read by eye, labels and display pages our own', 'What the winch operator watches is drawn as a target on the strop, 340 mm outside the sill'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-09', 'ENV-14', 'ENV-28']
+    };
+  }
   const T = [
     {
       id: 'desk-workstation', name: 'Seated desk workstation', family: 'Office and general', domain: 'office', status: 'available',
@@ -4383,6 +4468,7 @@ const HFE_ENV = (() => {
       sources: ['Landing craft vehicle and personnel class, as operated by the Royal Marines (public descriptions); all wheelhouse dimensions indicative, not any craft', 'Def Stan 00-250 and MIL-STD-1472 for the planned checks'],
       reqs: ['ENV-07', 'ENV-08', 'ENV-09', 'ENV-10', 'ENV-14']
     },
+    rescueCabin(),
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
       summary: 'Two pilots side by side in a medium-lift helicopter, modelled in detail and seen in flight over the sea: crashworthy seats, a cyclic between each pilot’s knees and a collective beside the seat, yaw pedals, five displays across the instrument panel, two larger control displays at the head of the centre console, console rails for panels between the seats and overhead, chin windows, a large windscreen and crew doors. For reach to the flight controls and consoles, sightlines over the panel and through the chin windows, and head clearance.',
@@ -4650,7 +4736,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -4748,7 +4834,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '7851333ec4a1';
+const BUILD = '46a7e5af3cf3';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
