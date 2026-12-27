@@ -996,7 +996,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.qsort.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 7dcbe74db489</span></footer>
+  <footer class="status"><span id="sb-file">untitled.qsort.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 87c4ae6d5dfa</span></footer>
 </div>
 <div class="take" id="take" hidden></div>
 <button class="btn kexit" id="kexit" hidden title="Facilitator: leave the hand-over screen">Exit hand-over</button>
@@ -1656,6 +1656,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_GCS;
      controlFaces { face: name }: the control faces rated for reach, where they are not a benchboard and a vertical board
      controls     [{ id, label, kind, bay, face, at: [x, y, z] }]: the points a hand touches, in the shell frame
      view         { from, at }: the camera when it is opened, in the role's frame
+     rise         on roles, fixtures and controls: the name of something whose height can be set, such as an operating table. The desk height
+                  of a role that works at it moves every fixture and control of that name up and down with it
+     deskLabel    on roles: what the desk height is called at that place
      params       user-adjustable geometry: [{ key, label, path, min, max, step }] (path into the template)
      ws           partial workstation settings merged over the tool's defaults when the template loads
      checks       { now: [check groups that apply], planned: [plain-language checks still to come] }
@@ -2416,6 +2419,91 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-08', 'ENV-11', 'ENV-17', 'ENV-18']
     };
   }
+  /* ---------------- operating theatre (a UK joint replacement theatre of 2021; indicative; ENV-32) ----------------
+     Laid out after public photographs of Theatre 6 of the elective orthopaedic centre at Epsom Hospital (handed over in July
+     2021): an ultra-clean canopy with lamps and pendants under it, two 55 inch panels set in facing walls, a touch panel and an
+     image viewing station by the doors. The room is the 55 m2 and 3 m of HBN 26. The operation is a hip replacement with the patient
+     on their side: the surgeon behind the patient, the first assistant facing, the scrub practitioner beside the legs and the
+     anaesthetist at the head. The shell's front wall is the grey one, +Z the patient's feet. pipeline/theatre builds its model from
+     these numbers. The table, the patient and the wound rise together with the height of the wound (rise: 'table'). */
+  const OT = {
+    half: 3700, height: 3000, niche: { x: [1350, 1650, 3300], z: -4050, back: -3000 }, doors: [[1690, 3260, 'z', -4050], [-3150, -1550, 'z', -3700]],
+    canopy: { half: 1400, frame: 1560, under: 2660, screen: 2900 },
+    table: { half: 330, head: -600, hip: 520, feet: 980, wound: 980, legs: 880, hem: 430, x: -40 },
+    screen: { z: -610, top: 1480, half: 520 }, mayo: { x: [-390, 110], z: [560, 1200], y: 1010 }, back: { x: [-1150, -350], z: [1290, 1840], y: 890 },
+    lamps: [{ x: -130, y: 2090, z: -420, r: 345 }, { x: 330, y: 2110, z: 480, r: 345 }],
+    machine: { x: 560, z: -1420, half: 330, top: 860, back: 1290 }, wall: { y: 1560, z: 350 }
+  };
+  function theatreSolids() {
+    const S = OT, W = S.half, H = S.height, N = S.niche, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat }), T = S.table;
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    st({ k: 'plate', axis: 'z', at: -W, face: 1, pts: [[-W, 0], [N.x[0], 0], [N.x[0], H], [-W, H]] }); st({ k: 'plate', axis: 'z', at: W, face: -1, pts: [[-W, 0], [W, 0], [W, H], [-W, H]] });
+    st({ k: 'plate', axis: 'x', at: W, face: -1, pts: [[N.back, 0], [W, 0], [W, H], [N.back, H]] }); st({ k: 'plate', axis: 'x', at: -W, face: 1, pts: [[-W, 0], [W, 0], [W, H], [-W, H]] });
+    st({ k: 'plate', axis: 'z', at: N.z, face: 1, pts: [[N.x[1], 0], [N.x[2], 0], [N.x[2], H], [N.x[1], H]] }); st({ k: 'plate', axis: 'x', at: N.x[2], face: -1, pts: [[N.z, 0], [N.back, 0], [N.back, H], [N.z, H]] });
+    // the canopy's frame, the lamps, the anaesthetic pendant's beam
+    const C = S.canopy; for (const s of [-1, 1]) { bx(Math.min(s * C.half, s * C.frame), Math.max(s * C.half, s * C.frame), C.under, H, -C.frame, C.frame); bx(-C.half, C.half, C.under, H, Math.min(s * C.half, s * C.frame), Math.max(s * C.half, s * C.frame)); }
+    for (const q of S.lamps) st({ k: 'cyl', x: q.x, z: q.z, y0: q.y - 40, y1: q.y + 50, r: q.r }, 'metal');
+    bx(900, 1900, 2060, 2220, -1830, -1690, 'console');
+    // the table: its column and foot, then what rises: the patient at the hip and at the legs, under the drapes
+    bx(-150, 150, 0, 560, -190, 190, 'metal'); bx(-280, 280, 0, 90, -420, 420, 'metal');
+    out.push({ k: 'prism', axis: 'z', pts: [[-T.half, T.hem], [T.half, T.hem], [T.half, T.wound - 190], [170, T.wound], [-230, T.wound], [-T.half, T.wound - 190]], a0: T.head, a1: T.hip, mat: 'console', part: 'table', rise: 'table', name: 'Operating table and patient' });
+    out.push({ k: 'prism', axis: 'z', pts: [[-T.half, T.hem], [T.half, T.hem], [T.half, T.legs - 120], [200, T.legs], [-200, T.legs], [-T.half, T.legs - 120]], a0: T.hip, a1: T.feet, mat: 'console', stand: true, rise: 'table' });
+    bx(-190, 210, 610, 860, -960, T.head, 'console', { rise: 'table' });
+    bx(-S.screen.half, S.screen.half, T.wound, S.screen.top, S.screen.z - 10, S.screen.z + 10, 'console');
+    const M = S.mayo; bx(...M.x, M.y - 45, M.y, ...M.z, 'metal'); bx(-40, 60, 0, 60, M.z[1] - 20, M.z[1] + 420, 'metal');
+    // the anaesthetic machine: its drawers, worktop, and the column that carries the screens
+    const A = S.machine; bx(A.x + 60, A.x + 640, 90, A.top - 40, A.z - A.half, A.z + A.half, 'rack'); bx(A.x, A.x + 640, A.top - 40, A.top, A.z - A.half, A.z + A.half, 'rack'); bx(A.x + 330, A.x + 640, A.top, A.back, A.z - A.half, A.z + A.half, 'rack');
+    return out;
+  }
+  function operatingTheatre() {
+    const S = OT, T = S.table, A = S.machine, M = S.mayo, off = { solver: 'body', chair: 'stool', armrests: false, seatH: 600, deskStyle: 'none', deskWidth: 1200, deskDepth: 100, deskT: 30, stance: 'standing' };
+    // what the eyes are on, held as a small target lying in the wound (or on the tray), leaning back to face the person
+    const spot = (x, z, size = 7) => ({ count: 1, layout: 'custom', dist: x, bottom: 0, tilt: 65, list: [{ ...scr(size, '4:3', x, z, 0, -10, 65), mount: 'model' }] });
+    const grip = (id, x, z, o) => ({ id, type: 'stick', model: 'stick-side', x, z, yaw: 0, use: 'frequent', ...o });
+    const wall = (o, name, pic, w, h) => ({ k: 'disp', tilt: 0, ...o, w, h, name, pic, part: 'face-' + pic, stand: false });
+    const lamps = [[2400, -1300], [2400, 1300], [-2400, -1300], [-2400, 1300], [0, 2450], [0, -2450], [2400, 2900], [-2400, 2900], [-2400, -2900], [2450, -3300]], panels = [[-1150, 0], [1150, 0]];
+    return {
+      id: 'operating-theatre', name: 'Operating theatre (joint replacement)', family: 'Medical: operating theatre', domain: 'medical', status: 'preview',
+      summary: 'A UK orthopaedic theatre of 2021, modelled in detail during a hip replacement: the surgeon and the first assistant either side of one table under the ultra-clean canopy, the scrub practitioner at the instrument table and the anaesthetist seated at the head. The height of the wound moves the table and the patient, so that people of different heights can be compared at one table (set it under Work surface). After public photographs of one real theatre; the sizes are indicative.',
+      blurb: 'Surgeon, assistant, scrub and anaesthetist',
+      roles: [{ id: 'surgeon', name: 'Surgeon (standing)', seat: 'surgeon', bay: 0, z: 0, at: { x: -T.half + 60, z: 0, yaw: 0 }, eye: 1600, rise: 'table', deskLabel: 'Height of the wound', pics: [] },
+        { id: 'assistant', name: 'First assistant, facing the surgeon (standing)', seat: 'assistant', bay: 1, z: 0, at: { x: T.half - 60, z: 0, yaw: 180 }, eye: 1600, rise: 'table', deskLabel: 'Height of the wound', pics: [],
+          ws: { ...off, deskH: T.wound, screens: spot(T.half - 60 - T.x, 0), objects: [grip('a1', 95, -150), grip('a2', 95, 150)], hands: { L: 'a1', R: 'a2' } } },
+        { id: 'scrub', name: 'Scrub practitioner at the instruments (standing)', seat: 'scrub', bay: 2, z: 0, at: { x: M.x[0] + 30, z: 860, yaw: 0 }, eye: 1600, deskLabel: 'Height of the tray', pics: [],
+          ws: { ...off, deskH: M.y, screens: spot(250, 0), objects: [grip('n1', 130, -200)], hands: { L: 'n1', R: 'ctl:tray' } } },
+        { id: 'anaesthetist', name: 'Anaesthetist at the head (seated)', seat: 'anaes', bay: 3, z: 0, at: { x: A.x, z: A.z, yaw: 0 }, eye: 1350, deskLabel: 'Height of the worktop', pics: ['vitals', 'vent'],
+          ws: { ...off, stance: 'seated', deskH: A.top, seatMin: 520, seatMax: 780, seatDepth: 380, seatWidth: 380, seatGap: 90, seatH: 540, recline: 0, footFwd: 5, legroom: 60,
+            screens: { count: 2, layout: 'custom', dist: 300, bottom: 0, tilt: 5, list: [{ ...scr(17, '4:3', 330, 60, 0, 1370 - 130 - A.top, 5), mount: 'arm' }, { ...scr(15, '16:9', 300, -60, 0, 1110 - 92 - A.top, 8), mount: 'arm' }] },
+            objects: [], hands: { L: 'ctl:apl', R: 'ctl:vent' } } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.half, width: 2 * S.half, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: { ...off, deskH: T.wound, screens: spot(T.half - 60 + T.x, 0), objects: [grip('s1', 110, -115), grip('s2', 110, 115)], hands: { L: 's1', R: 's2' } },
+      controls: [
+        { id: 'lamp-s', label: 'Sterile handle of the lamp', kind: 'handle', bay: 0, face: 'lamps', at: [S.lamps[0].x, S.lamps[0].y - 120, S.lamps[0].z] }, { id: 'lamp-a', label: 'Sterile handle of the lamp', kind: 'handle', bay: 1, face: 'lamps', at: [S.lamps[1].x, S.lamps[1].y - 120, S.lamps[1].z] },
+        { id: 'tray-s', label: 'Nearest instruments on the tray', kind: 'handle', bay: 0, face: 'tray', at: [-250, M.y + 20, 640] }, { id: 'tray-a', label: 'Nearest instruments on the tray', kind: 'handle', bay: 1, face: 'tray', at: [60, M.y + 20, 640] },
+        { id: 'tray', label: 'Instruments on the tray', kind: 'handle', bay: 2, face: 'tray', at: [M.x[0] + 190, M.y + 20, 1010] }, { id: 'back-near', label: 'Side table, near edge', kind: 'handle', bay: 2, face: 'side', at: [-600, S.back.y + 30, S.back.z[0] + 90] }, { id: 'back-far', label: 'Side table, far edge', kind: 'handle', bay: 2, face: 'side', at: [-600, S.back.y + 30, S.back.z[1] - 80] },
+        { id: 'apl', label: 'Pressure valve', kind: 'knob', bay: 3, face: 'machine', at: [A.x + 60, A.top + 90, A.z - 230] }, { id: 'vent', label: 'Ventilator setting', kind: 'knob', bay: 3, face: 'machine', at: [A.x + 285, A.top + 95, A.z + 150] },
+        { id: 'vapour', label: 'Vaporiser dial', kind: 'knob', bay: 3, face: 'machine', at: [A.x + 300, A.top + 300, A.z - 270] }, { id: 'airway', label: 'Breathing tube at the patient’s mouth', kind: 'handle', bay: 3, face: 'patient', at: [290, 830, -735], rise: 'table' }],
+      controlFaces: { lamps: 'Operating lamps', tray: 'Instrument tray', side: 'Side instrument table', machine: 'Anaesthetic machine', patient: 'Patient’s airway' },
+      fixtures: [...theatreSolids(),
+        wall({ x: S.half - 2.5, y: S.wall.y, z: S.wall.z, yaw: 0 }, 'Wall panel facing the surgeon', 'xray', 1218, 685), wall({ x: 2.5 - S.half, y: S.wall.y, z: -S.wall.z, yaw: 180 }, 'Wall panel facing the assistant', 'plan', 1218, 685),
+        wall({ x: -350, y: 1500, z: 2.5 - S.half, yaw: 90 }, 'Theatre control panel', 'control', 560, 330), wall({ x: 620, y: 1500, z: 2.5 - S.half, yaw: 90 }, 'Image viewing station', 'pacs', 530, 300),
+        wall({ x: 1330, y: 1680, z: 760, yaw: -25 }, 'Display on the ceiling arm', 'count', 598, 336),
+        { k: 'box', x: 2950, y: 700, z: -1750, d: 620, h: 1400, w: 560, mat: 'rack', part: 'stack', name: 'Video stack trolley' },
+        { k: 'box', x: 2150, y: 450, z: -2450, d: 620, h: 900, w: 900, mat: 'metal', part: 'prep', name: 'Draped trolley' },
+        { k: 'box', x: (S.back.x[0] + S.back.x[1]) / 2, y: S.back.y / 2, z: (S.back.z[0] + S.back.z[1]) / 2, d: S.back.x[1] - S.back.x[0], h: S.back.y, w: S.back.z[1] - S.back.z[0], mat: 'metal', part: 'side', name: 'Side instrument table' },
+        { k: 'box', x: -950, y: 520, z: -1150, d: 480, h: 1040, w: 480, mat: 'rack', part: 'diathermy', name: 'Diathermy and suction trolley' }],
+      // drawn by a model built and lit in Blender (pipeline/theatre)
+      model: { glb: 'operatingTheatre', shell: true, params: false, chair: 'stool', objects: { s1: 'retractorL', s2: 'reamer', a1: 'retractorA', a2: 'retractorB', n1: 'mallet' }, pics: [],
+        surfaces: { drape: ['fabric', 90, 0.5], drapeL: ['fabric', 90, 0.4], floor: ['floor', 900, 0.15] },
+        light: { exposure: 0.92, backdrop: '#c9ced1', sun: 0.8, sunColour: [1, 0.985, 0.96], sunDir: [-0.15, 1, -0.2], shade: 0.5,
+          lamps: [...lamps.map(([x, z]) => ({ p: [x, 2990, z], to: [x + 1, 0, z], w: 1180, h: 280, c: [1, 0.985, 0.96], r: 7 })), ...S.lamps.map(q => ({ p: [q.x, q.y, q.z], to: [T.x, T.wound, 0], w: 420, h: 420, c: [1, 0.98, 0.94], r: 16 }))] } },
+      view: { from: [-2750, 2150, 2450], at: [450, 1050, -250] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Holding a retractor for minutes at a time: shoulder and hand endurance (LFT)', 'Neck load of a helmet and hood, and of a head lamp (KIT)', 'What the people opposite hide: sightlines past the team to the wall panels', 'Standing on a step to share one table height', 'The whole team’s space under the canopy, and which tables stand outside its clean air'] },
+      sources: ['Room and fittings: public photographs of Theatre 6, South West London Elective Orthopaedic Centre, Epsom Hospital (2021); sizes read by eye, labels and display pages our own', 'Room of 55 m² and 3 m high: Health Building Note 26, Facilities for surgical procedures (2004)', 'Tables close round the scrub practitioner in hip replacement: published layout studies; the arrangement here is ours', 'What the team watches is drawn as a target lying in the wound, 290 to 370 mm from the table’s edge'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-32']
+    };
+  }
   /* ---------------- search and rescue helicopter cabin (S-92 class; generic, indicative; ENV-28) ----------------
      The cabin of a medium rescue helicopter in the hover with its door open, laid out after public photographs and plan
      views of S-92 rescue cabins: the search console and its seat forward on the left, the winch operator's seat behind the
@@ -2858,6 +2946,7 @@ const HFE_ENV = (() => {
     raidingCraft(),
     landingCraft(),
     rescueCabin(),
+    operatingTheatre(),
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
       summary: 'Two pilots side by side in a medium-lift helicopter, modelled in detail and seen in flight over the sea: crashworthy seats, a cyclic between each pilot’s knees and a collective beside the seat, yaw pedals, five displays across the instrument panel, two larger control displays at the head of the centre console, console rails for panels between the seats and overhead, chin windows, a large windscreen and crew doors. For reach to the flight controls and consoles, sightlines over the panel and through the chin windows, and head clearance.',
@@ -3020,7 +3109,8 @@ const HFE_ENV = (() => {
   // a working copy of a template with the user's parameter values applied
   const DESK_KEYS = ['deskStyle', 'deskWidth', 'deskDepth', 'deskT', 'legroom'];   // a desk with these is still the template's
   // ws: the workstation as it is set, for the parts of a console that follow its desk (left out: as the template has it)
-  function resolve(id, params, edits, ws) {
+  // role: whose workstation ws is; where that place works at something that rises (rise), its height moves all that rises with it
+  function resolve(id, params, edits, ws, role) {
     const e = structuredClone(BY[id] || BY[DEFAULT]);
     for (const p of e.params || []) {
       const v = params && params[p.key];
@@ -3031,6 +3121,8 @@ const HFE_ENV = (() => {
     // every fitting by its place in the template: s<n> shared, r<n> at every seat
     for (const [list, pre] of [[e.fixtures, 's'], [e.roleFixtures, 'r']]) (list || []).forEach((f, i) => { f.key = pre + (i + 1); });
     if (edits) { e.edits = edits; applyEdits(e, edits); }
+    const R = ws && role && e.roles.find(r => r.id === role), lift = R && R.rise ? (ws.deskH || 0) - roleWs(e, R).deskH : 0;
+    if (lift) { for (const f of e.fixtures) if (f.rise === R.rise) f.place = compose({ y: lift }, f.place || {}); for (const c of e.controls || []) if (c.rise === R.rise) c.at[1] += lift; }
     if (ws && (e.roleFixtures || []).some(f => f.desk)) {
       const same = DESK_KEYS.every(k => ws[k] === undefined || e.ws[k] === undefined || ws[k] === e.ws[k]), up = (ws.deskH || e.ws.deskH) - e.ws.deskH;
       e.roleFixtures = e.roleFixtures.filter(f => !f.desk || same).map(f => f.desk && up ? { ...f, place: compose({ y: up }, f.place || {}) } : f);
@@ -3061,7 +3153,7 @@ const HFE_ENV = (() => {
   // rigid moves in the floor plane and up: p after q
   const turned = (x, z, yaw) => { const c = Math.cos(R_(yaw || 0)), s = Math.sin(R_(yaw || 0)); return [x * c - z * s, x * s + z * c]; };
   const compose = (p, q) => { const [x, z] = turned(q.x || 0, q.z || 0, p.yaw); return { x: (p.x || 0) + x, y: (p.y || 0) + (q.y || 0), z: (p.z || 0) + z, yaw: (p.yaw || 0) + (q.yaw || 0) }; };
-  const fixSig = f => { const { key, mat, deco, stand, only, not, name, part, pic, unit, on, desk, ...g } = f, t = JSON.stringify(g); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+  const fixSig = f => { const { key, mat, deco, stand, only, not, name, part, pic, unit, on, desk, rise, ...g } = f, t = JSON.stringify(g); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
   // the point of a fitting its place is given by, in its own frame: a display's middle, otherwise the middle of its underside
   function pivot(f, front) {
     const x = f.front != null ? front - f.front : f.x || 0; if (f.k === 'disp') return [x, f.y, f.z || 0];
@@ -3125,7 +3217,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -4852,7 +4944,7 @@ const HFE_GUIDE = (() => {
 })();
 
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
-const BUILD = '7dcbe74db489', Q = HFE_QSORT;
+const BUILD = '87c4ae6d5dfa', Q = HFE_QSORT;
 const WS_URL = (document.querySelector('meta[name="hfe-workspace"]') || {}).content || 'https://hfe-lab.dev/workspace/';
 const SYSML_URL = (document.querySelector('meta[name="hfe-sysml"]') || {}).content || 'https://hfe-lab.dev/sysml/';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
