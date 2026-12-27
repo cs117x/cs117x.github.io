@@ -751,7 +751,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build ca50b71ba2a2</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build 72f2f1c3a65f</span></footer>
 </div>
 
 <div id="show" hidden role="dialog" aria-modal="true" aria-label="Present">
@@ -5285,7 +5285,7 @@ const HFE_ENV = (() => {
       model: { glb: 'ambulance', shell: true, params: false, chair: 'crew', objects: { p1: 'puck', p2: 'none' }, pics: [],
         surfaces: { floor: ['floor', 700, 0.2], blanket: ['fabric', 90, 0.6], sheet: ['fabric', 120, 0.4] },
         light: { exposure: 0.95, backdrop: '#c3cace', outside: 1.2, sun: 0.7, sunColour: [1, 0.99, 0.97], sunDir: [-0.1, 1, -0.2], shade: 0.5, lamps: lamps.map(([x, z]) => ({ p: [x, 2100, z], to: [x + 1, 0, z], w: 300, h: 110, c: [1, 0.99, 0.97], r: 16 })) } },
-      view: { from: [-3480, 1720, -330], at: [-900, 850, 40] },
+      view: { from: [115, 1720, 2080], at: [425, 850, -340] },
       checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Working belted in: what each seat reaches with the harness done up', 'Footing and grab rails while the vehicle brakes and corners (ENV-10)', 'Force and endurance of chest compressions from a low stretcher (LFT)', 'Loading the stretcher by the ramp and winch (LFT)', 'Head clearance under the lockers over the patient'] },
       sources: ['Saloon 3581 mm long and 2118 mm high, cupboards, seats, stretcher locks and windows: dimensioned drawings of a UK ambulance service’s 2020 van conversion, published by the service', 'Look and equipment places: the same conversion’s published user manual (2021); labels and display pages our own', 'Sizes the drawings do not give are read from them by eye; the patient, the stretcher and the defibrillator are generic', 'The place of the person giving compressions, beside the stretcher, is ours'],
       reqs: ['ENV-07', 'ENV-09', 'ENV-17', 'ENV-33']
@@ -5363,10 +5363,194 @@ const HFE_ENV = (() => {
       model: { glb: 'intensiveCare', shell: true, params: false, chair: 'stool', objects: { o1: 'keyboard', o2: 'mouse' }, pics: ['epr'],
         surfaces: { floor: ['floor', 900, 0.12], bench: ['fabric', 90, 0.4], blanket: ['fabric', 90, 0.6], sheet: ['fabric', 120, 0.4] },
         light: { exposure: 0.92, backdrop: '#cfd6da', outside: 1.3, sun: 0.7, sunColour: [1, 0.99, 0.97], sunDir: [-0.7, 1, 0.1], shade: 0.5, lamps: lamps.map(([x, z]) => ({ p: [x, 2980, z], to: [x + 1, 0, z], w: 900, h: 120, c: [1, 0.99, 0.97], r: 8 })) } },
-      view: { from: [1350, 1950, 2000], at: [-150, 1000, -1500] },
+      view: { from: [-850, 1950, -3330], at: [650, 1000, 170] },
       checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Turning and proning a patient as a team (LFT)', 'Five people round the bed in an emergency (HBN 04-02 4.14)', 'What the nurse at the computer can see of the patient and the pumps', 'Alarm sounds: where each comes from and whether it is heard outside the door'] },
       sources: ['Room and fittings: public photographs of the adult intensive care unit opened at Chelsea and Westminster Hospital in 2021, published by the hospital, its charity, its architect and its contractor; sizes read by eye, labels and display pages our own', 'Bed space of at least 25.5 m², access from all sides, ceiling of 3 m, what hangs on the pendants: Health Building Note 04-02, Critical care units (2013), 4.6, 4.14 and 4.17; this room is 29 m²', 'The patient, the bed and the equipment are generic; the places of the three people are ours'],
       reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-34']
+    };
+  }
+  /* ---------------- ultrasound room (a UK community diagnostic centre of 2024; generic, indicative; ENV-35) ----------------
+     One scanning room, laid out after the public photograph of the rooms opened at a hospital in Staffordshire in 2024: the couch with its head
+     to a wall with a trunking of sockets, the scanner beside the patient's right shoulder, a saddle stool, a visitor's chair in a recess, a
+     curtain drawn back by the door and a worktop. -z is the couch's head wall, -x the wall with the door. The couch and the patient rise
+     together (rise: 'couch'). pipeline/ultrasound builds its model from these numbers. */
+  const US = {
+    x: 2100, z: 1900, height: 2500, couch: { x: 330, half: 310, head: -1780, foot: 130, top: 640 }, belly: 836, probe: [255, -1075],
+    scanner: { x: -300, half: 245, z: [-1790, -1290], front: -1035, deck: 860 }, monitor: { x: -300, y: 1255, z: -1390, size: 23.8, tilt: 6 }, touch: { x: -300, y: 1012, z: -1262, size: 12.1, tilt: 42 },
+    door: { z: [-1600, -640], y: 2100 }, box: { x: 1560, z: 160 }, pillar: { x: 1760, z: -1560 }, bench: { x: [-250, 1560], z: 1330, y: 900 }, trunk: { y: [1150, 1360], out: 95 }, chair: { x: 1760, z: -560 }
+  };
+  function ultrasoundSolids() {
+    const S = US, C = S.couch, M = S.scanner, H = S.height, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    for (const s of [-1, 1]) { st({ k: 'plate', axis: 'x', at: s * S.x, face: -s, pts: [[-S.z, 0], [S.z, 0], [S.z, H], [-S.z, H]] }); st({ k: 'plate', axis: 'z', at: s * S.z, face: -s, pts: [[-S.x, 0], [S.x, 0], [S.x, H], [-S.x, H]] }); }
+    bx(S.box.x, S.x, 0, H, S.box.z, S.z); bx(S.pillar.x, S.x, 0, H, -S.z, S.pillar.z); bx(-S.x, S.pillar.x, ...S.trunk.y, -S.z, -S.z + S.trunk.out, 'rack'); bx(...S.bench.x, 0, S.bench.y, S.bench.z, S.z, 'rack');
+    // the scanner: its wheeled base, a column, the control panel that hangs over the knees
+    bx(M.x - M.half, M.x + M.half, 60, 620, ...M.z, 'rack'); bx(M.x - 110, M.x + 110, 620, M.deck - 70, -1640, -1360, 'rack'); bx(M.x - 250, M.x + 250, M.deck - 60, M.deck, -1330, M.front, 'console');
+    // the couch: its base, then what rises with it
+    bx(C.x - 270, C.x + 270, 40, 330, -1500, -120, 'metal');
+    out.push({ k: 'box', x: C.x, y: C.top - 55, z: (C.head + C.foot) / 2, d: 2 * C.half, h: 110, w: C.foot - C.head, mat: 'metal', part: 'couch', rise: 'couch', name: 'Couch and patient' });
+    bx(C.x - 165, C.x + 165, C.top, S.belly - 12, -1420, -820, 'console', { rise: 'couch' }); bx(C.x - 170, C.x + 170, C.top, C.top + 150, -820, -40, 'console', { rise: 'couch' }); bx(C.x - 80, C.x + 80, C.top + 40, C.top + 260, C.head + 70, -1500, 'console', { rise: 'couch' });
+    return out;
+  }
+  function ultrasoundRoom() {
+    const S = US, M = S.scanner, m = S.monitor, t = S.touch, off = { solver: 'body', chair: 'stool', armrests: false, deskStyle: 'none', deskWidth: 1200, deskDepth: 100, deskT: 30 };
+    // one place at the couch: where the sonographer is (x, z of the room), and the scanner's screens and the probe as seen from there
+    const own = (x, z) => (q, asp) => ({ ...scr(q.size, asp, z - q.z, q.x - x, 0, Math.round(q.y - disp(q.size, asp, {}).h / 2 * Math.cos(q.tilt * Math.PI / 180) - S.belly), q.tilt), base: S.belly, mount: 'model' });
+    const place = (x, z) => ({ screens: { count: 2, layout: 'custom', dist: 430, bottom: 0, tilt: 6, list: [own(x, z)(m, '16:9'), own(x, z)(t, '16:10')] }, objects: [{ id: 'pr', type: 'stick', model: 'us-probe', x: z - S.probe[1], z: S.probe[0] - x, yaw: -45, use: 'frequent' }], hands: { L: 'ctl:ball', R: 'pr' } });
+    const sit = [-230, -1040], stand = [-170, -930], lamps = [[330, -900], [-900, 300], [700, 900]];
+    return {
+      id: 'ultrasound-room', name: 'Ultrasound room (abdominal scan)', family: 'Medical: imaging', domain: 'medical', status: 'preview',
+      summary: 'A scanning room of a UK community diagnostic centre opened in 2024, modelled in detail during a scan of the abdomen: one sonographer on a saddle stool, or standing at the same couch, with the probe in the right hand and the left hand on the scanner. The height of the patient’s abdomen moves the couch and the patient, so that the reach of the scanning arm can be compared (set it under Work surface). After a public photograph of one real room; the sizes are indicative.',
+      blurb: 'Scanning seated or standing at one couch',
+      roles: [{ id: 'seated', name: 'Sonographer scanning (saddle stool)', seat: 'sono', bay: 0, z: 0, at: { x: sit[0], z: sit[1], yaw: -90 }, eye: 1350, rise: 'couch', deskLabel: 'Height of the patient’s abdomen', pics: ['scan', 'touch'] },
+        { id: 'standing', name: 'Sonographer scanning (standing)', seat: 'sono2', bay: 0, z: 0, at: { x: stand[0], z: stand[1], yaw: -90 }, eye: 1600, rise: 'couch', deskLabel: 'Height of the patient’s abdomen', pics: ['scan', 'touch'],
+          ws: { ...off, ...place(...stand), stance: 'standing', deskH: S.belly } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.z, width: 2 * S.x, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: { ...off, ...place(...sit), deskH: S.belly, stance: 'seated', seatMin: 500, seatMax: 760, seatDepth: 340, seatWidth: 380, seatGap: 60, seatH: 610, recline: 0, footFwd: 0, legroom: 40 },
+      controls: [{ id: 'ball', label: 'Trackball', kind: 'knob', bay: 0, face: 'panel', at: [M.x - 30, M.deck + 18, M.front - 95] }, { id: 'freeze', label: 'Freeze', kind: 'pushbutton', bay: 0, face: 'panel', at: [M.x + 60, M.deck + 14, M.front - 75] }, { id: 'depth', label: 'Depth', kind: 'knob', bay: 0, face: 'panel', at: [M.x - 150, M.deck + 20, M.front - 150] },
+        { id: 'gain', label: 'Far gain slider', kind: 'knob', bay: 0, face: 'panel', at: [M.x + 200, M.deck + 14, M.front - 230] }, { id: 'screen', label: 'Touch panel, middle', kind: 'pushbutton', bay: 0, face: 'panel', at: [t.x, t.y, t.z + 4] },
+        { id: 'gel', label: 'Gel bottle', kind: 'handle', bay: 0, face: 'scanner', at: [M.x + 285, M.deck + 60, -1230] }, { id: 'probe2', label: 'Another probe in its holder', kind: 'handle', bay: 0, face: 'scanner', at: [M.x - 285, M.deck + 40, -1180] },
+        { id: 'far-side', label: 'Far side of the patient’s abdomen', kind: 'handle', bay: 0, face: 'patient', at: [S.couch.x + 130, S.belly - 12, -1075], rise: 'couch' }, { id: 'groin', label: 'Lower abdomen', kind: 'handle', bay: 0, face: 'patient', at: [S.couch.x, S.belly, -880], rise: 'couch' }],
+      controlFaces: { panel: 'Control panel', scanner: 'Scanner', patient: 'The patient' },
+      fixtures: ultrasoundSolids(),
+      // drawn by a model built and lit in Blender (pipeline/ultrasound)
+      model: { glb: 'ultrasoundRoom', shell: true, params: false, chair: 'stool', objects: { pr: 'probe' }, pics: ['scan', 'touch'],
+        surfaces: { floor: ['floor', 700, 0.2], shirt: ['fabric', 90, 0.5], couchV: ['fabric', 60, 0.25] },
+        light: { exposure: 0.8, backdrop: '#d6d9d8', outside: 1.2, sun: 0.5, sunColour: [1, 0.99, 0.96], sunDir: [-0.3, 1, 0.4], shade: 0.5, lamps: lamps.map(([x, z]) => ({ p: [x, S.height - 20, z], to: [x + 1, 0, z], w: 580, h: 580, c: [1, 0.99, 0.96], r: 7 })) } },
+      view: { from: [-2290, 1750, -1270], at: [-40, 900, 230] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['How long the scanning arm is held out in a list of patients', 'Force pressed through the probe', 'What the patient sees of the screen', 'Room dimmed for scanning'] },
+      sources: ['Room and equipment: the public photograph of an ultrasound room opened at the community diagnostic centre of Cannock Chase Hospital in 2024, published by The Royal Wolverhampton NHS Trust; sizes read by eye, labels and display pages our own', 'Room of 16 m²: Health Building Note 6, Facilities for diagnostic imaging and interventional radiology, volume 1, room E0113; this room is 16 m²', 'Adjustable couch, stool and screen, and a slave monitor for the patient: HSE, Management of musculoskeletal disorders in sonography work', 'The scanner, the probe and the patient are generic'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-35']
+    };
+  }
+  /* ---------------- pharmacy isolator (a UK cancer centre's aseptic pharmacy, about 2020; generic, indicative; ENV-36) ----------------
+     Two negative pressure isolators side by side in a clean room, after the public photograph of the isolators supplied to one UK cancer centre
+     whose pharmacy opened in 2020: a white cabinet on a frame, a sloping window with two glove ports, a transfer hatch with glazed doors at each
+     side, a touch panel above the window, foot pedals. The hands pass through the ports, and the solids round them are what the checks measure.
+     +x is the wall behind the isolators. The cabinet rises on its frame (rise: 'cabinet'). pipeline/isolator builds its model from these numbers. */
+  const IS = {
+    x: 1750, z: 2350, height: 2600, units: [-1090, 1090], work: 870, front: 640, slope: 110, chamber: { half: 510, deep: 610, high: 640, floor: 60 }, hatch: { w: 440, deep: 440, high: 400, x: 760 }, top: 1000,
+    port: { z: 225, y: 215, r: 150 }, panel: { y: 790, size: 10.1, out: 8 }, count: { z: 640, y: 560, size: 5, out: 4 }, pedal: [230, 190], shelf: 300, open: 130, bench: { x: [-1750, -1200], z: [-1500, 300], y: 900 }, window: { z: [500, 1900], y: [1050, 1950] }, vial: [775, -80], syringe: [762, 95]
+  };
+  const isoFront = y => IS.front + IS.slope * y / IS.chamber.high;   // the sloping window, at a height above the work surface
+  const isoPanel = IS.front + 62;   // the touch panel, on the upright cover over the window
+  function isolatorSolids() {
+    const S = IS, C = S.chamber, W = S.work, H = S.height, p = S.port, h = S.hatch, back = S.front + 60 + C.deep, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    for (const s of [-1, 1]) { st({ k: 'plate', axis: 'x', at: s * S.x, face: -s, pts: [[-S.z, 0], [S.z, 0], [S.z, H], [-S.z, H]] }); st({ k: 'plate', axis: 'z', at: s * S.z, face: -s, pts: [[-S.x, 0], [S.x, 0], [S.x, H], [-S.x, H]] }); }
+    bx(...S.bench.x, 0, S.bench.y, ...S.bench.z, 'rack');
+    S.units.forEach((c, n) => {
+      const o = n ? {} : { rise: 'cabinet' }, X = isoFront(p.y), w = 26, pr = p.r - 12;
+      for (const s of [-1, 1]) { bx(S.front + 60, S.front + 120, 60, W - 90, c + s * (C.half - 40) - 30, c + s * (C.half - 40) + 30, 'metal'); bx(back - 60, back, 60, W - 90, c + s * (C.half - 40) - 30, c + s * (C.half - 40) + 30, 'metal'); }
+      bx(S.front + 330, back, S.shelf - 30, S.shelf, c - C.half + 60, c + C.half - 60, 'metal');
+      if (!n) out.push({ k: 'box', x: (S.front + back) / 2, y: W - C.floor / 2, z: c, d: back - S.front, h: C.floor, w: 2 * C.half, mat: 'metal', part: 'cabinet', ...o, name: 'Isolator' }); else bx(S.front, back, W - C.floor, W, c - C.half, c + C.half, 'metal');
+      // the window round the two ports: below, between, beside and above them
+      bx(X - w - 20, X + 4, W, W + p.y - pr, c - C.half, c + C.half, 'glass', o); bx(X - w, X, W + p.y - pr, W + p.y + pr, c - p.z + pr, c + p.z - pr, 'glass', o);
+      for (const s of [-1, 1]) bx(X - w, X, W + p.y - pr, W + p.y + pr, ...[c + s * (p.z + pr), c + s * C.half].sort((a, b) => a - b), 'glass', o);
+      bx(X + 8, X + 60, W + p.y + pr, W + C.high, c - C.half, c + C.half, 'glass', o);
+      bx(S.front + 95, back, W + C.high, W + S.top, c - C.half, c + C.half, 'rack', o); bx(back - 30, back, W, W + C.high, c - C.half, c + C.half, 'metal', o);
+      if (!n) st({ k: 'box', x: 0, y: W + 20 + h.high / 2, z: -h.w / 2, d: 22, h: h.high, w: h.w, place: { x: h.x, z: c + C.half + h.w, yaw: S.open }, ...o }, 'rack');   // the right hatch's outer door, open
+      for (const s of [-1, 1]) bx(h.x, h.x + h.deep, W + 20, W + 20 + h.high, ...[c + s * C.half, c + s * (C.half + h.w)].sort((a, b) => a - b), 'rack', o);
+    });
+    return out;
+  }
+  function pharmacyIsolator() {
+    const S = IS, W = S.work, c = S.units[0], P = S.panel, Q = S.count, off = { solver: 'body', chair: 'stool', armrests: false, deskStyle: 'none', deskWidth: 1200, deskDepth: 100, deskT: 30 };
+    const px = isoPanel, qx = S.hatch.x - Q.out, sit = S.front - 175, stand = S.front - 150, load = [S.hatch.x - 420, c + S.chamber.half + S.hatch.w / 2];
+    // what each looks at first (the work between the hands, or the tray), then the touch panel over the window and the small display that counts the hatch's time down
+    const fixed = (q, asp, x, z, a, b) => ({ ...scr(q.size, asp, x - a, z - b, 0, Math.round(q.y - disp(q.size, asp, {}).h / 2), 0), mount: 'model' });
+    const look = (x, z, at) => ({ count: 3, layout: 'custom', dist: at[0] - x, bottom: 0, tilt: 60, list: [{ ...scr(7, '4:3', at[0] - x, at[1] - z, 0, at[2], 60), mount: 'model' }, fixed(P, '16:10', px, c, x, z), fixed(Q, '16:9', qx, c + Q.z, x, z)] }), work = [S.vial[0], c, 70], onTray = [S.hatch.x - 30, c + S.chamber.half + S.hatch.w / 2, 60];
+    const held = x => ({ objects: [{ id: 'vi', type: 'stick', model: 'stick-side', x: S.vial[0] - x, z: S.vial[1], yaw: 0, use: 'frequent' }, { id: 'sy', type: 'stick', model: 'stick-side', x: S.syringe[0] - x, z: S.syringe[1], yaw: 0, use: 'frequent' }], hands: { L: 'vi', R: 'sy' } });
+    const lamps = [[-500, -1200], [-500, 1200], [500, -1200], [500, 1200]], hx = S.hatch, up = { rise: 'cabinet' }, deskLabel = 'Height of the work surface in the isolator';
+    return {
+      id: 'pharmacy-isolator', name: 'Pharmacy isolator (hospital aseptic unit)', family: 'Medical: pharmacy', domain: 'medical', status: 'preview',
+      summary: 'Two isolators in the clean room of a UK cancer centre’s aseptic pharmacy of about 2020, modelled in detail, where chemotherapy doses are made up through glove ports. Sit on a high stool or stand at the ports, or load the transfer hatch. The arms must pass through the two ports, so the checks show what can be reached through them. The cabinet rises on its frame (set the height of its work surface under Work surface). After a public photograph of one real type; the sizes are indicative.',
+      blurb: 'Making up doses through two glove ports',
+      roles: [{ id: 'seated', name: 'Pharmacy operator at the ports (high stool)', seat: 'op', bay: 0, z: 0, at: { x: sit, z: c, yaw: 0 }, eye: 1400, ...up, deskLabel, pics: [] },
+        { id: 'standing', name: 'Pharmacy operator at the ports (standing)', seat: 'op2', bay: 0, z: 0, at: { x: stand, z: c, yaw: 0 }, eye: 1600, ...up, deskLabel, pics: [], ws: { ...off, stance: 'standing', deskH: W, screens: look(stand, c, work), ...held(stand) } },
+        { id: 'loader', name: 'Assistant loading the hatch (standing)', seat: 'load', bay: 1, z: 0, at: { x: load[0], z: load[1], yaw: 0 }, eye: 1600, ...up, deskLabel, pics: [], ws: { ...off, stance: 'standing', deskH: W, screens: look(...load, onTray), objects: [], hands: { L: 'ctl:tray-l', R: 'ctl:tray-r' } } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.z, width: 2 * S.x, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: { ...off, stance: 'seated', seatMin: 560, seatMax: 820, seatDepth: 360, seatWidth: 420, seatGap: 60, seatH: 640, deskH: W, recline: 0, footFwd: 0, legroom: 40, screens: look(sit, c, work), ...held(sit) },
+      controls: [{ id: 'far-l', label: 'Back left corner of the work surface', kind: 'handle', bay: 0, face: 'inside', at: [S.front + S.chamber.deep - 40, W + 60, c - 400], ...up }, { id: 'far-r', label: 'Back right corner of the work surface', kind: 'handle', bay: 0, face: 'inside', at: [S.front + S.chamber.deep - 40, W + 60, c + 400], ...up },
+        { id: 'in-l', label: 'Inner door of the left hatch', kind: 'handle', bay: 0, face: 'inside', at: [hx.x + 90, W + 200, c - S.chamber.half + 45], ...up }, { id: 'in-r', label: 'Inner door of the right hatch', kind: 'handle', bay: 0, face: 'inside', at: [hx.x + 90, W + 200, c + S.chamber.half - 45], ...up },
+        { id: 'rail', label: 'Hanging rail for bags', kind: 'handle', bay: 0, face: 'inside', at: [S.front + 400, W + 560, c], ...up }, { id: 'start', label: 'Hatch cycle, on the touch panel', kind: 'pushbutton', bay: 0, face: 'cabinet', at: [px - 2, W + P.y - 30, c + 60], ...up }, { id: 'alarm', label: 'Alarm silence', kind: 'pushbutton', bay: 0, face: 'cabinet', at: [px - 6, W + P.y, c + 210], ...up },
+        { id: 'out-r', label: 'Handle of the right hatch’s outer door', kind: 'handle', bay: 1, face: 'hatch', at: [hx.x - 30, W + 60, c + S.chamber.half + 90], ...up },
+        { id: 'tray-l', label: 'Tray, left end', kind: 'handle', bay: 1, face: 'hatch', at: [hx.x - 40, W + 90, load[1] - 145], ...up }, { id: 'tray-r', label: 'Tray, right end', kind: 'handle', bay: 1, face: 'hatch', at: [hx.x - 40, W + 90, load[1] + 145], ...up }],
+      controlFaces: { inside: 'Inside, through the ports', cabinet: 'Cabinet', hatch: 'Transfer hatch' },
+      fixtures: isolatorSolids(),
+      // drawn by a model built and lit in Blender (pipeline/isolator)
+      model: { glb: 'pharmacyIsolator', shell: true, params: false, chair: 'stool', objects: { vi: 'vial', sy: 'syringe' }, pics: [],
+        surfaces: { floor: ['floor', 700, 0.15] },
+        light: { exposure: 0.62, backdrop: '#dfe3e4', outside: 1.2, sun: 0.5, sunColour: [1, 1, 0.99], sunDir: [-0.4, 1, 0.2], shade: 0.5, lamps: lamps.map(([x, z]) => ({ p: [x, S.height - 20, z], to: [x + 1, 0, z], w: 580, h: 1180, c: [1, 1, 0.98], r: 7 })) } },
+      view: { from: [-1365, 1750, -1160], at: [185, 1000, 190] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Force needed to move against the gloves', 'Touch and grip through two layers of glove', 'How long the arms are held up in a session', 'Clean room clothing'] },
+      sources: ['Isolator: the public photograph of the negative pressure isolators supplied to the aseptic pharmacy of The Clatterbridge Cancer Centre (opened 2020), published with an article in Manufacturing Chemist, July 2022; sizes read by eye, labels and display pages our own', 'Adjustable height, a countdown to when the hatch can be opened, foot pedals and shaped glove sleeves: the same article', 'The clean room round it, the medicines and the trolley are generic'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-36']
+    };
+  }
+  /* ---------------- nuclear glovebox line (a UK nuclear site's laboratory; generic, indicative; ENV-37) ----------------
+     A line of stainless steel gloveboxes on a frame, after the public photographs of the gloveboxes in use at one UK nuclear site: large windows
+     bolted in, two rows of round glove ports, a column of instruments between two boxes, pipes overhead, a trolley of liquid nitrogen in the aisle. The
+     hands pass through the ports, and the window round them is what the checks measure. +x is the wall behind the boxes. The boxes stand at one
+     height. pipeline/glovebox builds its model from these numbers. */
+  const GB = {
+    x: 1750, z: 3000, height: 2700, front: 520, deep: 900, floor: 880, base: 780, top: 2080, slope: 70, win: { y: [905, 1880] }, port: { r: 112, low: 1135, high: 1565 },
+    boxes: [{ z: -1100, half: 760, win: [[-690, 690]], ports: [-260, 260] }, { z: 1130, half: 980, win: [[-920, -60], [60, 920]], ports: [-700, -280, 280, 700] }], column: { z: -95, half: 215 }, alarm: { y: 1560, size: 8.4 },
+    can: [765, -150], tongs: [750, 165], dewar: [-650, 1500], cabinets: { x: -1250, z: [-2900, -500], y: 2000 }, side: { x: [-1750, -1050], z: [1650, 2650] }
+  };
+  const gloveboxFront = y => GB.front + GB.slope * (y - GB.win.y[0]) / (GB.win.y[1] - GB.win.y[0]);   // the sloping window
+  function gloveboxSolids() {
+    const S = GB, H = S.height, back = S.front + S.slope + S.deep, r = S.port.r - 8, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    for (const s of [-1, 1]) { st({ k: 'plate', axis: 'x', at: s * S.x, face: -s, pts: [[-S.z, 0], [S.z, 0], [S.z, H], [-S.z, H]] }); st({ k: 'plate', axis: 'z', at: s * S.z, face: -s, pts: [[-S.x, 0], [S.x, 0], [S.x, H], [-S.x, H]] }); }
+    S.boxes.forEach((b, n) => {
+      const z0 = b.z - b.half, z1 = b.z + b.half; for (const z of [z0 + 60, z1 - 60]) for (const x of [S.front + 130, back - 60]) bx(x - 45, x + 45, 0, S.base, z - 45, z + 45, 'metal');
+      bx(S.front + 20, back, S.base, S.floor, z0, z1, 'metal', n ? {} : { part: 'floor', stand: undefined, name: 'Glovebox floor' }); bx(back - 30, back, S.floor, S.top, z0, z1, 'metal'); bx(S.front + S.slope, back, S.win.y[1] + 60, S.top, z0, z1, 'metal');
+      // the front: a sill, then the window round the ports, row by row, then the head
+      bx(S.front - 25, S.front + 25, S.floor - 40, S.win.y[0], z0, z1, 'metal');
+      const rows = [[S.win.y[0], S.port.low - r], [S.port.low - r, S.port.low + r, 1], [S.port.low + r, S.port.high - r], [S.port.high - r, S.port.high + r, 1], [S.port.high + r, S.win.y[1] + 60]];
+      for (const [y0, y1, holes] of rows) {
+        const x = gloveboxFront((y0 + y1) / 2), cuts = holes ? [z0, ...b.ports.flatMap(p => [b.z + p - r, b.z + p + r]), z1] : [z0, z1];
+        for (let i = 0; i < cuts.length; i += 2) bx(x - 12, x + 12, y0, y1, cuts[i], cuts[i + 1], 'glass');
+      }
+    });
+    bx(S.front + 30, S.front + 420, S.base, S.top, S.column.z - S.column.half + 25, S.column.z + S.column.half - 25, 'rack');
+    bx(-S.x, S.cabinets.x, 0, S.cabinets.y, ...S.cabinets.z, 'rack'); bx(...S.side.x, 700, 1900, ...S.side.z, 'metal'); bx(S.dewar[0] - 210, S.dewar[0] + 210, 0, 900, S.dewar[1] - 210, S.dewar[1] + 210, 'metal');
+    return out;
+  }
+  function nuclearGlovebox() {
+    const S = GB, a = S.boxes[0], b = S.boxes[1], P = S.port, off = { solver: 'body', chair: 'stool', armrests: false, deskStyle: 'none', deskWidth: 1200, deskDepth: 100, deskT: 30, stance: 'standing', deskH: S.floor, seatH: 640 };
+    const al = S.alarm, ax = S.front + 24, x0 = S.front - 165;
+    const look = (x, z, at) => ({ count: 2, layout: 'custom', dist: at[0] - x, bottom: 0, tilt: 60, list: [{ ...scr(7, '4:3', at[0] - x, at[2] - z, 0, at[1] - S.floor - 27, 60), mount: 'model' }, { ...scr(al.size, '4:3', ax - x, S.column.z - z, 0, Math.round(al.y - disp(al.size, '4:3', {}).h / 2 - S.floor), 0), mount: 'model' }] });
+    const held = x => ({ objects: [{ id: 'cn', type: 'stick', model: 'stick-side', x: S.can[0] - x, z: S.can[1], yaw: 0, use: 'frequent' }, { id: 'tg', type: 'stick', model: 'stick-side', x: S.tongs[0] - x, z: S.tongs[1], yaw: 0, use: 'frequent' }], hands: { L: 'cn', R: 'tg' } });
+    const lamps = [[-450, -1900], [-450, 0], [-450, 1900]], up = [S.front + 285, 1500], z2 = b.z + 490;
+    return {
+      id: 'nuclear-glovebox', name: 'Nuclear glovebox line (laboratory)', family: 'Energy: nuclear laboratory', domain: 'industry', status: 'preview',
+      summary: 'A line of stainless steel gloveboxes in the laboratory of a UK nuclear site, modelled in detail. Stand at the lower ports to handle a sample, use the upper ports to work a valve, or work at the next box. The boxes stand at one height and the arms must pass through round ports in a sloping window, so the checks show who can reach what through them. After public photographs of one site; the sizes are indicative.',
+      blurb: 'Handling samples through two rows of glove ports',
+      roles: [{ id: 'lower', name: 'Operator at the lower ports (standing)', seat: 'op', bay: 0, z: 0, at: { x: x0, z: a.z, yaw: 0 }, eye: 1600, deskLabel: 'Height of the glovebox floor', pics: [] },
+        { id: 'upper', name: 'Operator at the upper ports (standing)', seat: 'op2', bay: 0, z: 0, at: { x: x0 + 20, z: a.z, yaw: 0 }, eye: 1600, deskLabel: 'Height of the glovebox floor', pics: [], ws: { ...off, screens: look(x0 + 20, a.z, [...up, a.z]), objects: [], hands: { L: 'ctl:valve-l', R: 'ctl:valve-r' } } },
+        { id: 'next', name: 'Operator at the next box (standing)', seat: 'op3', bay: 1, z: 0, at: { x: x0, z: z2, yaw: 0 }, eye: 1600, deskLabel: 'Height of the glovebox floor', pics: [], ws: { ...off, screens: look(x0, z2, [S.front + 260, S.floor + 90, z2]), objects: [], hands: { L: 'ctl:bal-l', R: 'ctl:bal-r' } } }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.z, width: 2 * S.x, height: S.height }, frontGap: 0 },
+      params: [],
+      ws: { ...off, screens: look(x0, a.z, [S.can[0], S.floor + 70, a.z]), ...held(x0) },
+      controls: [{ id: 'valve-l', label: 'Upper valve, left', kind: 'knob', bay: 0, face: 'inside', at: [...up, a.z - 190] }, { id: 'valve-r', label: 'Upper valve, right', kind: 'knob', bay: 0, face: 'inside', at: [...up, a.z + 190] },
+        { id: 'back-l', label: 'Back left corner of the floor', kind: 'handle', bay: 0, face: 'inside', at: [S.front + S.deep - 60, S.floor + 60, a.z - 560] }, { id: 'back-r', label: 'Back right corner of the floor', kind: 'handle', bay: 0, face: 'inside', at: [S.front + S.deep - 60, S.floor + 60, a.z + 560] },
+        { id: 'post', label: 'Posting port in the end wall', kind: 'handle', bay: 0, face: 'inside', at: [S.front + 430, 1130, a.z - 700] }, { id: 'dropped', label: 'Something dropped below the window', kind: 'handle', bay: 0, face: 'inside', at: [S.front + 90, S.floor + 20, a.z] },
+        { id: 'mute', label: 'Mute the pressure alarm', kind: 'pushbutton', bay: 0, face: 'column', at: [ax - 2, 1420, S.column.z] }, { id: 'isolate', label: 'Gas isolation valve', kind: 'knob', bay: 0, face: 'column', at: [S.front - 20, 1010, S.column.z] },
+        { id: 'bal-l', label: 'Balance, left key', kind: 'pushbutton', bay: 1, face: 'inside2', at: [S.front + 215, S.floor + 72, z2 - 60] }, { id: 'bal-r', label: 'Balance, right key', kind: 'pushbutton', bay: 1, face: 'inside2', at: [S.front + 215, S.floor + 72, z2 + 60] }],
+      controlFaces: { inside: 'Inside, through the ports', column: 'Instrument column', inside2: 'Inside the next box' },
+      fixtures: gloveboxSolids(),
+      // drawn by a model built and lit in Blender (pipeline/glovebox)
+      model: { glb: 'gloveboxLine', shell: true, params: false, chair: 'stool', objects: { cn: 'can', tg: 'tongs' }, pics: ['alarm'],
+        surfaces: { floor: ['floor', 700, 0.3], steelD: ['steel', 300, 0.3] },
+        light: { exposure: 0.85, backdrop: '#b9bcb6', outside: 1.1, sun: 0.4, sunColour: [1, 0.98, 0.92], sunDir: [-0.4, 1, 0.2], shade: 0.5, lamps: lamps.map(([x, z]) => ({ p: [x, S.height - 20, z], to: [x + 1, 0, z], w: 580, h: 1180, c: [1, 0.98, 0.92], r: 7 })) } },
+      view: { from: [-1505, 1750, -1600], at: [245, 1150, 400] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['Force needed to move against the gloves', 'Touch and grip through thick gloves', 'Time spent close to the source, and dose', 'Respirator and coveralls while a port is changed'] },
+      sources: ['The line of boxes, the ports, the instrument column and the aisle: public photographs published by Sellafield Ltd in the case study Nuclear gloveboxes (GOV.UK, 22 July 2025, Open Government Licence); sizes read by eye, labels and display pages our own', 'What a glovebox is made of and how it is used: the same case study', 'What is inside the boxes is generic and shows no real process'],
+      reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-37']
     };
   }
   /* ---------------- search and rescue helicopter cabin (S-92 class; generic, indicative; ENV-28) ----------------
@@ -5813,6 +5997,9 @@ const HFE_ENV = (() => {
     rescueCabin(),
     ambulance(),
     intensiveCare(),
+    ultrasoundRoom(),
+    pharmacyIsolator(),
+    nuclearGlovebox(),
     operatingTheatre(),
     {
       id: 'rotary-cockpit', name: 'Helicopter cockpit (two pilots)', family: 'Air: rotary wing', domain: 'air', status: 'preview',
@@ -6084,7 +6271,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, AM, IC, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, jetCockpit, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, OT, AM, IC, US, IS, GB, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -6095,7 +6282,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
    (core/hmi_station.js) with its displays and panels. A frame is one page on one display of a set; frames that share a
    display (slot) are its pages. Both live in doc.canvas; the screens themselves are the prototype's own (core/hmi.js).
    The page's script is one scope, in this order: canvas.js, library.js, inspector.js, panes.js, present.js. */
-const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = 'ca50b71ba2a2';
+const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = '72f2f1c3a65f';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r = Math.round, r1 = v => String(Math.round(v * 10) / 10), copy = o => JSON.parse(JSON.stringify(o)), GL = { ok: '✓', warn: '!', bad: '✕' }, DPR = () => Math.min(2, devicePixelRatio || 1);
