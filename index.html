@@ -95,7 +95,9 @@ h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;te
 .alt{margin:14px 0 0;font-size:13px}
 .alt a{color:var(--accent);font-weight:600}
 .figure{margin:0;min-width:0;position:relative}
-@media (min-width:861px){.figure{margin-top:max(0px,calc((100vh - var(--roomh))/2 - 48px))}}   /* centred in the window's height as the page opens */
+/* centred in the window's height, and it stays there while the tools scroll past (Dylan, 2026-12-28), to the very end of the
+   page: the negative margin lets it reach beside the footer, which stands in front */
+@media (min-width:861px){.figure{--top:calc((100vh - var(--roomh))/2);margin-block:calc(var(--top) - 48px) -110px;position:sticky;top:var(--top)} .foot{position:relative;z-index:1}}
 canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* room for the drift: at rest the hero itself fills the column */
 @media (max-width:860px){canvas{height:calc((100vw - 40px)*.98)}}
 .foot{padding-block:0 24px;font-size:12px;color:var(--faint)}
@@ -559,7 +561,7 @@ function staged(url, v) {
     draw(t, dist) { if (sea) sea.draw(t, dist); orbit(cam, look, dist, rad(num('angle', v.angle)) + (reduce ? 0 : rad(num('sway', v.sway)) * Math.sin(t * 1.25)), rad(num('elev', v.elev))); } };
 }
 const typhoon = () => staged('/workspace/models/typhoonHero.glb', { look: [0, 740, -200], angle: -30, elev: 36, sway: 14, fit: [2150, 2050], light: 1.5, fade: [0, -350, 800, 1750], pics: 1, bloom: [.18, .9] });
-const glovebox = () => staged('/workspace/models/gloveboxHero.glb', { look: [-830, 1110, -800], angle: -24, elev: 8, sway: 15, fit: [2760, 2720], light: 1.4, fade: [-850, -900, 950, 1800], floor: [-850, -1000, 450, 1230], pics: 1, bloom: [.18, .9] });
+const glovebox = () => staged('/workspace/models/gloveboxHero.glb', { look: [-895, 1070, -1000], angle: -24, elev: 8, sway: 15, fit: [2900, 2980], light: 1.4, fade: [-850, -900, 950, 1600], floor: [-895, -950, 450, 1230], pics: 1, bloom: [.18, .9] });
 // a submersible on the seabed (pipeline/triton): the same, with what the water does added by the page
 const triton = () => staged('/workspace/models/tritonHero.glb', { look: [-50, 900, 250], angle: -31, elev: 10, sway: 12, fit: [5600, 4500], light: 1.2, floor: [0, 250, 1100, 2750], pics: 1, bloom: [.22, 1],
   water: { tint: [.20, .085, .060], glow: [.55, .80, .95], beam: .30, halo: .5, specks: .2, back: [.002, .011, .020], hull: true } });
