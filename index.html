@@ -203,6 +203,7 @@ canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* ro
       <button type="button" data-hero="surgical-robot" aria-pressed="false" aria-label="Surgical robot" title="Surgical robot"></button>
       <button type="button" data-hero="fast-jet" aria-pressed="false" aria-label="Fast-jet cockpit" title="Fast-jet cockpit"></button>
       <button type="button" data-hero="glovebox" aria-pressed="false" aria-label="Nuclear glovebox" title="Nuclear glovebox"></button>
+      <button type="button" data-hero="jet" aria-pressed="false" aria-label="JET fusion reactor" title="JET fusion reactor"></button>
     </div>
   </figure>
 </main>
@@ -484,8 +485,8 @@ function surgicalRobot() {
     } };
 }
 
-// ---------------- two of the Workspace environments, staged on black ----------------
-// Our own models with their light baked in for this page (pipeline/typhoon and pipeline/glovebox, --hero). Their frame (mm): Y up,
+// ---------------- models staged on black: two of the Workspace environments, and the JET vessel ----------------
+// Our own models with their light baked in for this page (pipeline/typhoon, pipeline/glovebox and pipeline/jet, --hero). Their frame (mm): Y up,
 // the operator looking along -Z. v: the view (look, angle, elevation), what must fit, the light's strength and where it fades to black (the floor sooner).
 function staged(url, v) {
   const scene = black(), cam = new THREE.PerspectiveCamera(24, 1, 200, 30000), look = new V3(num('tx', v.look[0]), num('ty', v.look[1]), num('tz', v.look[2]));
@@ -498,12 +499,18 @@ function staged(url, v) {
         m.envMapIntensity = num('env', 1); baked(m, num('light', v.light), m.name === 'floor' && v.floor || v.fade);
         if (m.name === 'pic.hud') { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.side = THREE.DoubleSide; m.envMapIntensity = 0; }       // light on the head-up display's glass
       });
-      scene.add(top); reflections(scene, scene, .02, 50, 20000);
+      scene.add(top);
+      // what the metal reflects: the model itself, seen from v.from, and lamps that are never drawn: [x, y, z, size, strength]
+      const at = v.from || [0, 0, 0], lamps = (v.lamps || []).map(([x, y, z, s, k]) => new THREE.Mesh(new THREE.SphereGeometry(s, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k) })));
+      lamps.forEach((o, i) => { o.position.set(...v.lamps[i]); top.parent.add(o); }); scene.position.set(-at[0], -at[1], -at[2]); scene.updateMatrixWorld(true);
+      reflections(scene, scene, .02, 50, 20000); scene.position.set(0, 0, 0); lamps.forEach(o => scene.remove(o)); scene.updateMatrixWorld(true);
     },
     draw(t, dist) { orbit(cam, look, dist, rad(num('angle', v.angle)) + (reduce ? 0 : rad(num('sway', v.sway)) * Math.sin(t * 1.25)), rad(num('elev', v.elev))); } };
 }
 const typhoon = () => staged('/workspace/models/typhoonHero.glb', { look: [0, 740, -200], angle: -30, elev: 36, sway: 14, fit: [2150, 2050], light: 1.5, fade: [0, -350, 800, 1750], pics: 1, bloom: [.18, .9] });
 const glovebox = () => staged('/workspace/models/gloveboxHero.glb', { look: [-830, 1110, -800], angle: -24, elev: 8, sway: 15, fit: [2760, 2720], light: 1.4, fade: [-850, -900, 950, 1800], floor: [-850, -1000, 450, 1230], pics: 1, bloom: [.18, .9] });
+const jet = () => staged('/workspace/models/jetHero.glb', { look: [0, 50, 0], angle: 4, elev: 12, sway: 11, fit: [8800, 5300], light: 2.5, fade: [0, 1500, 4000, 6400], pics: 1, bloom: [.18, .9],
+  from: [0, 300, 3400], lamps: [[-5200, 4200, 7000, 900, 30], [4800, 2600, 8000, 700, 24], [0, 6500, 5000, 1100, 14]] });
 
 // ---------------- the heroes: one at random on each page load (Dylan, 2026-12-27) ----------------
 // Never the one shown on the last visit, so that a reload always brings another. Only the model shown is fetched; a dot goes to
@@ -514,6 +521,7 @@ const HEROES = {
   'surgical-robot': { make: surgicalRobot, alt: "A robotic surgery system (our own model, indicative only): a white cart whose boom carries four arms, each holding an instrument on a rail and moving slowly, with the surgeon's console in front and the vision trolley behind" },
   'fast-jet': { make: typhoon, alt: "The cockpit of a fast jet after the Typhoon (our own model from public photographs, indicative only) at night, seen from above and behind its empty ejection seat: three glowing displays with keys round them, a head-up display under the canopy's frame, a centre stick and twin throttles, drifting gently from side to side" },
   'glovebox': { make: glovebox, alt: 'A nuclear glovebox in a dark laboratory (our own model, indicative only), lit from inside: a steel box with a large bolted window, two rows of round glove ports, and cans, valves and tongs behind the glass, drifting gently from side to side' },
+  'jet': { make: jet, alt: 'The inside of the JET fusion reactor at Culham (our own model from public photographs of 2013, indicative only), cut open and seen from outside: a tiled centre column in a ring-shaped steel vessel, and the two-armed maintenance robot on its boom at the left, drifting gently from side to side' },
 };
 const KEYS = Object.keys(HEROES), FADE = num('fade', .8);
 const dots = KEYS.map(k => document.querySelector(`.heroes [data-hero="${k}"]`));       // the social image (tools/brand.py) has no buttons
