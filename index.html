@@ -321,10 +321,12 @@ function baked(m, light, fade, sea) {
   if (m.userData.glow) m.emissiveIntensity = m.userData.glow * GLOW;
   m.onBeforeCompile = sh => {
     // the baked light in place of the environment's diffuse light, and reflections dimmed where little light reaches
+    // (at a thin face's edge the smoothed drawing reads a colour from beyond its corners, far too bright or below zero: unclamped,
+    // that pixel flashes as the view drifts, and the bloom spreads it)
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <color_fragment>', '')
       .replace('#include <lights_fragment_maps>', `
-        vec3 baked = ${m.lightMap ? 'texture2D(lightMap, vLightMapUv).rgb' : vertex ? 'vColor.rgb' : 'vec3(0.0)'}; baked *= baked * ${RANGE.toFixed(2)};
+        vec3 baked = ${m.lightMap ? 'texture2D(lightMap, vLightMapUv).rgb' : vertex ? 'clamp(vColor.rgb, 0.0, 1.0)' : 'vec3(0.0)'}; baked *= baked * ${RANGE.toFixed(2)};
         irradiance += baked * PI * ${light.toFixed(3)};
         #ifdef USE_ENVMAP
         radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * ${m.userData.glow ? '0.25' : 'clamp(dot(baked, vec3(3.0)), 0.04, 1.0)'};
