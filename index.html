@@ -102,7 +102,14 @@ canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* ro
 @media (max-width:860px){canvas{height:calc((100vw - 40px)*.98)}}
 .foot{padding-block:0 24px;font-size:12px;color:var(--faint)}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px}
-.by{display:inline-flex;align-items:center;gap:10px}
+.by,.left{display:inline-flex;align-items:center;gap:10px}
+/* the credits open above their button: by pointing at it, or by a click, a tap or a key (Dylan, 2026-12-28) */
+.credits{position:relative}
+.credits button{font:inherit;color:inherit;background:none;border:0;padding:5px 0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:3px}
+.credits button:hover,.credits button[aria-expanded="true"]{color:var(--ink)}
+.credits button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
+#credits{position:absolute;left:0;bottom:100%;width:min(300px,calc(100vw - 120px));padding:10px 12px;border:1px solid var(--edge);border-radius:6px;background:var(--card);color:var(--muted);line-height:1.45}
+#credits[hidden]{display:none}
 .by a{display:inline-flex;color:var(--faint);transition:color .15s}
 .by a:hover,.by a:focus-visible{color:var(--ink)}
 .by svg{width:16px;height:16px;fill:currentColor}
@@ -230,14 +237,26 @@ canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* ro
   </ul>
 </section>
 <footer class="foot">
-  <span>hfe-lab.dev</span>
-  <span>Space station model: NASA</span>
-  <span class="by">Built by Dylan Cooper
+  <span class="left">hfe-lab.dev
+    <span class="credits"><button type="button" aria-expanded="false" aria-controls="credits">Credits</button>
+      <span id="credits" hidden>The International Space Station, one of the 3D models shown on this page, is simplified from a model by NASA. NASA does not endorse this site.</span></span>
+  </span>
+  <span class="by">Designed by Dylan Cooper
     <a href="https://github.com/cs117x" rel="me noopener" target="_blank" aria-label="Dylan Cooper on GitHub" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
     <a href="https://www.linkedin.com/in/dylan-j-cooper/" rel="me noopener" target="_blank" aria-label="Dylan Cooper on LinkedIn" title="LinkedIn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 1.15C0 .52.52 0 1.18 0h13.64C15.48 0 16 .52 16 1.15v13.7c0 .63-.52 1.15-1.18 1.15H1.18C.52 16 0 15.48 0 14.85V1.15zm4.94 12.24V6.17H2.54v7.22h2.4zM3.74 5.18c.84 0 1.36-.55 1.36-1.25-.02-.71-.52-1.25-1.34-1.25-.82 0-1.36.54-1.36 1.25 0 .7.52 1.25 1.33 1.25h.01zm4.91 8.21V9.36c0-.22.02-.43.08-.59.17-.43.57-.88 1.24-.88.87 0 1.22.66 1.22 1.64v3.86h2.4V9.25c0-2.22-1.18-3.25-2.76-3.25-1.27 0-1.84.7-2.16 1.19v.03h-.02l.02-.03V6.17h-2.4c.03.68 0 7.22 0 7.22h2.4z"/></svg></a>
   </span>
 </footer>
 <script>
+// Credits in the footer: open while pointed at; a click, a tap or a key keeps them open until the next one, Escape or a click elsewhere
+(() => {
+  const box = document.querySelector('.credits'), b = box.querySelector('button'), text = document.getElementById('credits'); let kept = false;
+  const open = on => { text.hidden = !on; b.setAttribute('aria-expanded', String(on)); if (!on) kept = false; };
+  b.addEventListener('click', () => { kept = !kept; open(kept); });
+  box.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') open(true); });
+  box.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !kept) open(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+  addEventListener('pointerdown', e => { if (!box.contains(e.target)) open(false); });
+})();
 // Find a tool: the search box matches a tool's name and its keywords; a stage chip shows that stage's tools. Both apply together.
 (() => {
   const q = document.getElementById('q'), chips = [...document.querySelectorAll('.chips button')], tiles = [...document.querySelectorAll('#tools .card')], groups = [...document.querySelectorAll('#tools .stage')];
