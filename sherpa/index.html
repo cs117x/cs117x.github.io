@@ -860,7 +860,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 765262b0bdba</span></footer>
+  <footer class="status"><span id="sb-file">untitled.sherpa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 07c797ce53f3</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -4675,6 +4675,77 @@ const HFE_ENV = (() => {
       reqs: ['ENV-07', 'ENV-09', 'ENV-11', 'ENV-17', 'ENV-39']
     };
   }
+  /* ---------------- the research submersible Alvin, inside its sphere (ENV-44) ----------------
+     Alvin's titanium sphere as it dived in June 2025, read from photographs published by the US Geological Survey and Woods Hole Oceanographic
+     Institution. Published: 171 cubic feet inside, so 2.10 m across; three forward viewports 7 inches and two side ones 5 inches across where
+     you look through them; a pilot and two observers; two joysticks; benches for the observers. Everything else is read by eye.
+     AL: sizes the drawing and the model (pipeline/alvin/sphere.py) share. The floor plate is at y = 0; the sphere's centre is AL.y above it.
+     ports: [azimuth from straight ahead, + to starboard; elevation; clear radius]. ring: the tube the equipment hangs from. */
+  const AL = {
+    r: 1049, y: 900, deck: 540, ports: [[0, -3, 89], [42, -13, 89], [-42, -13, 89], [93, -15, 64], [-93, -15, 64]],
+    screen: { size: 21.5, r: 800, y: 1185, tilt: -6, az: [0, 42, -42] }, ring: { r: 830, y: 1140, tube: 19 }, upper: { r0: 812, y0: 1462, r1: 500, y1: 1735, az: [0, 42, -42, 84, -84, 126, -126] },
+    rack: { az: [84, -84], r: 800, y: [1165, 1455] }, aft: { az: [126, -126], r: 790, y: [1165, 1455] }, hatch: 255,
+    box: { x: [400, 610], y: [590, 660], z: [-215, 215], stick: [450, 160] }, bench: { h: 230, top: 190, r0: 430, r1: 770 }, pilot: { x: 120, seat: 330 }, obs: { x: -175, z: 395, yaw: -15, tablet: 600 }
+  };
+  const alAt = (az, el, r = AL.r) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return [r * Math.cos(e) * Math.cos(a), AL.y + r * Math.sin(e), r * Math.cos(e) * Math.sin(a)]; };
+  function alvinSolids() {
+    const S = AL, D = Math.PI / 180, out = [], st = (f, mat = 'wall') => out.push({ ...f, stand: true, mat });
+    // a flat facing the middle at an azimuth, from (r0, y0) up to (r1, y1), its thickness behind it
+    const facet = (deg, r0, y0, r1, y1, w, mat, d = 40) => { const L = Math.hypot(r1 - r0, y1 - y0), k = d / 2, r = (r0 + r1) / 2 + k * (y1 - y0) / L, y = (y0 + y1) / 2 + k * (r0 - r1) / L; st({ k: 'box', x: r * Math.cos(deg * D), y, z: r * Math.sin(deg * D), d, h: L, w, yaw: -deg, tilt: Math.atan2(r0 - r1, y1 - y0) / D }, mat); };
+    // the shell: rings of flats that touch the sphere from outside
+    const N = 14, el = [-58, -36, -14, 8, 30, 52, 74];
+    for (let k = 0; k < el.length - 1; k++) { const m = 1 / Math.cos(11 * D), a = alAt(0, el[k], S.r * m), b = alAt(0, el[k + 1], S.r * m), w = 2 * Math.max(a[0], b[0]) * Math.tan(Math.PI / N) + 8; for (let i = 0; i < N; i++) facet(i * 360 / N, a[0], a[1], b[0], b[1], w, 'glass'); }
+    st({ k: 'cyl', x: 0, z: 0, r: S.deck, y0: -50, y1: -10 }, 'metal');   // just under the floor, which the shoes stand on
+    const U = S.upper; for (const a of U.az) facet(a, U.r0, U.y0, U.r1, U.y1, a === 0 ? 470 : 430, 'dark', 60);
+    const scrH = disp(S.screen.size, '16:9', {}); for (const a of S.screen.az) facet(a, S.screen.r + 20, S.screen.y - 8, S.screen.r - 8, S.screen.y + scrH.h + 8, scrH.w + 18, 'dark', 45);
+    for (const a of S.rack.az) facet(a, S.rack.r, S.rack.y[0], S.rack.r, S.rack.y[1], 520, 'rack', 130);
+    for (const a of S.aft.az) facet(a, S.aft.r, S.aft.y[0], S.aft.r, S.aft.y[1], 500, 'rack', 100);
+    // the tube the equipment hangs from: straight lengths between the corners of the panels
+    for (const a of [...U.az, 168, -168]) { const w = Math.abs(a) > 150 ? 24 : 42, R = S.ring.r; facet(a, R, S.ring.y - S.ring.tube, R, S.ring.y + S.ring.tube, 2 * R * Math.sin(w / 2 * D), 'metal', 2 * S.ring.tube); }
+    // the pilot's control box under the middle viewport, and the benches along either side
+    const B = S.box; st({ k: 'prism', axis: 'z', a0: B.z[0], a1: B.z[1], pts: [[B.x[0], B.y[0]], [B.x[1], B.y[0]], [B.x[1], B.y[1] + 25], [B.x[0], B.y[1] - 25]] }, 'console');
+    for (const s of [-1, 1]) for (const a of s < 0 ? [122, 150] : [122, 150, 180]) { const r = (S.bench.r0 + S.bench.r1) / 2; st({ k: 'box', x: r * Math.cos(a * D), y: S.bench.top / 2, z: s * r * Math.sin(a * D), d: S.bench.r1 - S.bench.r0, h: S.bench.top, w: 310, yaw: -s * a }, 'console'); }
+    return out;
+  }
+  function alvin() {
+    const S = AL, D = Math.PI / 180, P = S.pilot, O = S.obs, ref = 700, B = S.box;
+    // a display of the ring as somebody sees it who sits at (x, z) facing yaw
+    const seen = (az, x, z, yaw) => { const q = S.screen, dx = q.r * Math.cos(az * D) - x, dz = q.r * Math.sin(az * D) - z, c = Math.cos(yaw * D), n = Math.sin(yaw * D); return { ...scr(q.size, '16:9', Math.round(dx * c + dz * n), Math.round(-dx * n + dz * c), yaw - az, q.y - ref, q.tilt), mount: 'model' }; };
+    const off = { solver: 'body', stance: 'seated', chair: 'crew', armrests: false, seatDepth: 400, seatWidth: 440, deskStyle: 'none', deskSize: 'custom', deskWidth: 600, deskDepth: 700, deskH: ref, deskT: 25, legroom: 600, headH: 720 };
+    const obs = s => ({ id: s < 0 ? 'port' : 'starboard', name: `Observer, ${s < 0 ? 'port' : 'starboard'} bench`, seat: s < 0 ? 'obsP' : 'obsS', bay: s < 0 ? 1 : 2, z: 0, at: { x: O.x, z: s * O.z, yaw: s * O.yaw }, eye: 850, pics: [s < 0 ? 'nav' : 'sonar'],
+      ws: { ...off, seatH: S.bench.h, seatMin: 200, seatMax: 260, recline: 6, footFwd: 0, screens: { count: 1, layout: 'custom', dist: 700, bottom: 0, tilt: S.screen.tilt, list: [seen(s * 42, O.x, s * O.z, s * O.yaw)] }, objects: [-1, 1].map(t => ({ id: t < 0 ? 'tL' : 'tR', type: 'stick', model: 'stick-side', x: 120, z: t * 118, yaw: 0, base: O.tablet, use: 'frequent' })), hands: { L: 'tL', R: 'tR' } } });
+    return {
+      id: 'alvin-sphere', name: 'Research submersible Alvin (inside the sphere)', family: 'Maritime: research submersible', domain: 'maritime', status: 'preview',
+      summary: 'Inside the titanium sphere of the US research submersible Alvin, 2.1 m across, modelled in detail as it dived in 2025: the pilot on a low seat at the two joysticks, with three displays over three forward viewports, and an observer on a bench either side with a side viewport each. Up to three people share it for eight hours or more, by red light. After public photographs; only the published sizes are Alvin’s own, the rest is read by eye.',
+      blurb: 'Three people in a 2.1 m sphere',
+      roles: [{ id: 'pilot', name: 'Pilot', seat: 'pilot', bay: 0, z: 0, at: { x: P.x, z: 0, yaw: 0 }, eye: 1170 }, obs(-1), obs(1)],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.r, width: 2 * S.r, height: S.y + S.r }, frontGap: 0 },
+      params: [],
+      ws: {
+        ...off, seatH: P.seat, seatMin: 280, seatMax: 420, recline: 0, footFwd: 0,
+        screens: { count: 3, layout: 'custom', dist: 700, bottom: 0, tilt: S.screen.tilt, list: S.screen.az.map(a => seen(a, P.x, 0, 0)) },
+        objects: [-1, 1].map(s => ({ id: s < 0 ? 'jL' : 'jR', type: 'stick', model: 'stick-side', x: B.stick[0] - P.x, z: s * B.stick[1], yaw: 0, base: B.y[1] - 12, use: 'frequent' })),
+        hands: { L: 'jL', R: 'jR' }
+      },
+      controls: [
+        { id: 'touch', label: 'Touch display on the control box', kind: 'pushbutton', bay: 0, face: 'box', at: [505, 665, 0] }, { id: 'lights', label: 'Outside lights', kind: 'toggle', bay: 0, face: 'box', at: [570, 672, 150] }, { id: 'heading', label: 'Heading hold', kind: 'pushbutton', bay: 0, face: 'box', at: [570, 672, -150] },
+        { id: 'ballast', label: 'Main ballast', kind: 'pushbutton', bay: 0, face: 'upper', at: AL_up(42, 0.30) }, { id: 'bus', label: 'Battery contactor', kind: 'toggle', bay: 0, face: 'upper', at: AL_up(0, 0.25) }, { id: 'service', label: 'Service release', kind: 'toggle', bay: 0, face: 'upper', at: AL_up(-42, 0.30) }, { id: 'release', label: 'Emergency release (guarded)', kind: 'toggle', bay: 0, face: 'upper', at: AL_up(0, 0.88) },
+        { id: 'phone', label: 'Underwater telephone', kind: 'knob', bay: 0, face: 'racks', at: [790 * Math.cos(84 * D), 1300, 790 * Math.sin(84 * D)].map(Math.round) }, { id: 'video', label: 'Video recorder', kind: 'pushbutton', bay: 0, face: 'racks', at: [790 * Math.cos(84 * D), 1300, -790 * Math.sin(84 * D)].map(Math.round) }],
+      controlFaces: { box: 'Control box', upper: 'Panels above the displays', racks: 'Side racks' },
+      fixtures: alvinSolids(),
+      // drawn by a model built and lit in Blender (pipeline/alvin/sphere.py)
+      model: { glb: 'alvinSphere', shell: true, params: false, chair: 'crew', objects: { jL: 'joystick', jR: 'joystick', tL: 'tabletL', tR: 'tabletR' }, pics: ['flight', 'sonar', 'nav'],
+        surfaces: { lining: ['fabric', 160, 0.6], cushion: ['fabric', 90, 0.6] },
+        light: { exposure: 1.35, backdrop: '#03070a', outside: 0.5, sun: 0.9, sunColour: [1, 0.62, 0.54], sunDir: [0.35, 1, 0.1], shade: 0.4, lamps: [{ p: [345, 1755, 0], to: [345, 0, 1], w: 420, h: 60, c: [1, 0.6, 0.52], r: 40 }, { p: [-50, 1800, 0], to: [-50, 0, 1], w: 300, h: 300, c: [1, 0.8, 0.72], r: 9 }] } },
+      view: { from: [-2400, 1950, 90], at: [330, 960, 0] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['What each person sees through each viewport, and how far the views overlap', 'Leaning to a viewport for minutes at a time: neck and back posture held', 'Getting in and out through the hatch and changing places', 'Eight hours in one posture, in the cold'] },
+      sources: ['Alvin in June 2025: public domain photographs by the US Geological Survey (usgs.gov/media/images: pilot at the viewport, observer at lunch, the vehicle on the surface and under the A-frame)', 'Sphere of 171 cubic feet, five viewports, the benches: Woods Hole Oceanographic Institution (whoi.edu/oceanus/feature/alvin-gets-an-interior-re-design, rebuilding-alvin-susan-humphris-bruce-strickrott)', 'Viewports of 18 and 13 cm, two joysticks and touch screens: B. Strickrott, Journal of Ocean Technology 12(1), 2017', 'Heights and positions inside are read by eye; panel lettering and display pages are our own, and the operator’s marks are left off'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-17', 'ENV-44']
+    };
+  }
+  // a point on an upper panel: its azimuth and how far up the slope
+  function AL_up(az, k) { const U = AL.upper, a = az * Math.PI / 180, r = U.r0 + (U.r1 - U.r0) * k, y = U.y0 + (U.y1 - U.y0) * k; return [r * Math.cos(a), y, r * Math.sin(a)].map(Math.round); }
+
   /* ---------------- field hospital (a UK forward surgical team's tent, 2013 to 2015; generic, indicative; ENV-38) ----------------
      The resuscitation bay of a light field hospital in a tent, after public photographs of UK airborne and commando medical units on exercise: green
      fabric over a light frame, a casualty on a stretcher on trestles, ventilator and monitor on a pole beside it, equipment pouches hung on the
@@ -5317,6 +5388,7 @@ const HFE_ENV = (() => {
     pharmacyIsolator(),
     nuclearGlovebox(),
     fieldHospital(),
+    alvin(),
     radiologyRoom(),
     roboticTheatre(),
     remoteHandling(),
@@ -5593,7 +5665,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, FH, RR, RB, RB_HOOD, RH, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, AL, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, FH, RR, RB, RB_HOOD, RH, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -5691,7 +5763,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '765262b0bdba';
+const BUILD = '07c797ce53f3';
 const SYSML_EXAMPLE = "/* Example: an RPAS ground control station operator workstation (indicative, public information only).\n   Parts carry @HFE::WorkspaceLink metadata that ties them to objects in Workspace Visualiser, and\n   verification cases carry @HFE::Evidence metadata that ties them to its checks. */\npackage GcsOperatorStation {\n    private import ScalarValues::*;\n    private import ISQ::*;\n\n    package Definitions {\n        item def Video;\n        item def Command;\n        enum def DisplayRole { enum tactical; enum payload; enum status; enum systems; }\n\n        port def VideoPort { out item frames : Video; }\n        port def HidPort { out item cmd : Command; }\n\n        part def Display {\n            attribute diagonal : LengthValue;\n            attribute role : DisplayRole;\n            port videoIn : ~VideoPort;\n        }\n        part def ConsoleScreen :> Display;\n        part def Keyboard { port usb : HidPort; }\n        part def FlightStick { port usb : HidPort; }\n        part def Throttle { port usb : HidPort; }\n        part def Seat {\n            attribute recline : PlaneAngleValue;\n            attribute armrestHeight : LengthValue;\n        }\n        part def MissionComputer {\n            port videoOut1 : VideoPort;\n            port videoOut2 : VideoPort;\n            port videoOut3 : VideoPort;\n            port videoOut4 : VideoPort;\n            port hidIn : ~HidPort;\n        }\n        part def OperatorConsole {\n            part seat : Seat;\n            part tactical : Display;\n            part upper : Display;\n            part statusLeft : ConsoleScreen;\n            part statusRight : ConsoleScreen;\n            part keyboard : Keyboard;\n            part stick : FlightStick;\n            part throttle : Throttle;\n            part computer : MissionComputer;\n            connect computer.videoOut1 to tactical.videoIn;\n            connect computer.videoOut2 to upper.videoIn;\n            connect computer.videoOut3 to statusLeft.videoIn;\n            connect computer.videoOut4 to statusRight.videoIn;\n            connect stick.usb to computer.hidIn;\n            connect throttle.usb to computer.hidIn;\n            connect keyboard.usb to computer.hidIn;\n        }\n        part def Operator { attribute stature : LengthValue; }\n    }\n\n    package Requirements {\n        private import Definitions::*;\n\n        requirement def <'HF-1'> DisplayViewing {\n            doc /* The operator shall be able to view each primary display from the design eye position without moving the head or trunk. */\n            subject display : Display;\n            attribute minViewingDistance : LengthValue = 500 [mm];\n            attribute maxViewingDistance : LengthValue = 800 [mm];\n            require constraint { viewingDistance >= minViewingDistance and viewingDistance <= maxViewingDistance }\n        }\n\n        requirement <'HF-1.1'> tacticalViewing : DisplayViewing {\n            doc /* The tactical display shall be between 500 mm and 800 mm from the eye of a 5th to 95th percentile operator. */\n        }\n        requirement <'HF-1.2'> displayBelowEye : DisplayViewing {\n            doc /* The top of each primary display shall be at or below horizontal eye height. */\n        }\n        requirement <'HF-2'> controlReach {\n            doc /* The flight stick and throttle shall be within the operator's normal reach with the back against the seat. */\n            subject console : OperatorConsole;\n        }\n        requirement <'HF-3'> postureRisk {\n            doc /* Working posture at the console shall score RULA action level 1 or 2 (grand score 4 or less). */\n        }\n        requirement <'HF-4'> legroom {\n            doc /* The console shall give knee and thigh clearance for the 95th percentile operator. */\n        }\n    }\n\n    part gcs {\n        doc /* Two-seat ground control station in a 20 ft container shelter. */\n        part pilotConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws\"; }\n            part :>> tactical {\n                @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.0\"; }\n                :>> role = Definitions::DisplayRole::tactical;\n            }\n            part :>> upper { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.1\"; } }\n            part :>> statusLeft { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.2\"; } }\n            part :>> statusRight { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.scr.3\"; } }\n            part :>> stick { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o2\"; } }\n            part :>> throttle { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o3\"; } }\n            part :>> keyboard { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.obj.o1\"; } }\n            part :>> seat { @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"ws.chair\"; } }\n        }\n        part sensorConsole : Definitions::OperatorConsole {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"sensor\"; node = \"ws\"; }\n        }\n        part pilot : Definitions::Operator {\n            @HFE::WorkspaceLink { env = \"gcs-container\"; role = \"pilot\"; node = \"man\"; }\n        }\n\n        satisfy Requirements::tacticalViewing by pilotConsole.tactical;\n        satisfy Requirements::displayBelowEye by pilotConsole.upper;\n        satisfy Requirements::controlReach by pilotConsole;\n        satisfy Requirements::postureRisk by pilotConsole;\n        satisfy Requirements::legroom by pilotConsole;\n    }\n\n    package Verification {\n        private import Requirements::*;\n\n        verification def WorkspaceAssessment {\n            doc /* Assessment in HFE-Lab Workspace Visualiser with the ANSUR II population. */\n        }\n        verification viewingCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"viewDist#0\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify tacticalViewing; }\n        }\n        verification eyeHeightCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"topVsEye\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify displayBelowEye; }\n        }\n        verification reachCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"reach\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify controlReach; }\n        }\n        verification postureCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"rula\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify postureRisk; }\n        }\n        verification legroomCheck : WorkspaceAssessment {\n            @HFE::Evidence { check = \"legroom\"; env = \"gcs-container\"; role = \"pilot\"; }\n            @HFE::Evidence { check = \"thigh\"; env = \"gcs-container\"; role = \"pilot\"; }\n            objective { verify legroom; }\n        }\n    }\n\n    package Behaviour {\n        attribute def PowerOn; attribute def LinkUp; attribute def LinkLost; attribute def Land;\n        state def ConsoleStates {\n            entry; then off;\n            state off;\n            accept PowerOn then standby;\n            state standby;\n            accept LinkUp then mission;\n            state mission;\n            accept LinkLost then lostLink;\n            accept Land then standby;\n            state lostLink;\n            accept LinkUp then mission;\n        }\n    }\n}\n";
 const S = HFE_SHERPA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
