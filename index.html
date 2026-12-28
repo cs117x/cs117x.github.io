@@ -312,9 +312,10 @@ const orbit = (cam, look, dist, a, elev) => { cam.position.set(look.x + dist * M
 
 // Two of the heroes have their light path traced once in Blender and stored in the model: a lightmap on the large surfaces,
 // vertex colours on the fittings, both the square root of the light over 0 to RANGE. They have no lights or shadows to work
-// out, only reflections. `fade` darkens a floor to the page's black between two distances from a point.
-const RANGE = 2, GLOW = num('glow', 1);
-function baked(m, light, fade, sea) {
+// out, only reflections. `fade` darkens a floor to the page's black between two distances from a point; `edge` darkens what runs on out
+// of the picture over that share of the canvas at each side, so that nothing is cut off there.
+const RANGE = 2, GLOW = num('glow', 1), CANVAS = { value: new THREE.Vector2(1, 1) };
+function baked(m, light, fade, sea, edge) {
   const vertex = m.userData.baked === 'vertex' && !m.userData.glow;
   if (m.aoMap) { m.lightMap = m.aoMap; m.aoMap = null; m.lightMap.colorSpace = THREE.NoColorSpace; m.lightMap.anisotropy = 8; }
   for (const t of [m.map, m.emissiveMap]) if (t) t.anisotropy = 8;
@@ -332,13 +333,14 @@ function baked(m, light, fade, sea) {
         radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * ${m.userData.glow ? '0.25' : 'clamp(dot(baked, vec3(3.0)), 0.04, 1.0)'};
         #endif`);
     if (sea) Object.assign(sh.uniforms, sea.uniforms);
+    if (edge) { sh.uniforms.canvasPx = CANVAS; sh.fragmentShader = 'uniform vec2 canvasPx;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `vec2 rim = gl_FragCoord.xy / canvasPx; rim = smoothstep(0.0, ${edge.toFixed(3)}, min(rim, 1.0 - rim)); outgoingLight *= rim.x * rim.y;\n#include <opaque_fragment>`); }
     if (fade || sea) {
       sh.vertexShader = 'varying vec3 vAt;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       const dim = fade ? `outgoingLight *= 1.0 - smoothstep(${fade[2].toFixed(1)}, ${fade[3].toFixed(1)}, length(vAt.xz - vec2(${fade[0].toFixed(1)}, ${fade[1].toFixed(1)})));\n` : '';
       sh.fragmentShader = 'varying vec3 vAt;\n' + (sea ? sea.head : '') + sh.fragmentShader.replace('#include <opaque_fragment>', (sea ? 'outgoingLight = inWater(outgoingLight, distance(vAt, cameraPosition));\n' : '') + dim + '#include <opaque_fragment>');
     }
   };
-  m.customProgramCacheKey = () => (m.lightMap ? 'map' : vertex ? 'vertex' : 'none') + !!m.userData.glow + light + (fade || '') + (sea ? 'sea' : '');
+  m.customProgramCacheKey = () => (m.lightMap ? 'map' : vertex ? 'vertex' : 'none') + !!m.userData.glow + light + (fade || '') + (sea ? 'sea' : '') + (edge || '');
 }
 // ---------------- under water, for a vehicle on the seabed (staged() with `water`) ----------------
 // The model's stored light is that of its lamps in clear water, with no glow or fading; the page adds what the water does.
@@ -562,15 +564,17 @@ function surgicalRobot() {
 // ---------------- models staged on black: two of the Workspace environments, and the JET vessel ----------------
 // Our own models with their light baked in for this page (pipeline/typhoon, pipeline/glovebox and pipeline/jet, --hero). Their frame (mm): Y up,
 // the operator looking along -Z. v: the view (look, angle, elevation), what must fit, the light's strength and where it fades to black (the floor sooner).
+// line: a railway that runs on ahead, { fade, edge }; fov: how wide the view is, for a scene with depth.
 function staged(url, v) {
-  const sea = v.water && water(v.water, v.floor), scene = black(), cam = new THREE.PerspectiveCamera(24, 1, 200, 30000), look = new V3(num('tx', v.look[0]), num('ty', v.look[1]), num('tz', v.look[2]));
+  const sea = v.water && water(v.water, v.floor), scene = black(), cam = new THREE.PerspectiveCamera(num('fov', v.fov || 24), 1, 200, 30000), look = new V3(num('tx', v.look[0]), num('ty', v.look[1]), num('tz', v.look[2]));
   return { scene, cam, fit: v.fit, clip: v.clip || [4000, 9000, 200], bloom: v.bloom,
     async load() {
       const top = await model(url);
       top.traverse(o => {
         if (!o.isMesh) return; const m = o.material;
         if (m.name.startsWith('pic.')) { m.emissiveIntensity = m.userData.glow = v.pics; m.roughness = .25; }
-        m.envMapIntensity = num('env', 1); baked(m, num('light', v.light), /^(floor|sand|weed|rock|vent)$/.test(m.name) && v.floor || v.fade, sea); if (m.alphaTest) m.alphaToCoverage = true;
+        const line = v.line && /^(ballastD?|grass|sleeper|rail[ST]|mast|wire|boardY?)$/.test(m.name) && v.line;
+        m.envMapIntensity = num('env', 1); baked(m, num('light', v.light) * (line ? num('track', line.light) : 1), line ? line.fade : /^(floor|sand|weed|rock|vent)$/.test(m.name) && v.floor || v.fade, sea, line ? line.edge : v.edge); if (m.alphaTest) m.alphaToCoverage = true;
         if (m.name === 'pic.hud') { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.side = THREE.DoubleSide; m.envMapIntensity = 0; }       // light on the head-up display's glass
       });
       scene.add(top); if (sea) return sea.fill(scene, top, look);
@@ -591,6 +595,9 @@ const jet = () => staged('/workspace/models/jetHero.glb', { look: [0, 50, 0], an
 // the research submersible Alvin at a vent field (pipeline/alvin), under the same water
 const alvin = () => staged('/workspace/models/alvinHero.glb', { look: [50, 1450, 1200], angle: -39, elev: 5, sway: 10, fit: [8900, 5400], light: 1.0, floor: [500, 1700, 2200, 4900], pics: 1, bloom: [.3, .9],
   water: { tint: [.20, .085, .060], glow: [.55, .80, .95], beam: .30, halo: .5, specks: .2, back: [.003, .016, .028], clear: 5000, size: 1.8 }, clip: [8500, 9000, 200] });
+// the driver's cab of a Class 800 at night (pipeline/azuma), the line running on ahead of it
+const azuma = () => staged('/workspace/models/azumaHero.glb', { look: [130, 960, -700], angle: -8, elev: 15, sway: 7, fov: 38, fit: [3700, 3750], light: 2.7, fade: [100, -700, 1700, 3400], floor: [100, -500, 800, 1650], edge: .06, pics: 1, bloom: [.18, .9], clip: [4000, 160000, 200],
+  line: { light: .55, fade: [100, 0, 20000, 120000], edge: .22 } });
 
 // ---------------- the heroes: one at random on each page load (Dylan, 2026-12-27) ----------------
 // Never the one shown on the last visit, so that a reload always brings another. Only the model shown is fetched, and the page
@@ -604,6 +611,7 @@ const HEROES = {
   'submersible': { make: triton, alt: 'A six-seat submersible with a clear acrylic hull (our own model after public photographs of the Triton 3300/6, indicative only) resting on a dark seabed with its lamps on: six empty seats inside the bubble, between two yellow pontoons, drifting gently from side to side' },
   'jet': { make: jet, alt: 'The inside of the JET fusion reactor at Culham (our own model from public photographs of 2013, indicative only), cut open and seen from outside: a tiled centre column in a ring-shaped steel vessel, and the two-armed maintenance robot on its boom at the left, drifting gently from side to side' },
   'alvin': { make: alvin, alt: "The deep-diving research submersible Alvin (our own model from public photographs of 2025, indicative only) over the seabed at night-black depth: a white hull with a red sail that carries its name, a bar of bright lamps over the titanium sphere and its viewports, two manipulator arms and a sample basket, beside a group of old vent chimneys, drifting gently from side to side" },
+  'train-cab': { make: azuma, alt: "The driver's cab of a high-speed train at night (our own model after public photographs of the Hitachi Class 800, indicative only), seen from behind the driver's empty seat: a grey wraparound desk with glowing displays and lit push buttons, a sloping windscreen, and the track running ahead into the dark, drifting gently from side to side" },
 };
 const KEYS = Object.keys(HEROES);
 let at = null, t = num('t', 0), last = performance.now(), composer = null, render = null, bloom = null;
@@ -620,7 +628,7 @@ function size() {
   const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false);
   if (composer) { composer.passes.forEach(p => p.dispose && p.dispose()); composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); }
-  const pr = renderer.getPixelRatio();
+  const pr = renderer.getPixelRatio(); CANVAS.value.set(w * pr, h * pr);
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 }));
   render = new RenderPass(null, null); bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0, .5, 1);
   composer.addPass(render); composer.addPass(bloom); composer.addPass(new OutputPass());

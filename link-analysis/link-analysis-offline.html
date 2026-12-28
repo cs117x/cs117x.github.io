@@ -932,7 +932,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build ad9a1046a002</span></footer>
+  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 1b0207589b5e</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -2950,6 +2950,82 @@ const HFE_ENV = (() => {
   // a point on an upper panel: its azimuth and how far up the slope
   function AL_up(az, k) { const U = AL.upper, a = az * Math.PI / 180, r = U.r0 + (U.r1 - U.r0) * k, y = U.y0 + (U.y1 - U.y0) * k; return [r * Math.cos(a), y, r * Math.sin(a)].map(Math.round); }
 
+  /* ---------------- high-speed train driver's cab, after the Class 800 (ENV-45) ----------------
+     The cab as its designers photographed it and as a Class 802 was photographed in 2022, under in-cab signalling: a desk that wraps round the
+     driver, two displays in a tower at the left with the power and brake handle by it, the speedometer and the signalling display ahead under a
+     strip of gauges, the train management display, radio and handsets on the right, and a raised foot rest with the vigilance pedal. No
+     dimensions of it are public: sizes are read by eye. The back of the cab, behind the seat, is ours. pipeline/azuma builds its model from these
+     numbers. AZ is in the seat's frame: x ahead of the seat's front edge, y up from the floor, z to the right.
+     faces: [left and right ends of its foot [z, x], how far it leans back, its rise, height of its foot]. */
+  const AZ = (() => {
+    const pol = ([z, x], a, l) => [z + l * Math.cos(a * Math.PI / 180), x + l * Math.sin(a * Math.PI / 180)], m0 = [-225, 470], m1 = [275, 470], r0 = [385, 345];
+    const q0 = pol(m0, 200, 155), q1 = pol(q0, 218, 165), q2 = pol(q1, 238, 350), q3 = pol(q2, 262, 470), r1 = pol(r0, -42, 600), r2 = pol(r1, -66, 360);
+    return { at: { x: -250, z: -100 }, foot: 855, top: 1160, seat: 600, cz: 100, wall: 1180, back: -1250, roof: 2200,
+      faces: { main: [m0, m1, 143, 205, 855], 'left column': [q0, m0, 143, 205, 855], 'doors left': [q1, q0, 145, 300, 855], tower: [q2, q1, 110, 530, 855], lights: [q3, q2, 190, 235, 855],
+        'right column': [m1, pol(m1, -20, 150), 143, 205, 855], right: [r0, r1, 330, 300, 855], 'right end': [r1, r2, 330, 300, 855], strip: [[-355, 628], [415, 628], 32, 98, 1066] },
+      handle: { x: 224, z: -334, y: 870 }, step: { x: [270, 740], z: [-260, 300], h: [130, 300] },
+      kneehole: [[-300, 750], [-300, 330], [-360, 300], [-520, 160], [-660, -100], [-740, -460]], kneeholeR: [[360, 750], [360, 360], [420, 310], [620, 120], [800, -60], [920, -380]] };
+  })();
+  // a face of the desk as axes: its middle foot point, across it, up it and out of it, all [x, y, z]
+  function azFace(name) {
+    const [a, b, lean, rise, y] = AZ.faces[name], w = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[1] - a[1]) / w, 0, (b[0] - a[0]) / w], h = Math.hypot(lean, rise), v = [u[2] * lean / h, rise / h, -u[0] * lean / h];
+    return { o: [(a[1] + b[1]) / 2, y, (a[0] + b[0]) / 2], u, v, n: [-u[2] * rise / h, lean / h, u[0] * rise / h], w, h, yaw: Math.atan2(u[0], u[2]) * 180 / Math.PI, tilt: Math.atan2(lean, rise) * 180 / Math.PI };
+  }
+  const azOn = (name, x, y, out = 0) => { const f = azFace(name); return f.o.map((o, i) => o + f.u[i] * x + f.v[i] * y + f.n[i] * out); };
+  function azumaSolids() {
+    const S = AZ, out = [], st = (f, mat = 'console') => out.push({ ...f, stand: true, mat, x: f.x + S.at.x, z: f.z + S.at.z });
+    const bx = (x0, x1, y0, y1, z0, z1, mat, o) => st({ k: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, d: x1 - x0, h: y1 - y0, w: z1 - z0, ...o }, mat);
+    // the desk: each face a slab with its thickness behind it, the shelf under them and the block that carries the power handle
+    for (const k of Object.keys(S.faces)) { const f = azFace(k), c = azOn(k, 0, f.h / 2, -15); st({ k: 'box', x: c[0], y: c[1], z: c[2], d: 30, h: f.h, w: f.w, yaw: f.yaw, tilt: -f.tilt }); }
+    { const f = azFace('tower'), c = azOn('tower', 0, 415, -85); st({ k: 'box', x: c[0], y: c[1], z: c[2], d: 150, h: 290, w: f.w + 40, yaw: f.yaw, tilt: -f.tilt }); }
+    bx(290, 480, 828, 854, -330, 330); st({ k: 'box', x: S.handle.x - 5, y: 785, z: S.handle.z - 45, d: 190, h: 160, w: 250, yaw: -12 });
+    // the walls of the knee space, down from the desk to the floor, and the cabinets that close the desk to the cab's sides
+    for (const line of [S.kneehole, S.kneeholeR]) for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], s = line === S.kneehole ? -1 : 1, L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; st({ k: 'box', x: (a[1] + b[1]) / 2, y: 417, z: (a[0] + b[0]) / 2 + s * 12, d: 20, h: 834, w: L, yaw: Math.atan2(u[1], u[0]) * 180 / Math.PI }); }
+    bx(750, 770, 0, 830, -300, 360); bx(-450, 50, 0, 840, -1090, -745); bx(-370, 130, 0, 840, 925, 1290);
+    // the cab: its sides below and above the windows, the lining round the windscreen, back wall, roof and floor
+    for (const s of [-1, 1]) { const z = S.cz + s * (S.wall + 25); bx(S.back, 900, 0, 1100, z - 25, z + 25, 'wall'); bx(S.back, -150, 1100, S.roof, z - 25, z + 25, 'wall'); }
+    bx(S.back - 50, S.back, 0, S.roof, S.cz - S.wall, S.cz + S.wall, 'wall'); bx(S.back, 180, S.roof, S.roof + 40, S.cz - S.wall, S.cz + S.wall, 'wall'); bx(S.back, 900, -40, -2, S.cz - S.wall, S.cz + S.wall, 'dark');
+    return out;
+  }
+  function azuma() {
+    const S = AZ, ref = 855, shift = p => [Math.round(p[0] + S.at.x), Math.round(p[1]), Math.round(p[2] + S.at.z)], r1 = v => Math.round(v * 10) / 10;
+    // a display set in a face: size of its picture, and where its middle is on the face (a screen's x and z are its middle's, its height its bottom edge's)
+    const on = (face, size, x, y) => { const f = azFace(face), h = size * 25.4 * 0.6, c = azOn(face, x, y, 8), low = azOn(face, x, y - h / 2, 8)[1]; return { ...scr(size, '4:3', r1(c[0]), r1(c[2]), r1(f.yaw), r1(low - ref), r1(f.tilt)), mount: 'inset' }; };
+    const c = (id, label, kind, face, x, y, out) => ({ id, label, kind, bay: 0, face: { main: 'ahead', strip: 'ahead', 'left column': 'ahead', 'right column': 'ahead', tower: 'left', lights: 'left', 'doors left': 'left' }[face] || 'right', at: shift(azOn(face, x, y, out)) });
+    return {
+      id: 'train-cab', name: 'High-speed train driver’s cab, Class 800', family: 'Land: railway', domain: 'land', status: 'preview',
+      summary: 'The driver’s cab of a Class 800 high-speed train, modelled in detail at night on a line with in-cab signalling: one driver at a desk that wraps round them, with the power and brake handle at the left hand, the signalling display and speedometer ahead, camera and advice displays in a tower on the left, train management and radio on the right, and a raised foot rest with the vigilance pedal. For reach round the desk, sightlines over it to the track, and how far the eyes travel between the window and the signalling display.',
+      blurb: 'One driver, in-cab signalling, the line at night',
+      roles: [{ id: 'driver', name: 'Driver', seat: 'driver', bay: 0, z: 0, at: { x: S.at.x, z: S.at.z, yaw: 0 }, eye: 1350 }],
+      shell: { kind: 'box', walls: false, open: true, ceiling: false, internal: { length: 2 * S.wall, width: 3000, height: S.roof }, frontGap: 0 },
+      params: [],
+      ws: {
+        solver: 'body', stance: 'seated', chair: 'crew', armrests: true, armH: 240, seatH: S.seat, seatMin: 500, seatMax: 680, seatDepth: 450, seatWidth: 500, recline: 8, headH: 780, seatGap: -215, footFwd: 14, footrest: 170, legroom: 750,
+        deskStyle: 'none', deskSize: 'custom', deskWidth: 700, deskDepth: 700, deskH: ref, deskT: 25,
+        screens: { count: 4, layout: 'custom', dist: 700, bottom: 0, tilt: 30, list: [on('main', 10.5, 104, 124), on('right', 10.5, 55, 325), on('tower', 9.86, 0, 150), on('tower', 9.86, 0, 400)] },
+        objects: [{ id: 'ph', type: 'throttle', model: 'handle-train', x: S.handle.x, z: S.handle.z, yaw: 12, base: S.handle.y, use: 'frequent' }],
+        hands: { L: 'ph', R: null }
+      },
+      controls: [
+        c('ack', 'Signalling: acknowledge', 'pushbutton', 'right column', 10, 158, 8), c('aws', 'Warning: acknowledge', 'pushbutton', 'right column', 12, 92, 34), c('ebl', 'Emergency brake', 'pushbutton', 'left column', -20, 108, 30), c('snow', 'Snow brake', 'pushbutton', 'left column', -22, 36, 8),
+        c('dmi', 'Signalling display: soft keys', 'pushbutton', 'main', 104, 60, 6), c('dra', 'Driver’s reminder', 'pushbutton', 'strip', -128, 40, 30), c('tso', 'Train stop override', 'pushbutton', 'strip', -270, 49, 10), c('couple', 'Couple', 'pushbutton', 'strip', 336, 74, 8),
+        c('doorsL', 'Left doors: release', 'pushbutton', 'doors left', 32, 264, 8), c('doorsR', 'Right doors: release', 'pushbutton', 'right', -215, 359, 8), c('horn', 'Horn', 'toggle', 'right', -243, 115, 55), c('pan', 'Pantograph up', 'pushbutton', 'right', -115, 175, 8), c('diesel', 'Diesel', 'pushbutton', 'right', -78, 125, 8), c('wiper', 'Wiper', 'knob', 'right', -110, 62, 14),
+        c('tms', 'Train management display', 'pushbutton', 'right', 55, 325, 6), c('radio', 'Radio: keypad', 'pushbutton', 'right', 113, 152, 12), c('handset', 'Radio handset', 'handle', 'right', 200, 130, 40), c('phone', 'Cab telephone', 'handset', 'right end', -95, 140, 50), c('ebr', 'Emergency brake, right', 'pushbutton', 'right end', -60, 370, 30),
+        c('advice', 'Advice display: keys', 'pushbutton', 'tower', 0, 45, 8), c('head', 'Headlights', 'knob', 'lights', 45, 115, 16), c('climate', 'Heating and cooling', 'knob', 'lights', -100, 195, 14)
+      ],
+      controlFaces: { ahead: 'Ahead', left: 'Left: tower and lights', right: 'Right: train and radio' },
+      fixtures: azumaSolids(),
+      // drawn by a model built and lit in Blender (pipeline/azuma): the cab's own lamps, and the headlights on the line ahead
+      model: { glb: 'azumaCab', shell: true, params: false, chair: 'crew', foot: true, objects: { ph: 'handle' }, pics: ['dmi', 'tms', 'advice', 'doors'],
+        surfaces: { desk: null, cloth: ['fabric', 90, 0.6], floor: ['floor', 500, 0.4] },
+        light: { exposure: 1.35, far: 130000, backdrop: '#020304', sun: 0.8, sunColour: [1, 0.95, 0.88], sunDir: [-0.25, 1, 0.1], shade: 0.5, lamps: [[-330, -420], [-330, 220]].map(([x, z]) => ({ p: [x, 2190, z], to: [x + 1, 0, z], w: 420, h: 120, c: [1, 0.95, 0.88], r: 16 })) } },
+      view: { from: [-1400, 2060, -1000], at: [330, 980, 0] },
+      checks: { now: ALL_NOW.filter(g => g !== 'Furniture'), planned: ['The line and lineside seen over the desk, from the smallest to the largest driver', 'Glances between the window and the signalling display, and how often each is looked at', 'The vigilance pedal: reach, travel and posture held for hours', 'Reflections of the displays in the windscreen at night'] },
+      sources: ['The Class 800 driver’s cab photographed by its designers, DCA Design International (dca-design.com), and the Science Museum Group’s picture of its mock-up', 'Desk controls and labels: Cab of GWR Class 802.jpg, Wikimedia Commons (DoctorWhoEditor2, April 2022, CC BY-SA 4.0), a sister train', 'No dimensions of this cab are public: every size and position is read by eye', 'In-cab signalling: a display page in the general style of the European Train Control System; values, places and the train are invented', 'The back of the cab, the lamps and the side windows are ours; the maker’s and operator’s names are left off'],
+      reqs: ['ENV-07', 'ENV-08', 'ENV-17', 'ENV-45']
+    };
+  }
+
   /* ---------------- field hospital (a UK forward surgical team's tent, 2013 to 2015; generic, indicative; ENV-38) ----------------
      The resuscitation bay of a light field hospital in a tent, after public photographs of UK airborne and commando medical units on exercise: green
      fabric over a light frame, a casualty on a stretcher on trestles, ventilator and monitor on a pole beside it, equipment pouches hung on the
@@ -3593,6 +3669,7 @@ const HFE_ENV = (() => {
     nuclearGlovebox(),
     fieldHospital(),
     alvin(),
+    azuma(),
     radiologyRoom(),
     roboticTheatre(),
     remoteHandling(),
@@ -3869,7 +3946,7 @@ const HFE_ENV = (() => {
     const of = (list, pre, name) => (list || []).filter(f => f.k === 'disp').map((f, i) => ({ node: f.added ? `env.disp.${f.added}` : `env.disp.${pre}${i + 1}`, name: f.name || (f.added ? `Added display ${++more}` : `${name} ${i + 1}`), shared: !!pre, f })).filter(d => !d.f.gone);
     return [...of(E.roleFixtures, '', 'Fixed display'), ...of(E.fixtures, 's', 'Shared display')].map(d => ({ ...d, size: Math.round(Math.hypot(d.f.w, d.f.h) / 2.54) / 10 }));
   }
-  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, AL, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, FH, RR, RB, RB_HOOD, RH, SLOT_STD, slotFixture, shiftX };
+  return { list: T, displays, get, resolve, paramValue, loadable, mirrorWs, roleWs, DESK_KEYS, fixtureFor, FITTINGS, DIM_LIM, fittings, pivot, compose, fixSig, cleanEdits, DEFAULT, object, prismSdf, plateSolid, polySd, ejectionSeat, pedals, typhoon, TY, tyBow, CK, RC, LC, JW, AC, RD, AL, AZ, azOn, rotorCockpit, RK, atcCab, AT, SR, CU, OT, AM, IC, US, IS, GB, FH, RR, RB, RB_HOOD, RH, SLOT_STD, slotFixture, shiftX };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
 
@@ -4747,7 +4824,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'ad9a1046a002', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
+const BUILD = '1b0207589b5e', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
 const K = HFE_LINKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
