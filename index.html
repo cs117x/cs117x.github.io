@@ -345,8 +345,8 @@ function baked(m, light, fade, sea, edge) {
 // ---------------- under water, for a vehicle on the seabed (staged() with `water`) ----------------
 // The model's stored light is that of its lamps in clear water, with no glow or fading; the page adds what the water does.
 // w: tint, how fast each metre beyond the vehicle takes red, green and blue away; glow, the colour of the lit water; beam,
-// halo and specks, how strong each is; size, how much further the beams and specks reach than the Triton's (1); back, the faint light behind the vehicle; hull, whether to draw a clear hull.
-// The model's own extras give the lamps, [{ at (mm), to, w }], and the hull, { centre, outer, inner, cut, hatch, half } (mm, degrees).
+// halo and specks, how strong each is; size, how much further the beams and specks reach than 1, which suits a vehicle 4.5 m long; back, the faint light behind the vehicle.
+// The model's own extras give the lamps, [{ at (mm), to, w }]. A clear hull was drawn here too, for the Triton (f39fb32).
 function water(w, floor) {
   const lit = `(1.0 - smoothstep(${(floor[2] * .8).toFixed(1)}, ${(floor[3] * .92).toFixed(1)}, length(P.xz - vec2(${floor[0].toFixed(1)}, ${floor[1].toFixed(1)}))))`;       // the glow goes out with the seabed
   const big = w.size || 1, near = { value: 0 }, time = { value: 0 }, group = new THREE.Group(), v3 = a => `vec3(${a.map(x => x.toFixed(4)).join(', ')})`, glow = new THREE.Color(...w.glow);
@@ -384,19 +384,6 @@ function water(w, floor) {
       vertexShader: 'varying vec3 D; void main() { D = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 D; ${SKY} void main() { gl_FragColor = vec4(sky(normalize(D)) * 1.6 + vec3(0.10, 0.22, 0.28) * smoothstep(0.2, 0.9, dot(normalize(D), normalize(vec3(-0.6, 0.5, 0.6)))), 1.0); }` })));
     reflections(scene, q, .02, .1, 50);
   }
-  // a clear acrylic hull: two spheres that dim what is behind them towards their edges and mirror the sky there. Light bends less
-  // here than it would: through a real one under water what is inside looks smaller
-  function hull(h) {
-    for (const [R, edge] of [[h.outer, [.99, .92, .65]], [h.inner, [.99, .95, .80]]]) {
-      const g = new THREE.SphereGeometry(R, 128, 80, 0, Math.PI * 2, rad(h.half), Math.PI - rad(h.half)), m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor,
-        vertexShader: 'varying vec3 P, N; void main() { P = (modelMatrix * vec4(position, 1.0)).xyz; N = mat3(modelMatrix) * normalize(position); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0); }',
-        fragmentShader: `varying vec3 P, N; ${SKY}
-          void main() { if (P.y < ${(h.centre[1] + h.cut).toFixed(1)}) discard; vec3 d = normalize(P - cameraPosition), n = normalize(N); n *= -sign(dot(n, d)); float f = 1.0 + dot(n, d);
-            float t = f < 0.7 ? mix(1.0, ${edge[0].toFixed(3)}, f / 0.7) : f < 0.92 ? mix(${edge[0].toFixed(3)}, ${edge[1].toFixed(3)}, (f - 0.7) / 0.22) : mix(${edge[1].toFixed(3)}, ${edge[2].toFixed(3)}, (f - 0.92) / 0.08);
-            float m = 0.022 + 0.95 * pow(f, 5.0); gl_FragColor = vec4(sky(reflect(d, n)) * m * ${num('sheen', w.sheen || 1).toFixed(2)}, t * (1.0 - m)); }` }));
-      m.position.set(...h.centre); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), new V3(...h.hatch)); m.renderOrder = R === h.inner ? 4 : 5; group.add(m);
-    }
-  }
   function back(look) {       // the lit water behind the vehicle, which shows its outline against the page's black
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ ...add, depthTest: false, uniforms: { at: { value: look } },
       vertexShader: `uniform vec3 at; varying vec2 q; void main() { q = position.xy * 2.0; vec4 c = viewMatrix * vec4(at, 1.0); c.xy += position.xy * vec2(6400.0, 5200.0) * ${big.toFixed(2)} + vec2(0.0, 250.0); gl_Position = projectionMatrix * c; }`,
@@ -404,7 +391,7 @@ function water(w, floor) {
     m.frustumCulled = false; m.renderOrder = -5; group.add(m);
   }
   return { uniforms: { seaNear: near }, head, group,
-    fill(scene, top, look) { let e = {}; top.traverse(o => { if (o.userData.lamps) e = o.userData; }); sky(scene); back(look); beams(e.lamps || []); if (e.hull && w.hull) hull(e.hull); specks(420); scene.add(group); canvas.dataset.lamps = (e.lamps || []).length; },
+    fill(scene, top, look) { let e = {}; top.traverse(o => { if (o.userData.lamps) e = o.userData; }); sky(scene); back(look); beams(e.lamps || []); specks(420); scene.add(group); canvas.dataset.lamps = (e.lamps || []).length; },
     draw(t, dist) { near.value = dist - (w.clear || 2500); time.value = reduce ? .3 : t * .35; } };
 }
 // displays that are switched off (Dylan, 2026-12-25): dark glass that reflects a room we do not draw, a wall of tall windows
@@ -587,9 +574,6 @@ function staged(url, v) {
 }
 const typhoon = () => staged('/workspace/models/typhoonHero.glb', { look: [0, 740, -200], angle: -30, elev: 36, sway: 14, fit: [2150, 2050], light: 1.5, fade: [0, -350, 800, 1750], pics: 1, bloom: [.18, .9] });
 const glovebox = () => staged('/workspace/models/gloveboxHero.glb', { look: [-895, 1070, -1000], angle: -24, elev: 8, sway: 15, fit: [2900, 2980], light: 1.4, fade: [-850, -900, 950, 1600], floor: [-895, -950, 450, 1230], pics: 1, bloom: [.18, .9] });
-// a submersible on the seabed (pipeline/triton): the same, with what the water does added by the page
-const triton = () => staged('/workspace/models/tritonHero.glb', { look: [-50, 900, 250], angle: -31, elev: 10, sway: 12, fit: [5600, 4500], light: 1.2, floor: [0, 250, 1100, 2750], pics: 1, bloom: [.22, 1],
-  water: { tint: [.20, .085, .060], glow: [.55, .80, .95], beam: .30, halo: .5, specks: .2, back: [.002, .011, .020], hull: true } });
 const jet = () => staged('/workspace/models/jetHero.glb', { look: [0, 50, 0], angle: 4, elev: 12, sway: 11, fit: [8800, 5300], light: 2.5, fade: [0, 1500, 4000, 6400], pics: 1, bloom: [.18, .9],
   from: [0, 300, 3400], lamps: [[-5200, 4200, 7000, 900, 30], [4800, 2600, 8000, 700, 24], [0, 6500, 5000, 1100, 14]] });
 // the research submersible Alvin at a vent field (pipeline/alvin), under the same water
@@ -608,7 +592,6 @@ const HEROES = {
   'surgical-robot': { make: surgicalRobot, alt: "A robotic surgery system (our own model, indicative only): a white cart whose boom carries four arms, each holding an instrument on a rail and moving slowly, with the surgeon's console in front and the vision trolley behind" },
   'fast-jet': { make: typhoon, alt: "The cockpit of a fast jet after the Typhoon (our own model from public photographs, indicative only) at night, seen from above and behind its empty ejection seat: three glowing displays with keys round them, a head-up display under the canopy's frame, a centre stick and twin throttles, drifting gently from side to side" },
   'glovebox': { make: glovebox, alt: 'A nuclear glovebox in a dark laboratory (our own model, indicative only), lit from inside: a steel box with a large bolted window, two rows of round glove ports, and cans, valves and tongs behind the glass, drifting gently from side to side' },
-  'submersible': { make: triton, alt: 'A six-seat submersible with a clear acrylic hull (our own model after public photographs of the Triton 3300/6, indicative only) resting on a dark seabed with its lamps on: six empty seats inside the bubble, between two yellow pontoons, drifting gently from side to side' },
   'jet': { make: jet, alt: 'The inside of the JET fusion reactor at Culham (our own model from public photographs of 2013, indicative only), cut open and seen from outside: a tiled centre column in a ring-shaped steel vessel, and the two-armed maintenance robot on its boom at the left, drifting gently from side to side' },
   'alvin': { make: alvin, alt: "The deep-diving research submersible Alvin (our own model from public photographs of 2025, indicative only) over the seabed at night-black depth: a white hull with a red sail that carries its name, a bar of bright lamps over the titanium sphere and its viewports, two manipulator arms and a sample basket, beside a group of old vent chimneys, drifting gently from side to side" },
   'train-cab': { make: azuma, alt: "The driver's cab of a high-speed train at night (our own model after public photographs of the Hitachi Class 800, indicative only), seen from behind the driver's empty seat: a grey wraparound desk with glowing displays and lit push buttons, a sloping windscreen, and the track running ahead into the dark, drifting gently from side to side" },
