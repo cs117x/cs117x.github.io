@@ -205,6 +205,7 @@ canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* ro
       <button type="button" data-hero="glovebox" aria-pressed="false" aria-label="Nuclear glovebox" title="Nuclear glovebox"></button>
       <button type="button" data-hero="submersible" aria-pressed="false" aria-label="Submersible" title="Submersible"></button>
       <button type="button" data-hero="jet" aria-pressed="false" aria-label="JET fusion reactor" title="JET fusion reactor"></button>
+      <button type="button" data-hero="alvin" aria-pressed="false" aria-label="Research submersible Alvin" title="Research submersible Alvin"></button>
     </div>
   </figure>
 </main>
@@ -337,15 +338,15 @@ function baked(m, light, fade, sea) {
 // ---------------- under water, for a vehicle on the seabed (staged() with `water`) ----------------
 // The model's stored light is that of its lamps in clear water, with no glow or fading; the page adds what the water does.
 // w: tint, how fast each metre beyond the vehicle takes red, green and blue away; glow, the colour of the lit water; beam,
-// halo and specks, how strong each is; back, the faint light behind the vehicle; hull, whether to draw a clear hull.
+// halo and specks, how strong each is; size, how much further the beams and specks reach than the Triton's (1); back, the faint light behind the vehicle; hull, whether to draw a clear hull.
 // The model's own extras give the lamps, [{ at (mm), to, w }], and the hull, { centre, outer, inner, cut, hatch, half } (mm, degrees).
 function water(w, floor) {
   const lit = `(1.0 - smoothstep(${(floor[2] * .8).toFixed(1)}, ${(floor[3] * .92).toFixed(1)}, length(P.xz - vec2(${floor[0].toFixed(1)}, ${floor[1].toFixed(1)}))))`;       // the glow goes out with the seabed
-  const near = { value: 0 }, time = { value: 0 }, group = new THREE.Group(), v3 = a => `vec3(${a.map(x => x.toFixed(4)).join(', ')})`, glow = new THREE.Color(...w.glow);
+  const big = w.size || 1, near = { value: 0 }, time = { value: 0 }, group = new THREE.Group(), v3 = a => `vec3(${a.map(x => x.toFixed(4)).join(', ')})`, glow = new THREE.Color(...w.glow);
   const head = `uniform float seaNear;\nvec3 inWater(vec3 c, float d) { return c * exp(-max(d - seaNear, 0.0) * 0.001 * ${v3(w.tint)}); }\n`;
   const add = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
   function beams(lamps) {
-    const R = 1500, half = rad(27), cone = new THREE.CylinderGeometry(30, 30 + R * Math.tan(half), R, 40, 24, true).translate(0, -R / 2, 0), dot = new THREE.PlaneGeometry(1, 1);
+    const R = 1500 * big, half = rad(27), cone = new THREE.CylinderGeometry(30, 30 + R * Math.tan(half), R, 40, 24, true).translate(0, -R / 2, 0), dot = new THREE.PlaneGeometry(1, 1);
     for (const l of lamps) {
       const to = new V3(...l.to), dir = to.clone().setY(to.y - .22).normalize(), k = Math.min(l.w, 1);
       const b = new THREE.Mesh(cone, new THREE.ShaderMaterial({ ...add, side: THREE.DoubleSide, uniforms: { col: { value: glow.clone().multiplyScalar(k * num('beam', w.beam)) } },
@@ -363,9 +364,9 @@ function water(w, floor) {
     const at = new Float32Array(n * 3), s = new Float32Array(n); for (let i = 0; i < n; i++) { at.set([Math.random(), Math.random(), Math.random()], i * 3); s[i] = Math.exp((Math.random() + Math.random() - 1) * .9); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('s', new THREE.BufferAttribute(s, 1));
     const p = new THREE.Points(g, new THREE.ShaderMaterial({ ...add, uniforms: { time, dpr: { value: renderer.getPixelRatio() } },
-      vertexShader: `attribute float s; uniform float time, dpr; varying float k; const vec3 SIZE = vec3(7200.0, 3500.0, 7600.0);
+      vertexShader: `attribute float s; uniform float time, dpr; varying float k; const vec3 SIZE = vec3(7200.0, 3500.0, 7600.0) * ${big.toFixed(2)};
         void main() { vec3 p = (fract(position + time * vec3(0.16, -0.05, 0.10) * (0.6 + 0.4 * s)) - vec3(0.5, 0.0, 0.5)) * SIZE + 60.0 * vec3(sin(time * 9.0 + position.y * 40.0), 0.0, cos(time * 7.0 + position.x * 40.0));
-          k = (1.0 - smoothstep(1500.0, 2900.0, length(p.xz))) * smoothstep(0.0, 0.1, position.y) * s; vec4 c = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * c; gl_PointSize = dpr * clamp(26000.0 * s / -c.z, 1.5, 4.5); }`,
+          k = (1.0 - smoothstep(${(1500 * big).toFixed(1)}, ${(2900 * big).toFixed(1)}, length(p.xz))) * smoothstep(0.0, 0.1, position.y) * s; vec4 c = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * c; gl_PointSize = dpr * clamp(26000.0 * s / -c.z, 1.5, 4.5); }`,
       fragmentShader: `varying float k; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.55, 0.80, 0.90) * ${w.specks.toFixed(3)} * k * max(0.0, 1.0 - r), 1.0); }` }));
     p.frustumCulled = false; p.renderOrder = 8; group.add(p);
   }
@@ -391,7 +392,7 @@ function water(w, floor) {
   }
   function back(look) {       // the lit water behind the vehicle, which shows its outline against the page's black
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ ...add, depthTest: false, uniforms: { at: { value: look } },
-      vertexShader: 'uniform vec3 at; varying vec2 q; void main() { q = position.xy * 2.0; vec4 c = viewMatrix * vec4(at, 1.0); c.xy += position.xy * vec2(6400.0, 5200.0) + vec2(0.0, 250.0); gl_Position = projectionMatrix * c; }',
+      vertexShader: `uniform vec3 at; varying vec2 q; void main() { q = position.xy * 2.0; vec4 c = viewMatrix * vec4(at, 1.0); c.xy += position.xy * vec2(6400.0, 5200.0) * ${big.toFixed(2)} + vec2(0.0, 250.0); gl_Position = projectionMatrix * c; }`,
       fragmentShader: `varying vec2 q; void main() { float r = max(0.0, 1.0 - dot(q, q)); gl_FragColor = vec4(${v3(w.back)} * r * r, 1.0); }` }));
     m.frustumCulled = false; m.renderOrder = -5; group.add(m);
   }
@@ -558,13 +559,13 @@ function surgicalRobot() {
 // the operator looking along -Z. v: the view (look, angle, elevation), what must fit, the light's strength and where it fades to black (the floor sooner).
 function staged(url, v) {
   const sea = v.water && water(v.water, v.floor), scene = black(), cam = new THREE.PerspectiveCamera(24, 1, 200, 30000), look = new V3(num('tx', v.look[0]), num('ty', v.look[1]), num('tz', v.look[2]));
-  return { scene, cam, fit: v.fit, clip: [4000, 9000, 200], bloom: v.bloom,
+  return { scene, cam, fit: v.fit, clip: v.clip || [4000, 9000, 200], bloom: v.bloom,
     async load() {
       const top = await model(url);
       top.traverse(o => {
         if (!o.isMesh) return; const m = o.material;
         if (m.name.startsWith('pic.')) { m.emissiveIntensity = m.userData.glow = v.pics; m.roughness = .25; }
-        m.envMapIntensity = num('env', 1); baked(m, num('light', v.light), /^(floor|sand|weed)$/.test(m.name) && v.floor || v.fade, sea); if (m.alphaTest) m.alphaToCoverage = true;
+        m.envMapIntensity = num('env', 1); baked(m, num('light', v.light), /^(floor|sand|weed|rock|vent)$/.test(m.name) && v.floor || v.fade, sea); if (m.alphaTest) m.alphaToCoverage = true;
         if (m.name === 'pic.hud') { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.side = THREE.DoubleSide; m.envMapIntensity = 0; }       // light on the head-up display's glass
       });
       scene.add(top); if (sea) return sea.fill(scene, top, look);
@@ -582,6 +583,9 @@ const triton = () => staged('/workspace/models/tritonHero.glb', { look: [-50, 90
   water: { tint: [.20, .085, .060], glow: [.55, .80, .95], beam: .30, halo: .5, specks: .2, back: [.002, .011, .020], hull: true } });
 const jet = () => staged('/workspace/models/jetHero.glb', { look: [0, 50, 0], angle: 4, elev: 12, sway: 11, fit: [8800, 5300], light: 2.5, fade: [0, 1500, 4000, 6400], pics: 1, bloom: [.18, .9],
   from: [0, 300, 3400], lamps: [[-5200, 4200, 7000, 900, 30], [4800, 2600, 8000, 700, 24], [0, 6500, 5000, 1100, 14]] });
+// the research submersible Alvin at a vent field (pipeline/alvin), under the same water
+const alvin = () => staged('/workspace/models/alvinHero.glb', { look: [50, 1450, 1200], angle: -39, elev: 5, sway: 10, fit: [8900, 5400], light: 1.0, floor: [500, 1700, 2200, 4900], pics: 1, bloom: [.3, .9],
+  water: { tint: [.20, .085, .060], glow: [.55, .80, .95], beam: .30, halo: .5, specks: .2, back: [.003, .016, .028], clear: 5000, size: 1.8 }, clip: [8500, 9000, 200] });
 
 // ---------------- the heroes: one at random on each page load (Dylan, 2026-12-27) ----------------
 // Never the one shown on the last visit, so that a reload always brings another. Only the model shown is fetched; a dot goes to
@@ -594,6 +598,7 @@ const HEROES = {
   'glovebox': { make: glovebox, alt: 'A nuclear glovebox in a dark laboratory (our own model, indicative only), lit from inside: a steel box with a large bolted window, two rows of round glove ports, and cans, valves and tongs behind the glass, drifting gently from side to side' },
   'submersible': { make: triton, alt: 'A six-seat submersible with a clear acrylic hull (our own model after public photographs of the Triton 3300/6, indicative only) resting on a dark seabed with its lamps on: six empty seats inside the bubble, between two yellow pontoons, drifting gently from side to side' },
   'jet': { make: jet, alt: 'The inside of the JET fusion reactor at Culham (our own model from public photographs of 2013, indicative only), cut open and seen from outside: a tiled centre column in a ring-shaped steel vessel, and the two-armed maintenance robot on its boom at the left, drifting gently from side to side' },
+  'alvin': { make: alvin, alt: "The deep-diving research submersible Alvin (our own model from public photographs of 2025, indicative only) over the seabed at night-black depth: a white hull with a red sail that carries its name, a bar of bright lamps over the titanium sphere and its viewports, two manipulator arms and a sample basket, beside a group of old vent chimneys, drifting gently from side to side" },
 };
 const KEYS = Object.keys(HEROES), FADE = num('fade', .8);
 const dots = KEYS.map(k => document.querySelector(`.heroes [data-hero="${k}"]`));       // the social image (tools/brand.py) has no buttons
