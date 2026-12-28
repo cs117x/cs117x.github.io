@@ -6399,6 +6399,9 @@ const HFE_HMI = (() => {
   const mk = (o, c, extra) => ({ ...BASE, off: o.bg, offEdge: o.edge, offInk: o.dim, btn: o.btn, btnEdge: o.line, selEdge: o.selEdge || o.ink, selInk: o.selInk || o.ink, row: o.panel, line: o.line, knob: o.line, thumb: '#ffffff', groove: o.edge,
     item: o.btn, field: o.field || o.bg, fieldEdge: o.line, arc: o.edge, well: o.edge, lampOff: o.panel, lampEdge: o.line, lampInk: o.dim, head: o.btn, headInk: o.ink, rowSel: o.sel, rowAlt: o.panel, on: null, inks: {}, ...o, c, ...(extra || {}) });
   const MIL = 'MIL-STD-1472H';
+  // the operational UI library's three light settings (uilib/tokens.json, held in step by tests/hmi.test.js). `ui` draws the
+  // controls as that library does: a reversed fill for what is on, dashes for what is proposed, a shape for each alert level
+  const UILIB = ['HFE Lab Operational UI, version 0.2', MIL + ' 5.2.2.6, 5.2.2.7'], UITAKEN = 'Red warnings, amber cautions and 6:1 contrast from the standard. The rest is HFE Lab\'s own library, a draft that no operator has used.';
   const STYLES = {
     mil: { name: 'Military dark', domain: 'Defence consoles', min: 10, pref: 15, status: 'rules', t: BASE,
       src: [MIL + ' 5.17.25, Table XL, 5.2.2.7, 5.17.18.2, 5.17.18.7.2'], taken: 'Colour meanings, 6:1 contrast, sans-serif type such as Arial, 15 minutes of arc preferred.', ours: 'The colour values. HFE Lab has used them since the first version of this tool.' },
@@ -6425,7 +6428,16 @@ const HFE_HMI = (() => {
     rail: { name: 'Rail signalling', domain: 'Signalling control centres', min: 10, pref: 15, status: 'secondary',
       src: ['MERG technical bulletin G16/86 (2005), glossary', 'SimSig, signalling principles'], taken: 'Track grey when clear, white when a route is set, red when occupied.', ours: 'Background, values and typeface. The governing documents, GK/RT0025 and NR/RT/E/S/10067, have not been read: confirm against them before any use.',
       t: mk({ font: FACE.arial, face: 'Arial or Helvetica', bg: '#000000', panel: '#10151a', edge: '#30383f', dim: '#a7afb6', ink: '#ffffff', btn: '#20272d', line: '#6c767f', sel: '#22456b' },
-        { green: '#2fd45f', amber: '#ffcc00', red: '#ff4040', cyan: '#4fd0ff', white: '#ffffff', grey: '#8f979e', magenta: '#ff7be9', blue: '#6fa4ff', black: '#000000' }, { inks: { '#ff4040': '#ff8585' }, r: 0.35 }) }
+        { green: '#2fd45f', amber: '#ffcc00', red: '#ff4040', cyan: '#4fd0ff', white: '#ffffff', grey: '#8f979e', magenta: '#ff7be9', blue: '#6fa4ff', black: '#000000' }, { inks: { '#ff4040': '#ff8585' }, r: 0.35 }) },
+    ops: { name: 'Operational UI, indoors', domain: 'One look for every system', min: 10, pref: 15, status: 'rules', src: UILIB, taken: UITAKEN, ours: 'Every colour value, one look for every system, the proposed value in cyan and the reversed fill for what is selected.',
+      t: mk({ font: FACE.b612, bg: '#0b1013', panel: '#182126', edge: '#35434a', dim: '#b4c0c6', ink: '#e9eef0', btn: '#222d33', line: '#6d7c84', sel: '#e9eef0', selEdge: '#e9eef0', selInk: '#0b1013', field: '#0b1013', off: '#12191d', offEdge: '#6d7c84', offInk: '#9aa7ae', commit: '#125a86', onCommit: '#ffffff', prop: '#3fc6ff', cautionEdge: '#ffb020', quiet: '#11181c', face: 'B612' },
+        { green: '#e9eef0', amber: '#ffb020', red: '#ff4a3d', cyan: '#7ad8ff', white: '#e9eef0', grey: '#b4c0c6', magenta: '#e9eef0', blue: '#7ad8ff', black: '#0b1013' }, { ui: true, r: 0.5, cap: 0.75, inks: { '#ff4a3d': '#ff8a80' }, lampOff: '#12191d', head: '#182126', rowAlt: '#0b1013', thumb: '#0b1013', knob: '#6d7c84' }) },
+    opsday: { name: 'Operational UI, day and snow', domain: 'Bright light, snow, goggles', min: 10, pref: 15, status: 'rules', src: UILIB, taken: UITAKEN, ours: 'Every colour value, one look for every system, the proposed value in cyan and the reversed fill for what is selected. The goggle tints it was checked with are estimates.',
+      t: mk({ font: FACE.b612, bg: '#f6f8f8', panel: '#dde4e6', edge: '#8d999e', dim: '#2c383d', ink: '#0a0f11', btn: '#ffffff', line: '#56646a', sel: '#0a0f11', selEdge: '#0a0f11', selInk: '#f6f8f8', field: '#f6f8f8', off: '#e9eeef', offEdge: '#56646a', offInk: '#48545a', commit: '#0a4a72', onCommit: '#ffffff', prop: '#00639c', cautionEdge: '#0a0f11', quiet: '#e9eeef', face: 'B612' },
+        { green: '#0a0f11', amber: '#f08c00', red: '#8c0a10', cyan: '#003f66', white: '#0a0f11', grey: '#2c383d', magenta: '#0a0f11', blue: '#003f66', black: '#f6f8f8' }, { ui: true, r: 0.5, cap: 0.75, inks: { '#f08c00': '#7a4300' }, lampOff: '#e9eeef', head: '#dde4e6', rowAlt: '#f6f8f8', thumb: '#f6f8f8', knob: '#56646a' }) },
+    opsnight: { name: 'Operational UI, night', domain: 'Dark rooms, not night vision', min: 10, pref: 15, status: 'rules', src: UILIB, taken: UITAKEN, ours: 'Every colour value, one look for every system, the proposed value in cyan and the reversed fill for what is selected. A colour scheme cannot make a display night vision compatible.',
+      t: mk({ font: FACE.b612, bg: '#000000', panel: '#0b0b0a', edge: '#2a2a27', dim: '#98978c', ink: '#a3a297', btn: '#10100f', line: '#55554f', sel: '#a3a297', selEdge: '#a3a297', selInk: '#000000', field: '#000000', off: '#060606', offEdge: '#55554f', offInk: '#929186', commit: '#0b2c3f', onCommit: '#a9c0ca', prop: '#3f88a8', cautionEdge: '#bb8218', quiet: '#060606', face: 'B612' },
+        { green: '#a3a297', amber: '#bb8218', red: '#ec5c50', cyan: '#62a5c4', white: '#a3a297', grey: '#98978c', magenta: '#a3a297', blue: '#62a5c4', black: '#000000' }, { ui: true, r: 0.5, cap: 0.75, inks: {}, lampOff: '#060606', head: '#0b0b0a', rowAlt: '#000000', thumb: '#000000', knob: '#55554f' }) }
   };
   let T = BASE;   // the style being drawn with: set by themed() for the length of one drawing or assessment
   // the style of a prototype, or of one of its screens when it has its own
@@ -6438,15 +6450,15 @@ const HFE_HMI = (() => {
   /* ---------------- widget types ----------------
      props: what Interface Studio's inspector edits. kind: text, num, expr, actions, var, colour, select, items, tracks, bool, image, lines */
   const P = (k, label, kind, opt) => ({ k, label, kind, ...(opt || {}) });
-  const SIZE = P('size', 'Text size (px)', 'num'), VIS = P('visibleWhen', 'Visible when', 'expr'), EVEN = P('even', 'All text at the text size', 'bool');   // EVEN is not in def, so older files are unchanged
+  const SIZE = P('size', 'Text size (px)', 'num'), VIS = P('visibleWhen', 'Visible when', 'expr'), EVEN = P('even', 'All text at the text size', 'bool'), LOOK = o => P('look', 'Shown as', 'select', { opts: ['plain', ...o] });   // EVEN and LOOK are not in def, so older files are unchanged
   const CLR = ['green', 'amber', 'red', 'cyan', 'white', 'grey', 'magenta', 'blue'];
   const TYPES = {
     panel:   { name: 'Panel', group: 'Layout', w: 240, h: 160, def: { title: '', fill: PANEL, stroke: EDGE },
                props: [P('title', 'Title', 'text'), P('fill', 'Fill', 'colour'), P('stroke', 'Border', 'colour'), VIS] },
     label:   { name: 'Label', group: 'Layout', w: 200, h: 32, def: { text: 'Label', size: 18, colour: 'white', align: 'left', bold: false },
-               props: [P('text', 'Text', 'text'), SIZE, P('colour', 'Colour', 'colour'), P('align', 'Align', 'select', { opts: ['left', 'centre', 'right'] }), P('bold', 'Bold', 'bool'), VIS] },
+               props: [P('text', 'Text', 'text'), SIZE, P('colour', 'Colour', 'colour'), P('align', 'Align', 'select', { opts: ['left', 'centre', 'right'] }), P('bold', 'Bold', 'bool'), LOOK(['proposed']), VIS] },
     button:  { name: 'Button', group: 'Controls', w: 140, h: 48, interactive: true, def: { text: 'Button', size: 18, onClick: '', activeWhen: '', enabledWhen: '' },
-               props: [P('text', 'Text', 'text'), SIZE, P('onClick', 'On press', 'actions'), P('activeWhen', 'Lit when', 'expr'), P('enabledWhen', 'Enabled when', 'expr'), VIS] },
+               props: [P('text', 'Text', 'text'), SIZE, P('onClick', 'On press', 'actions'), P('activeWhen', 'Lit when', 'expr'), P('enabledWhen', 'Enabled when', 'expr'), LOOK(['apply']), VIS] },
     toggle:  { name: 'Toggle', group: 'Controls', w: 200, h: 44, interactive: true, def: { text: 'Toggle', size: 18, var: '' },
                props: [P('text', 'Text', 'text'), SIZE, P('var', 'Variable (on or off)', 'var'), VIS] },
     slider:  { name: 'Slider', group: 'Controls', w: 240, h: 44, interactive: true, def: { var: '', min: 0, max: 100, step: 1, size: 16 },
@@ -6957,6 +6969,24 @@ const HFE_HMI = (() => {
   // pictures: the page supplies a loader (src → a drawable that is ready, or null while it loads, calling back when it is)
   let loadImage = () => null;
   const setImageLoader = f => { loadImage = f; };
+  // the operational UI library's alert levels: a filled octagon, a filled triangle, an open square, each with its mark
+  function levelMark(g, level, x, y, r, c, m = inkOn(c)) {
+    const warn = level === 'warning', caut = level === 'caution', P = warn ? [[-.42, -1], [.42, -1], [1, -.42], [1, .42], [.42, 1], [-.42, 1], [-1, .42], [-1, -.42]] : caut ? [[0, -1], [1.1, .9], [-1.1, .9]] : [[-.85, -.85], [.85, -.85], [.85, .85], [-.85, .85]];
+    g.beginPath(); P.forEach(([a, b], i) => (i ? g.lineTo(x + a * r, y + b * r) : g.moveTo(x + a * r, y + b * r))); g.closePath();
+    if (warn || caut) { g.fillStyle = c; g.fill(); if (caut) { g.lineWidth = 1.5; g.strokeStyle = T.cautionEdge; g.stroke(); } } else { g.lineWidth = Math.max(1.5, r * 0.16); g.strokeStyle = T.ink; g.stroke(); }
+    txt(g, warn || caut ? '!' : 'i', x, y + (caut ? r * 0.25 : 1), r * 1.35, warn || caut ? m : T.ink, 'center', true);
+  }
+  function alertLine(g, w, t, shown) {
+    const L = w.level === 'caution' || w.level === 'advisory' ? w.level : 'warning', fill = L !== 'advisory', c = T.c[LEVEL[L]], px = +w.size || 20, x = w.x + px * 0.8, y = w.y + w.h / 2;
+    g.fillStyle = shown && fill ? c : T.quiet; g.fillRect(w.x, w.y, w.w, w.h); if (!shown) return txt(g, 'No alerts', x, y + 1, px, T.dim, 'left');
+    levelMark(g, L, x + px * 0.6, y, px * 0.7, fill ? inkOn(c) : c, c);
+    txt(g, { warning: 'Warning', caution: 'Caution', advisory: 'Advisory' }[L] + ': ' + t, x + px * 1.8, y + 1, px, fill ? inkOn(c) : T.ink, 'left', fill);
+  }
+  // one of a few options, or a page: the one in effect has a reversed fill
+  function option(g, o, on, px, m) {
+    rr(g, o.x + m + 1, o.y + 1, o.w - 2 * m - 2, o.h - 2, 6); g.fillStyle = on ? T.sel : T.btn; g.fill(); g.lineWidth = 1.5; g.strokeStyle = on ? T.selEdge : T.btnEdge; g.stroke();
+    txt(g, o.t, o.x + o.w / 2, o.y + o.h / 2 + 1, px, on ? T.selInk : T.ink, 'center', on);
+  }
   const DRAW = {
     image(g, w, sc, en, opt) {
       const im = w.src ? loadImage(w.src) : null;
@@ -6978,20 +7008,24 @@ const HFE_HMI = (() => {
       if (w.title) txt(g, w.title, w.x + 12, w.y + 16, 13, T.dim, 'left', true);
     },
     label(g, w, sc) {
+      if (w.look === 'proposed') { rr(g, w.x + 1.5, w.y + 1.5, w.w - 3, w.h - 3, 6); g.fillStyle = T.field; g.fill(); g.lineWidth = 2; g.strokeStyle = T.prop || T.c.cyan; g.setLineDash([7, 5]); g.stroke(); g.setLineDash([]);
+        return txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 18, T.c.cyan, 'center', true); }
       const a = w.align === 'right' ? 'right' : w.align === 'centre' ? 'center' : 'left';
       txt(g, text(w.text, sc), a === 'left' ? w.x + 4 : a === 'right' ? w.x + w.w - 4 : w.x + w.w / 2, w.y + w.h / 2, +w.size || 18, colour(w.colour), a, !!w.bold);
     },
     button(g, w, sc, en, opt) {
       const on = opt && opt.assess ? opt.lit : !!evaluate(w.activeWhen, sc, false);
       rr(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, 6);
-      g.fillStyle = !en ? T.off : on ? T.sel : T.btn; g.fill();
-      g.lineWidth = 2; g.strokeStyle = !en ? T.offEdge : on ? T.selEdge : T.btnEdge; g.stroke();
-      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 18, !en ? T.offInk : on ? T.selInk : T.ink, 'center', true);
+      const go = w.look === 'apply' && !on;   // the one button that puts a change into effect
+      g.fillStyle = !en ? T.off : on ? T.sel : go ? T.commit || T.sel : T.btn; g.fill();
+      g.lineWidth = 2; g.strokeStyle = !en ? T.offEdge : on ? T.selEdge : go ? T.prop || T.selEdge : T.btnEdge; if (T.ui && !en) g.setLineDash([2, 3]); g.stroke(); if (T.ui && !en) g.setLineDash([]);
+      txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 18, !en ? T.offInk : on ? T.selInk : go ? T.onCommit || T.selInk : T.ink, 'center', T.ui ? on || go : true);
     },
     toggle(g, w, sc) {
       const on = !!sc[w.var], pw = Math.min(56, w.w * 0.3), ph = Math.min(28, w.h - 10), px = w.x + w.w - pw - 8, py = w.y + (w.h - ph) / 2;
       rr(g, w.x + 1, w.y + 1, w.w - 2, w.h - 2, 6); g.fillStyle = T.row; g.fill(); g.lineWidth = 1.5; g.strokeStyle = T.line; g.stroke();
       txt(g, text(w.text, sc), w.x + 12, w.y + w.h / 2 + 1, +w.size || 18, T.ink, 'left');
+      if (T.ui) { const px2 = +w.size || 18, bw = px2 * 3, bx = w.x + w.w - bw - 6; rr(g, bx, w.y + 6, bw, w.h - 12, 6); g.fillStyle = on ? T.sel : T.field; g.fill(); g.stroke(); return txt(g, on ? 'On' : 'Off', bx + bw / 2, w.y + w.h / 2 + 1, px2, on ? T.selInk : T.ink, 'center', on); }
       rr(g, px, py, pw, ph, ph / 2); g.fillStyle = on ? T.c.green : T.knob; g.fill();
       g.beginPath(); g.arc(on ? px + pw - ph / 2 : px + ph / 2, py + ph / 2, ph / 2 - 3, 0, Math.PI * 2); g.fillStyle = T.thumb; g.fill();
     },
@@ -7060,6 +7094,7 @@ const HFE_HMI = (() => {
     },
     alert(g, w, sc, en, opt) {
       const shown = !!(opt && opt.assess) || !!evaluate(w.when, sc, false), c = T.c[LEVEL[w.level] || 'red'];
+      if (T.ui) return alertLine(g, w, text(w.text, sc), shown);
       rr(g, w.x + 2, w.y + 2, w.w - 4, w.h - 4, 4);
       if (shown) { g.fillStyle = c; g.fill(); } else { g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = c; g.stroke(); g.setLineDash([]); }
       txt(g, text(w.text, sc), w.x + w.w / 2, w.y + w.h / 2 + 1, +w.size || 20, shown ? inkOn(c) : c, 'center', true);
@@ -7073,6 +7108,7 @@ const HFE_HMI = (() => {
     radio(g, w, sc) {
       const px = +w.size || 18;
       optionBoxes(w).forEach(o => {
+        if (T.ui) return option(g, o, String(sc[w.var]) === o.t, px, (+w.size || 18) * 0.15);
         const on = String(sc[w.var]) === o.t, r = Math.min(o.h * 0.36, px * 0.62), x = o.x + r + 4, y = o.y + o.h / 2;
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = T.field; g.fill(); g.lineWidth = Math.max(2, px * 0.1); g.strokeStyle = on ? T.selEdge : T.line; g.stroke();
         if (on) { g.beginPath(); g.arc(x, y, r * 0.5, 0, Math.PI * 2); g.fillStyle = T.selEdge; g.fill(); }
@@ -7101,6 +7137,7 @@ const HFE_HMI = (() => {
     },
     tabs(g, w, sc) {
       const px = +w.size || 18, L = optionBoxes(w), cur = L.some(o => o.t === String(sc[w.var])) ? String(sc[w.var]) : L.length ? L[0].t : '';
+      if (T.ui) return L.forEach(o => option(g, o, o.t === cur, px, +w.gap ? 0 : px * 0.15));
       g.fillStyle = T.edge; g.fillRect(w.x, w.y + w.h - 2, w.w, 2);
       L.forEach(o => { const on = o.t === cur; if (on) { g.fillStyle = T.selEdge; g.fillRect(o.x + 4, w.y + w.h - Math.max(4, px * 0.22), o.w - 8, Math.max(4, px * 0.22)); } txt(g, o.t, o.x + o.w / 2, w.y + w.h / 2, px, on ? T.ink : T.dim, 'center', on); });
     },
@@ -7148,6 +7185,7 @@ const HFE_HMI = (() => {
       L.forEach((a, i) => {
         const y = w.y + 2 + i * rh, c = T.c[LEVEL[a.level]], cy = y + rh / 2, r = px * 0.72, cx = w.x + px * 1.3; if (y + rh > w.y + w.h + 1) return;
         if (i % 2) { g.fillStyle = T.rowAlt; g.fillRect(w.x + 2, y, w.w - 4, rh); }
+        if (T.ui) { levelMark(g, a.level, cx, cy, r * 1.15, c); txt(g, a.time, w.x + px * 2.8, cy + 1, px, T.dim, 'left'); return txt(g, a.text, w.x + px * 6.2, cy + 1, px, T.ink, 'left', a.level === 'warning'); }
         g.fillStyle = c; g.beginPath();   // shape and number as well as colour: square 1, triangle 2, circle 3
         if (a.level === 'warning') g.rect(cx - r, cy - r, 2 * r, 2 * r); else if (a.level === 'caution') { g.moveTo(cx, cy - r * 1.15); g.lineTo(cx + r * 1.25, cy + r); g.lineTo(cx - r * 1.25, cy + r); g.closePath(); } else g.arc(cx, cy, r, 0, Math.PI * 2);
         g.fill(); txt(g, String(a.rank), cx, cy + (a.level === 'caution' ? px * 0.2 : 1), px * 0.95, inkOn(c), 'center', true);
@@ -7379,7 +7417,7 @@ const HFE_HMI = (() => {
         const y = w.y + rh * (j + 1); if (y + rh > w.y + w.h + 1) return;
         if (sel === j + 1 || (opt && opt.assess && w.var)) { g.fillStyle = T.rowSel; g.fillRect(w.x, y, w.w, rh); } else if (j % 2) { g.fillStyle = T.rowAlt; g.fillRect(w.x, y, w.w, rh); }
         String(r).split('|').forEach((c, i) => { const t = text(c.trim(), sc), hot = /^(RED|HOSTILE|HOS|ALERT|LOST|FAIL|NO GO|U\/S)/i.test(t), warn = /^(AMBER|DEGRADED|DELAYED|LOW)/i.test(t), good = /^(GREEN|OK|READY|ON TASK|GO)$/i.test(t);
-          txt(g, t, w.x + i * cw + 8, y + rh / 2 + 1, px, hot ? ink(T.c.red) : warn ? T.c.amber : good ? T.c.green : T.ink, 'left'); });
+          txt(g, t, w.x + i * cw + 8, y + rh / 2 + 1, px, T.ui ? (sel === j + 1 || (opt && opt.assess && w.var) ? T.selInk : T.ink) : hot ? ink(T.c.red) : warn ? T.c.amber : good ? T.c.green : T.ink, 'left'); });
       });
       g.strokeStyle = T.edge; g.lineWidth = 1.5; g.strokeRect(w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1);
     },
@@ -7785,6 +7823,49 @@ const HFE_HMI = (() => {
             L('sel', 232, 776, 1100, 30, 'Selected task: {taskSel}', 18, 'grey')] }] };
       }, extraVars: [{ name: 'airR', type: 'number', init: 82 }, { name: 'landR', type: 'number', init: 68 }, { name: 'istarR', type: 'number', init: 75 }] }
   };
+  /* the operational UI library's parts as groups of elements, used by the ready-made ground station below and by Interface
+     Studio's blocks. a(type, x, y, w, h, props) places one; U text, P press size, G gap. The logic is the library's: a value is
+     proposed, applied, confirmed and undone, and the selection is held while a change is open. A prototype has no clock, so
+     the confirmation is at once; the real component waits for the system. */
+  const uiOpen = 'uiNew != uiAlt || uiModeNew != uiMode', uiPut = v => ['3', '4', '5'].map(n => `uiA${n} = uiA${n} + (${v} - uiA${n}) * (uiSel == 'WP${n}')`).join('; '), uiSay = "uiSel + ' altitude ' + uiAlt + ' ft, mode ' + uiMode";
+  const UI = {
+    vars: [{ name: 'uiPage', type: 'text', init: 'Picture' }, { name: 'uiMode', type: 'text', init: 'Route' }, { name: 'uiModeNew', type: 'text', init: 'Route' }, { name: 'uiSel', type: 'text', init: 'WP4' }, { name: 'uiAlt', type: 'number', init: 15800, unit: 'ft' }, { name: 'uiNew', type: 'number', init: 15800, unit: 'ft' },
+      { name: 'uiA3', type: 'number', init: 15800, unit: 'ft' }, { name: 'uiA4', type: 'number', init: 15800, unit: 'ft' }, { name: 'uiA5', type: 'number', init: 14000, unit: 'ft' }, { name: 'uiBack', type: 'bool', init: false }, { name: 'uiWas', type: 'number', init: 0, unit: 'ft' }, { name: 'uiWasSel', type: 'text', init: '' }, { name: 'uiWasMode', type: 'text', init: '' },
+      { name: 'uiLast', type: 'text', init: 'Nothing changed yet' }],
+    alert: { text: 'WP4 is less than 1000 ft above terrain', when: 'uiA4 < 16200', level: 'caution' },
+    name(a, U, P, G, W) { a('panel', 0, 0, W, P + G, { title: '' }); a('label', U * 0.4, G / 2, U * 14, P, { text: 'Ground station', bold: true, size: Math.round(U * 1.35) }); a('label', U * 15, G / 2, U * 5, P, { text: 'Pilot' }); a('label', W - U * 9, G / 2, U * 8.6, P, { text: 'Exercise', align: 'right' }); a('alert', 0, P + G, W, U * 2.4, { ...UI.alert }); },
+    pages(a, U, P, G) { const L = ['Picture', 'Systems', 'Messages', 'Log', 'Waypoints'], w = Math.max(P, U * 6.3); a('label', 0, 0, U * 3, P, { text: 'Page', colour: 'grey' }); a('tabs', U * 3.2, 0, L.length * w + (L.length - 1) * G, P, { options: L, var: 'uiPage', gap: G }); },
+    modes(a, U, P, G) { const w = Math.max(P, U * 5); a('label', 0, 0, U * 3.2, P, { text: 'Mode', colour: 'grey' }); ['Route', 'Loiter', 'Manual'].forEach((m, i) => { const x = U * 3.4 + i * (w + G); a('button', x, 0, w, P, { text: m, activeWhen: `uiMode == '${m}'`, onClick: `uiModeNew = '${m}'` }); a('label', x, 0, w, P, { text: m, look: 'proposed', visibleWhen: `uiModeNew == '${m}' && uiMode != '${m}'` }); }); },
+    pick: t => ({ activeWhen: `uiSel == '${t}'`, enabledWhen: `uiSel == '${t}' || !(${uiOpen})`, onClick: `uiSel = '${t}'; uiAlt = uiA${t[2]}; uiNew = uiA${t[2]}` }),
+    list(a, U, P, G, W) { ['WP3', 'WP4', 'WP5'].forEach((t, i) => a('button', 0, i * (P + G), W, P, { text: `${t}   {uiA${t[2]}} ft`, ...UI.pick(t) })); },
+    change(a, U, P, G, W, Hh) {
+      const s = Math.max(P, U * 4.2), y = U * 2.4, b = Hh - P, w1 = Math.max(P, U * 5.2);
+      a('label', 0, 0, W, U * 2, { text: '{uiSel} altitude   {uiAlt} ft', bold: true }); a('button', 0, y, s, P, { text: '− 200', onClick: 'uiNew = uiNew - 200', enabledWhen: 'uiNew > 1000' }); a('button', W - s, y, s, P, { text: '+ 200', onClick: 'uiNew = uiNew + 200', enabledWhen: 'uiNew < 25000' });
+      a('label', s + G, y, W - 2 * (s + G), P, { text: '{uiNew} ft', look: 'proposed', visibleWhen: 'uiNew != uiAlt' }); a('label', 0, y + P + G, W, U * 1.6, { text: '1000 to 25000 ft', colour: 'grey' }); a('label', 0, y + P + G + U * 1.7, W, U * 1.6, { text: 'Proposed, not in effect', colour: 'cyan', visibleWhen: uiOpen });
+      a('button', W - 2 * w1 - G, b, w1, P, { text: 'Cancel', enabledWhen: uiOpen, onClick: "uiNew = uiAlt; uiModeNew = uiMode; uiLast = 'Change cancelled, nothing was sent'" });
+      a('button', W - w1, b, w1, P, { text: 'Apply', look: 'apply', enabledWhen: uiOpen, onClick: `uiWas = uiAlt; uiWasSel = uiSel; uiWasMode = uiMode; ${uiPut('uiNew')}; uiAlt = uiNew; uiMode = uiModeNew; uiBack = true; uiLast = ${uiSay} + ' confirmed'` });
+    },
+    last(a, U, P, G, W) { a('panel', 0, 0, W, P + G, { title: '' }); a('label', U * 0.4, G / 2, W - U * 8, P, { text: '{uiLast}' }); a('button', W - U * 6, G / 2, U * 5.6, P, { text: 'Undo', enabledWhen: `uiBack && !(${uiOpen})`, onClick: `uiSel = uiWasSel; ${uiPut('uiWas')}; uiAlt = uiWas; uiNew = uiWas; uiMode = uiWasMode; uiModeNew = uiWasMode; uiBack = false; uiLast = ${uiSay} + ' confirmed (undone)'` }); }
+  };
+  PRESETS.ops = { name: 'Ground station in the Operational UI', group: 'C2', screens: 1,
+    summary: 'One 1920 × 1080 laptop screen in HFE Lab’s operational UI language: the same pages, alert line, change panel and last action as every other system in it. Raise WP4 to 16200 ft, apply it, then undo. Invented content, and a draft that no operator has used.',
+    suggest: [{ env: 'control-centre', role: null, node: 'ws.scr.0', screen: 'station' }],
+    build: () => {
+      const U = 24, P = 66, G = 10, widgets = [], used = new Set();
+      const at = (ox, oy, when) => (t, x, y, w, h, o) => { const q = { ...create(t, 0, 0, used), x: Math.round(ox + x), y: Math.round(oy + y), w: Math.round(w), h: Math.round(h), size: U, ...o }; if (t === 'panel') { delete q.size; q.fill = ''; q.stroke = ''; } if (when) q.visibleWhen = q.visibleWhen ? `(${q.visibleWhen}) && ${when}` : when; used.add(q.id); widgets.push(q); };
+      const on = p => `uiPage == '${p}'`, y0 = 230, hh = 1080 - y0 - 100, xc = 1390;
+      UI.name(at(0, 0), U, P, G, 1920); UI.pages(at(14, 146), U, P, G); UI.modes(at(1040, 146), U, P, G);
+      UI.list(at(14, y0, on('Picture')), U, P, G, 300);
+      const pic = at(334, y0, on('Picture')); pic('area', 0, 0, 1030, hh, { title: 'EXERCISE AREA', seed: 3, land: 0.6, grid: 6, size: 20, zones: [], units: [], routes: ['white, , 0.15 0.9 0.35 0.68 0.52 0.4 0.76 0.2'], routesWhen: '' });
+      [['3', 0.35, 0.68], ['4', 0.52, 0.4], ['5', 0.76, 0.2]].forEach(([n, x, y]) => pic('button', 1030 * x + 12, hh * y - P / 2, 110, P, { text: 'WP' + n, ...UI.pick('WP' + n) }));
+      const page = (p, f) => f(at(14, y0, on(p)));
+      page('Systems', a => ['Engine: Normal', 'Battery 2: Normal, 27.8 V', 'Data link: Normal', 'Ice sensor: Not known. No reading yet'].forEach((t, i) => { a('panel', 0, i * 76, 1350, 66, { title: '' }); a('label', 14, i * 76, 1320, 66, { text: t }); }));
+      page('Messages', a => ['14:20 Station 2: ready to take control', '14:12 Mission planner: route approved'].forEach((t, i) => a('label', 0, i * 50, 1350, 50, { text: t })));
+      page('Log', a => a('label', 0, 0, 1350, 50, { text: '{uiLast}' }));
+      page('Waypoints', a => a('table', 0, 0, 1350, 4 * 46, { columns: 'WAYPOINT | ALTITUDE, FT | ARRIVAL', rows: ['WP3 | {uiA3} | 14:31', 'WP4 | {uiA4} | 14:44', 'WP5 | {uiA5} | 14:58'], var: '' }));
+      UI.change(at(xc, y0), U, P, G, 1920 - xc - 14, hh); UI.last(at(0, 1080 - P - G), U, P, G, 1920);
+      return { vars: UI.vars, screens: [{ id: 'station', name: 'Ground station', w: 1920, h: 1080, bg: '', style: 'ops', widgets }] };
+    } };
   // add a preset's screens and variables to a document. Screen ids that are taken get a suffix, and the preset's own
   // goto actions follow them. opt.assign: also put the screens on their suggested displays where those are free.
   function addPreset(doc, id, opt = {}) {
@@ -7898,7 +7979,7 @@ const HFE_HMI = (() => {
     ['Protective marking', doc.marking || 'Not set'], ...((EVD() && EVD().projectRows(doc.project)) || [])];
 
   return { FORMAT, VERSION, REVIEW, DETAILS, cleanDetails, design, inputsHash, detailRows, TYPES, COLOURS, colour, newDoc, blankScreen, create, normalise, validate, example, screenOf, displayKey, current,
-    parseExpr, evaluate, names, parseActions, initState, run, hit, press, visible, text, render, measure, pixelAt, fit, menuItem, LIMITS, GLOVES, INPUTS, inputOf, contrast, STYLES, styleOf, themeOf, capOf, extend, optionBoxes, formatKey, formatOf, linkParts, links, setLink, follow, displayFor, renameScreen, removeScreen, listOf, reachable, targetsOf, assess, check, setImageLoader, animated, symbol, PRESETS, addPreset };
+    parseExpr, evaluate, names, parseActions, initState, run, hit, press, visible, text, render, measure, pixelAt, fit, menuItem, LIMITS, GLOVES, INPUTS, inputOf, contrast, STYLES, UI, styleOf, themeOf, capOf, extend, optionBoxes, formatKey, formatOf, linkParts, links, setLink, follow, displayFor, renameScreen, removeScreen, listOf, reachable, targetsOf, assess, check, setImageLoader, animated, symbol, PRESETS, addPreset };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HMI;
 
@@ -16609,7 +16690,7 @@ let toastT; function toast(m) { $('#toast').textContent = m; clearTimeout(toastT
 /* ---------------- evidence: project files and output stamps (PRJ-01, PRJ-03, VAL-02, VAL-03, VAL-07) ----------------
    core/evidence.js does the hashing, migration and comparison; this gathers the tool's state for it. Every output
    (checks CSV, population CSVs, placement map CSV, image, drawing) carries the same stamp. */
-const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '54d3eb5f732c' };
+const TOOL = { name: 'HFE Lab Workspace Visualiser', build: '8e42e2605f4d' };
 const VALIDATION = 'Not validated (posture from geometric rules, not a validated posture-prediction model; limits as stated under Checked against)';
 /* ---------------- sources and credits (VAL-01, VAL-06) ----------------
    core/sources.js is the register: how far each source was checked, validation per method, and every credit. The panels
