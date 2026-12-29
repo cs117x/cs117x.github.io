@@ -59,7 +59,8 @@ body{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px
 .mark::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--accent)}
 h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;font-weight:600;margin:0;text-wrap:balance;max-width:17ch}
 /* Tools: the HFI Guide first, then every tool as a two-up tile, most mature first and A to Z within a stage (Dylan, 2026-12-21), with a search box and stage-of-work filters (Dylan, 2026-12-17) */
-.lead{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;border:1px solid var(--edge);border-radius:8px;padding:16px 20px;background:var(--card);margin-top:24px;max-width:520px;transition:border-color .15s}
+.lead{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;border:1px solid var(--edge);border-radius:8px;padding:16px 20px;background:var(--card);transition:border-color .15s}
+.leads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:24px;max-width:760px}
 .lead .lt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .lead .ln{font-size:20px;font-weight:600}
@@ -135,7 +136,10 @@ canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* ro
   <section class="intro">
     <div class="mark">HFE Lab</div>
     <h1>A toolkit for Human Factors Engineers.</h1>
-    <a class="lead" href="/hfi/"><span class="lt"><span class="eyebrow">Start here</span><span class="ln">HFI Guide</span><span class="ld">The MOD HFI lifecycle, and why the minimum costs more</span></span><span class="go" aria-hidden="true">→</span></a>
+    <div class="leads">
+      <a class="lead" href="/hfi/"><span class="lt"><span class="eyebrow">Start here</span><span class="ln">HFI Guide</span><span class="ld">The MOD HFI lifecycle, and why the minimum costs more</span></span><span class="go" aria-hidden="true">→</span></a>
+      <a class="lead" href="/ui-components/"><span class="lt"><span class="eyebrow">Library</span><span class="ln">Operational UI</span><span class="ld">Ready-made screen parts, so every system looks and works the same</span></span><span class="go" aria-hidden="true">→</span></a>
+    </div>
     <div class="find">
       <label for="q">Find a tool</label>
       <input id="q" type="search" placeholder="SHERPA, panels, statistics…" autocomplete="off" spellcheck="false">
@@ -182,7 +186,6 @@ canvas{width:105%;margin-inline:-2.5%;height:var(--roomh);display:block}   /* ro
         <div class="cards">
           <a class="card" href="/distributed-systems/" data-stage="ifaces" data-k="DSys modelling language distributed work situation awareness teams automation autonomy authority supervision swarm sociotechnical" title="Interfaces · In development"><span class="t">Distributed Systems Modeller</span></a>
           <a class="card" href="/hmi/" data-stage="ifaces" data-k="screens displays widgets interface prototype HMI cockpit symbology canvas Figma" title="Interfaces · In development"><span class="t">Interface Studio</span></a>
-          <a class="card" href="/ui-components/" data-stage="ifaces" data-k="components interface design system operational HMI style guide goggles gloves WPF" title="Interfaces · In development"><span class="t">Operational UI</span></a>
           <a class="card" href="/panels/" data-stage="ifaces" data-k="control panels MIL-STD-1472H controls" title="Interfaces · In development"><span class="t">Panel Builder</span></a>
         </div>
       </section>
