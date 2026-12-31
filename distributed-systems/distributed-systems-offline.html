@@ -253,6 +253,8 @@ h4:first-child{margin-top:0}
 .ht input.n{width:66px;text-align:right}
 .fl button{display:flex;gap:8px;padding:5px 4px;border:0;background:none;width:100%;text-align:left;border-radius:3px;cursor:pointer;align-items:baseline;line-height:1.45}
 .fl button:hover{background:var(--field-hover)}
+.ctl td{min-width:112px;font-size:12px;line-height:1.4}.ctl td.d b{display:block}.ctl td.d.y b,.vd.y{color:var(--ok)}.ctl td.d.n{background:var(--bad-bg)}.ctl td.d.n b,.vd.n{color:var(--bad)}.ctl td.d.u b,.vd.u,.vd.split{color:var(--warn)}
+.ctl td.d button{margin-top:6px;display:block}.ctl tr.wk td{background:var(--panel)}.vd{font-weight:700}
 .fl .sev{font-weight:700;flex:none;width:48px}
 .fl .sev.r{color:var(--bad)}.fl .sev.a{color:var(--warn)}
 .rl{display:block;width:100%;text-align:left;border:0;background:none;padding:4px;border-radius:3px;cursor:pointer;line-height:1.4}
@@ -732,6 +734,7 @@ const HFE_PROJECT_UI = (() => {
       <button id="v-pic" aria-pressed="true" title="Agents, what they hold, and what passes between them">Picture</button>
       <button id="v-tab" aria-pressed="false" title="Needs, who holds what, and who may decide">Tables</button>
       <button id="v-find" aria-pressed="false" title="Findings, what one loss takes away, and utilisation">Findings</button>
+      <button id="v-ctl" aria-pressed="false" title="Whether each person keeps control of the automated work they oversee, on five dimensions">Human control</button>
       <button id="v-cmp" aria-pressed="false" title="Two designs, or two analysts' models of the same operation">Compare</button>
     </div>
     <input type="file" id="file" accept=".json,.sysml,application/json,text/plain" hidden>
@@ -771,6 +774,7 @@ const HFE_PROJECT_UI = (() => {
       </div>
       <div class="view" id="view-tab" hidden></div>
       <div class="view" id="view-find" hidden></div>
+      <div class="view" id="view-ctl" hidden></div>
       <div class="view" id="view-cmp" hidden></div>
     </section>
 
@@ -785,12 +789,12 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.dsys.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build decfee20c17d</span></footer>
+  <footer class="status"><span id="sb-file">untitled.dsys.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 8f46e3639fe4</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
-  <button data-x="docx" role="menuitem"><span>Word report (.docx)</span><small>Stamp, findings, who holds and decides what, losses, sources</small></button>
-  <button data-x="xlsx" role="menuitem"><span>Excel workbook (.xlsx)</span><small>Findings, needs, holdings, authority, losses, utilisation</small></button>
+  <button data-x="docx" role="menuitem"><span>Word report (.docx)</span><small>Stamp, Stamp, findings, who holds and decides what, losses, human control, sources</small></button>
+  <button data-x="xlsx" role="menuitem"><span>Excel workbook (.xlsx)</span><small>Findings, human control, needs, holdings, authority, losses, utilisation</small></button>
   <button data-x="csv" role="menuitem"><span>Findings (.csv)</span><small>One row a finding, with its requirement reference</small></button>
   <button data-x="sysml" role="menuitem"><span>SysML v2 (.sysml)</span><small>The library and this design, for a systems model. Opens here again</small></button>
   <button data-x="svg" role="menuitem"><span>Picture (.svg)</span><small>The configuration shown, for a report figure</small></button>
@@ -2545,7 +2549,7 @@ ${doc.marking ? `<p class="mark">${e(doc.marking)}</p>` : ''}<p class="small">${
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HTA;
 
-/* ---------------- Distributed Systems Language (DWL-01 to DWL-11) ----------------
+/* ---------------- Distributed Systems Language (DWL-01 to DWL-11, DWL-13) ----------------
    Shared by the Distributed Systems Modeller (apps/dwl/); no DOM, unit-tested in Node by tests/dwl.test.js. Uses
    core/evidence.js for the inputs hash, core/office.js for Word and Excel and core/sysml.js to read SysML v2 text back
    (inlined before this file by tools/build.py, or required in Node).
@@ -2566,6 +2570,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_HTA;
        with the names of its bottom-level tasks, widgets or controls so links can be picked and checked without the file
      work.task: { src, id, num, name, time }   the HTA task it comes from, by task id (ids are never reused in an HTA)
      informs.shown: [{ src, id }]   the widgets ('screen/widget') or panel controls that present the knowledge
+
+   The human control check's own fields are likewise kept only once set (LATE): knowledge.aboutAgent, authority.window and
+   authority.decideTime, and the relationship type `assessed`, evidence from another method on one dimension of control.
 
    How holding is worked out, for one configuration and a set of lost elements (holds):
      1. a system holds its own state; an agent that sends something nobody tells it, and that has no other source,
@@ -2591,6 +2598,16 @@ const HFE_DWL = (() => {
     vetoes: { name: 'Vetoes', hint: 'Can stop it within the time allowed.' }, overrides: { name: 'Overrides', hint: 'Can replace it afterwards.' },
     answersFor: { name: 'Answers for', hint: 'Accountable for the outcome.' }
   };
+  /* The five dimensions of the human control check (controlLinks below). `model` says what the model itself can show; `methods` are
+     ways to gather the rest, offered as suggestions and never limiting: any method can be named on an `assessed` relationship. */
+  const DIMENSIONS = {
+    choice: { name: 'Freedom of choice', asks: 'Is the person free to choose between courses of action?', model: 'They decide, consent to, veto or override the work in this configuration.', methods: ['Hierarchical task analysis', 'Cognitive work analysis'] },
+    ability: { name: 'Ability to affect the system', asks: 'Can they change what the automated agent does, now or by setting its limits beforehand?', model: 'They command it, command what it acts on, or send it something its work needs, through a working channel.', methods: ['Hierarchical task analysis', 'Cognitive work analysis', 'User trial'] },
+    time: { name: 'Time to decide and act', asks: 'Is there time to take in what is happening, decide and act?', model: 'The delay in reaching them, the time to decide and the delay in acting fit in the time available, and they are not predicted to be busy all the time.', methods: ['Workload assessment', 'User trial'] },
+    situation: { name: 'Situation understanding', asks: 'Is their picture of the situation good enough to choose on?', model: 'They hold what the automated work rests on and what it produces, as fresh and as sound as the work itself needs.', methods: ['Situation awareness measurement', 'Cognitive work analysis', 'User trial'] },
+    system: { name: 'System understanding', asks: 'Do they understand the state of the automated agent, and why it does what it does?', model: 'They hold an item of knowledge about the agent, such as its mode, rationale or limits.', methods: ['Cognitive work analysis', 'User trial', 'Training assessment'] }
+  };
+  const RESULTS = { met: 'Met', notMet: 'Not met' };
   const ROLES = { performs: 'Performs', supports: 'Supports', monitors: 'Monitors' };
   const LEVELS = { perception: 'Perception', comprehension: 'Comprehension', projection: 'Projection' };
   const BASES = { '': 'Not stated', assumed: 'Assumed', estimated: 'Estimated', measured: 'Measured' };
@@ -2602,7 +2619,7 @@ const HFE_DWL = (() => {
     team: { name: 'Team', plural: 'Teams', hint: 'A group of agents. What a team is told, or performs, applies to each member.', agent: true, fields: [] },
     system: { name: 'System', plural: 'Systems', hint: 'A thing whose state matters, such as a fleet or the airspace.', drawn: true, fields: [['number', 'Number of units', 'num', 'How many there are, for example 12 aircraft.'], ['groupSize', 'Units in a group', 'num', 'How many one group command covers.']] },
     channel: { name: 'Channel', plural: 'Channels', hint: 'What information or a command passes through: a display, voice loop or data link.', fields: [] },
-    knowledge: { name: 'Knowledge', plural: 'Knowledge', hint: 'One thing somebody needs to know.', fields: [['aboutPerson', 'About a person', 'bool', 'Personal data, such as an estimate of operator state.'], ['aboutConfig', 'Says which configuration is in force', 'bool', 'Used to check that people are told when the configuration changes.']] },
+    knowledge: { name: 'Knowledge', plural: 'Knowledge', hint: 'One thing somebody needs to know.', fields: [['aboutPerson', 'About a person', 'bool', 'Personal data, such as an estimate of operator state.'], ['aboutConfig', 'Says which configuration is in force', 'bool', 'Used to check that people are told when the configuration changes.'], ['aboutAgent', 'About an automated agent', 'el:automation', 'The agent whose mode, rationale or limits this explains. Used by the human control check.']] },
     work: { name: 'Work', plural: 'Work', hint: 'A task, function or decision.', fields: [['rate', 'Times an hour, per unit', 'num', 'How often it comes up in an hour for each unit in its span.'], ['duration', 'Seconds each time', 'num', 'Time the person is occupied.'], ['span', 'Span', SPANS, 'What one occurrence covers: each unit, a group, or the whole.'], ['basis', 'Basis of the figures', BASES, 'Where the rate and duration come from.']] },
     config: { name: 'Configuration', plural: 'Configurations', hint: 'A stable arrangement of the whole system: a level of automation or a degraded mode.', fields: [] },
     concern: { name: 'Concern', plural: 'Concerns', hint: 'A worry or conflict in someone’s own words. It takes no part in the analysis.', drawn: true, fields: [['by', 'Raised by', 'el:person,team', ''], ['about', 'About', 'el:', '']] }
@@ -2614,9 +2631,10 @@ const HFE_DWL = (() => {
     needs: { name: 'Needs', reads: 'needs', hint: 'Work needs an item of knowledge.', ends: [['work', 'Work', 'work'], ['what', 'Knowledge', 'knowledge']], fields: [['maxAge', 'Oldest acceptable, seconds', 'num', 'Leave empty if any age will do.'], ['minConfidence', 'Lowest confidence, 0 to 1', 'num', ''], ['level', 'SA level', LEVELS, 'Recorded, not tested.'], ['essential', 'Essential', 'bool', 'Off: the work can go ahead without it, but its result is marked unsupported.']] },
     yields: { name: 'Yields', reads: 'yields', hint: 'Work produces an item of knowledge.', ends: [['work', 'Work', 'work'], ['what', 'Knowledge', 'knowledge']], fields: [['confidence', 'Confidence, 0 to 1', 'num', 'Leave empty for certain.']] },
     performs: { name: 'Performs', reads: 'does', hint: 'An agent does the work, supports it or monitors it.', ends: [['agent', 'Agent', 'person,automation,team'], ['work', 'Work', 'work']], fields: [['role', 'Part played', ROLES, 'Only Performs counts towards utilisation and holding.'], ['share', 'Share of the work, 0 to 1', 'num', 'Leave empty to split it equally.']] },
-    authority: { name: 'Authority', reads: 'has authority over', hint: 'An agent decides, consents to, vetoes, overrides or answers for work.', ends: [['agent', 'Agent', 'person,automation,team'], ['work', 'Work', 'work']], fields: [['right', 'Right', RIGHTS, ''], ['share', 'Share it covers, 0 to 1', 'num', 'Two pilots can each decide for half a fleet.']] },
+    authority: { name: 'Authority', reads: 'has authority over', hint: 'An agent decides, consents to, vetoes, overrides or answers for work.', ends: [['agent', 'Agent', 'person,automation,team'], ['work', 'Work', 'work']], fields: [['right', 'Right', RIGHTS, ''], ['share', 'Share it covers, 0 to 1', 'num', 'Two pilots can each decide for half a fleet.'], ['window', 'Time available, seconds', 'num', 'From the automated agent acting, or proposing to act, to the last moment this right can still change the outcome.'], ['decideTime', 'Time to decide, seconds', 'num', 'How long the person takes to take it in and decide, at worst.']] },
     commands: { name: 'Commands', reads: 'commands', hint: 'An agent directs a system or another agent through a channel.', ends: [['from', 'From', 'person,automation,team'], ['to', 'To', 'system,person,automation,team'], ['via', 'Through', 'channel'], ['work', 'As part of', 'work']], fields: [['span', 'Span', SPANS, 'What one command covers.']] },
-    change: { name: 'Change', reads: 'gives way to', hint: 'One configuration gives way to another.', ends: [['from', 'From', 'config'], ['to', 'To', 'config'], ['by', 'Triggered by', 'person,automation,team'], ['on', 'Evidence', 'knowledge']], fields: [['corroboration', 'Corroborated by', 'el:knowledge', 'A second, independent item of evidence.'], ['threshold', 'Threshold', 'num', ''], ['dwell', 'Dwell time, seconds', 'num', 'How long it must last before the change.'], ['point', 'Transition point', 'text', 'For example: between tasks.'], ['forced', 'Forced', 'bool', 'A reversion after a failure, not a choice.']], everywhere: true }
+    change: { name: 'Change', reads: 'gives way to', hint: 'One configuration gives way to another.', ends: [['from', 'From', 'config'], ['to', 'To', 'config'], ['by', 'Triggered by', 'person,automation,team'], ['on', 'Evidence', 'knowledge']], fields: [['corroboration', 'Corroborated by', 'el:knowledge', 'A second, independent item of evidence.'], ['threshold', 'Threshold', 'num', ''], ['dwell', 'Dwell time, seconds', 'num', 'How long it must last before the change.'], ['point', 'Transition point', 'text', 'For example: between tasks.'], ['forced', 'Forced', 'bool', 'A reversion after a failure, not a choice.']], everywhere: true },
+    assessed: { name: 'Control evidence', reads: 'was assessed for control of', hint: 'What another method found about one dimension of a person’s control over automated work. It can settle what the model does not show, or show a dimension is not met. It cannot overrule the model.', ends: [['agent', 'Person', 'person'], ['work', 'Automated work', 'work']], fields: [['dimension', 'Dimension', DIMENSIONS, ''], ['result', 'Result', RESULTS, ''], ['method', 'Method', 'text', 'For example a workload assessment, a user trial or cognitive work analysis. Put the reference in Notes.']] }
   };
   const REL_ORDER = Object.keys(RELS);
   const CHECKS = {
@@ -2637,7 +2655,11 @@ const HFE_DWL = (() => {
     'Sarter, N. B. and Woods, D. D. (1995). How in the world did we ever get into that mode? Mode error and awareness in supervisory control. Human Factors, 37(1), 5-19.',
     'Cummings, M. L. and Mitchell, P. J. (2008). Predicting controller capacity in supervisory control of multiple UAVs. IEEE Transactions on Systems, Man, and Cybernetics A, 38(2), 451-460.',
     'Hripcsak, G. and Rothschild, A. S. (2005). Agreement, the F-measure, and reliability in information retrieval. JAMIA, 12(3), 296-298.',
+    'NATO Science and Technology Organization (2025). Human systems integration for meaningful human control over AI-based systems. STO-TR-HFM-330.',
+    'Boardman, M. and McNeish, D. (2024). Context appropriate human involvement across the AI system lifecycle. STO-MP-HFM-377, paper 14.',
+    'Cavalcante Siebert, L. et al. (2023). Meaningful human control: actionable properties for AI system development. AI and Ethics, 3, 241-255.',
     'Object Management Group (2025). OMG Systems Modeling Language (SysML), version 2.0.'];
+  const CONTROL_NOTE = 'Rated against five dimensions of human control taken from NATO STO-TR-HFM-330 (2025). The dimensions are the report’s; the tests that turn a model into a rating are this tool’s own, and are not the report’s methods. Control is a matter of degree, so a rating of met says only that the model, or the evidence cited, meets this test. Not shown is not a pass. How much control the work calls for depends on its consequences, which is for the analyst to argue.';
   const METHOD = 'Distributed Systems Language, draft 0.2. The analyst states who does and decides what, what each work item needs to know, and what each channel conveys. The tool works out who holds each item, its worst-case age and whether it rests on unmet needs, in each configuration and with any element lost.';
   const VALIDATION = 'Prediction, not validated. A draft method: use it beside an established one, not as the only evidence for a requirement.';
 
@@ -2650,6 +2672,8 @@ const HFE_DWL = (() => {
     return { format: FORMAT, version: VERSION, title: title || 'Untitled model', system: '', analyst: '', date: today(), marking: '', scope: '',
       review: { status: 'Draft', reviewer: '' }, settings: { utilLimit: 70 }, designs: [emptyDesign('d1', 'Design 1')], lastId: { n: 0, r: 0, d: 1 } };
   }
+  const LATE = new Set(['aboutAgent', 'window', 'decideTime']);   // written only once set, so files made before they existed keep their inputs hash
+  const setField = (o, k, v, t) => { v = field(v, t); if (!LATE.has(k) || (v !== '' && v != null)) o[k] = v; };
   const isVocab = t => t && typeof t === 'object';
   function field(v, t) {
     if (t === 'num') return numOr(v);
@@ -2660,16 +2684,16 @@ const HFE_DWL = (() => {
   function normElement(e, id) {
     const kind = KINDS[e.kind] ? e.kind : 'person', o = { id: str(e.id || id), kind, name: str(e.name), notes: str(e.notes) };
     if (KINDS[kind].drawn) { o.x = numOr(e.x) || 0; o.y = numOr(e.y) || 0; }
-    for (const [k, , t] of KINDS[kind].fields) o[k] = field(e[k], t);
+    for (const [k, , t] of KINDS[kind].fields) setField(o, k, e[k], t);
     if (kind === 'work' && e.task && e.task.id) { o.task = {}; for (const k of ['src', 'id', 'num', 'name', 'time']) o.task[k] = str(e.task[k]); }
     return o;
   }
-  const DEFAULTS = { performs: { role: 'performs' }, authority: { right: 'decides' }, needs: { essential: true }, commands: { span: 'each' } };
+  const DEFAULTS = { performs: { role: 'performs' }, authority: { right: 'decides' }, needs: { essential: true }, commands: { span: 'each' }, assessed: { dimension: 'time', result: 'met' } };
   function normRel(r, id) {
     const type = RELS[r.type] ? r.type : null; if (!type) return null;
     const o = { id: str(r.id || id), type }, d = DEFAULTS[type] || {};
     for (const [k] of RELS[type].ends) o[k] = str(r[k]);
-    for (const [k, , t] of RELS[type].fields) o[k] = field(r[k] === undefined || (isVocab(t) && !r[k]) ? d[k] : r[k], t);
+    for (const [k, , t] of RELS[type].fields) setField(o, k, r[k] === undefined || (isVocab(t) && !r[k]) ? d[k] : r[k], t);
     o.within = RELS[type].everywhere ? [] : (Array.isArray(r.within) ? r.within.map(str) : r.within ? [str(r.within)] : []);
     o.req = str(r.req); o.basis = BASES[r.basis] ? r.basis : ''; o.notes = str(r.notes);
     if (type === 'informs' && Array.isArray(r.shown)) { const l = r.shown.filter(x => x && x.src && x.id).map(x => ({ src: str(x.src), id: str(x.id) })); if (l.length) o.shown = l; }
@@ -2717,7 +2741,7 @@ const HFE_DWL = (() => {
       if (r.within.length === 1 && r.within[0] === id) return false;   // it held only in the configuration being deleted
       r.within = r.within.filter(c => c !== id); if (r.corroboration === id) r.corroboration = ''; return true;
     });
-    for (const e of m.elements) for (const k of ['team', 'by', 'about']) if (e[k] === id) e[k] = '';
+    for (const e of m.elements) { for (const k of ['team', 'by', 'about']) if (e[k] === id) e[k] = ''; if (e.aboutAgent === id) delete e.aboutAgent; }
     for (const k of Object.keys(m.bends)) if (k.split('>').includes(id)) delete m.bends[k];
   }
   function duplicateDesign(doc, id, name) {
@@ -2733,6 +2757,7 @@ const HFE_DWL = (() => {
       case 'performs': return `${n('agent')} ${P ? P.toLowerCase() : 'performs'} ${n('work')}`;
       case 'authority': return `${n('agent')} ${r.right === 'answersFor' ? 'answers for' : r.right} ${r.right === 'consents' ? 'to ' : ''}${n('work')}`;
       case 'commands': return `${n('from')} commands ${n('to')} by ${r.span || 'each'}, through ${n('via')}`;
+      case 'assessed': return `${n('agent')}, ${n('work')}: ${DIMENSIONS[r.dimension].name.toLowerCase()} ${RESULTS[r.result].toLowerCase()}${r.method ? `, by ${r.method}` : ''}`;
       default: return `${n('from')} gives way to ${n('to')}`;
     }
   }
@@ -2948,6 +2973,100 @@ const HFE_DWL = (() => {
     return out.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'r' ? -1 : 1));
   }
 
+  /* ---------------- human control: does each person keep control of the automated work they oversee? ----------------
+     A control link is a person, an automated agent and one piece of work the agent performs, in one configuration: the person
+     has a right over the work, supports or monitors it, does and decides a later piece of work that cannot go ahead without its product (a
+     gate, such as approving a plan; only where the agent commands nothing itself), or has evidence recorded. Each of the five
+     dimensions is rated y (met), n (not met) or u (not shown: the model does not say), with the reason. They are never
+     averaged: one that is not met means control is lost, and control is supported only when all five are met.
+     Evidence from another method (an `assessed` relationship) settles what is not shown, and can show a dimension is not met;
+     it never turns the model's n into y, because then the model is wrong and should be changed. A state that looks like
+     control here is still a claim about a design: whether people take it up is for a trial. */
+  const RATE = { y: 'Met', n: 'Not met', u: 'Not shown' }, VERDICT = { y: 'Supported', n: 'Lost', u: 'Not shown', split: 'Split' };
+  const verdict = dims => { const r = dims.map(d => d.r); return r.includes('n') ? 'n' : r.includes('u') ? 'u' : 'y'; };
+  function controlLinks(m, cfg, lost = [], opt = {}) {
+    const F = new Set(lost.flatMap(x => members(m, x)).concat(lost)), up = x => !F.has(x), N = id => nm(m, id), kind = id => (el(m, id) || {}).kind;
+    const H = holds(m, cfg, lost), U = utilisation(m, cfg), lim = opt.utilLimit || 70, P = rels(m, 'performs', cfg).filter(p => up(p.agent)), A = rels(m, 'authority', cfg).filter(a => up(a.agent)), E = rels(m, 'assessed', cfg);
+    const needs = rels(m, 'needs', cfg), yl = rels(m, 'yields', cfg), inf = c => rels(m, 'informs', c), cmd = c => rels(m, 'commands', c), names = l => [...new Set(l)].map(N).join(', '), out = [];
+    // ways a person can change what the agent does: { delay, text }; what is about the person themself, such as physiology, is not a means of control
+    const routes = (p, a, w, c, alive) => [
+      ...cmd(c).filter(r => r.from === p && members(m, r.to).includes(a) && alive(r.via)).map(r => ({ delay: 0, text: `commands ${N(a)} through ${N(r.via)}` })),
+      ...cmd(c).filter(r => r.from === p && alive(r.via) && cmd(c).some(q => q.from === a && q.work === w && q.to === r.to)).map(r => ({ delay: 0, text: `commands ${N(r.to)} directly, through ${N(r.via)}` })),
+      ...inf(c).filter(r => r.from === p && r.to === a && alive(r.via) && (el(m, r.what) || {}).aboutPerson !== true && rels(m, 'needs', c).some(n => n.work === w && n.what === r.what) && (c !== cfg || H.has(p + '|' + r.what) || origins(m).has(p + '|' + r.what))).map(r => ({ delay: r.delay || 0, text: `sets ${N(r.what)}, which the work needs, through ${N(r.via)}` }))].sort((x, y) => x.delay - y.delay);
+    for (const [a, w] of new Map(P.filter(p => p.role === 'performs' && kind(p.agent) === 'automation' && up(p.work)).map(p => [p.agent + '|' + p.work, [p.agent, p.work]])).values()) {
+      const made = new Set(yl.filter(y => y.work === w).map(y => y.what)), direct = cmd(cfg).some(q => q.from === a && q.work === w);
+      const gate = p => direct ? [] : A.filter(x => x.agent === p && x.right !== 'answersFor' && x.work !== w && up(x.work) && P.some(q => q.agent === p && q.work === x.work && q.role === 'performs') && needs.some(n => n.work === x.work && n.essential && made.has(n.what)));
+      const who = [...new Set([...A.filter(x => !direct && x.right !== 'answersFor' && gate(x.agent).includes(x)).map(x => x.agent), ...A.filter(x => x.work === w).map(x => x.agent), ...P.filter(x => x.work === w && x.role !== 'performs').map(x => x.agent), ...E.filter(x => x.work === w && up(x.agent)).map(x => x.agent)])].filter(p => kind(p) === 'person');
+      for (const p of who) {
+        const R = A.filter(x => x.agent === p && x.work === w), gt = gate(p), can = [...R.filter(x => x.right !== 'answersFor'), ...gt], D = {}, set = (k, r, text) => { D[k] = { k, r, text, by: 'model' }; };
+        // 1 choice
+        const says = l => [...new Set(l.map(x => `${x.right === 'consents' ? 'consents to' : x.right} ${x.work === w ? 'it' : `${N(x.work)}, which its product must pass`}`))];
+        if (can.length) set('choice', 'y', `${N(p)} ${says(can).join(' and ')}.`);
+        else set('choice', 'n', `${N(p)} ${R.length ? 'answers for it' : 'supports or monitors it'}, but cannot decide, consent to, veto or override it.`);
+        // 2 ability
+        const ways = (c, alive) => [...(c === cfg ? gt : []).filter(x => cmd(c).some(r => r.from === p && r.work === x.work && alive(r.via)) || rels(m, 'yields', c).some(y => y.work === x.work)).map(x => ({ delay: 0, text: `acts on what it produces, in ${N(x.work)}` })), ...routes(p, a, w, c, alive)], go = ways(cfg, up);
+        if (go.length) set('ability', 'y', `${N(p)} ${[...new Set(go.map(x => x.text))].join('; ')}.`);
+        else if (lost.length && ways(cfg, () => true).length) set('ability', 'n', 'Their only way to change it goes with what is lost.');
+        else if (configs(m).some(c => c !== cfg && ways(c, () => true).length)) set('ability', 'n', 'They can change it in another configuration, but not in this one.');
+        else set('ability', 'u', `The model gives no command or input from ${N(p)} to ${N(a)}.`);
+        // 4 situation, worked out before time, which needs the age of what they are shown
+        const Y = yl.filter(y => y.work === w && !(el(m, y.what) || {}).aboutAgent).map(y => ({ what: y.what, essential: true })), Q = [...needs.filter(n => n.work === w), ...Y].filter(n => n.what);
+        const st = Q.map(n => [n, failsNeed(n, H.get(p + '|' + n.what))]), of = (ess, ...k) => st.filter(([n, f]) => (ess ? n.essential : true) && k.includes(f)).map(([n]) => n.what);
+        const no = of(true, 'none'), old = of(false, 'old'), bad = of(false, 'uncertain', 'unsupported'), opt1 = st.filter(([n, f]) => !n.essential && f === 'none').map(([n]) => n.what);
+        if (!Q.length) set('situation', 'u', 'The model does not say what the work needs or produces.');
+        else if (no.length || old.length || bad.length) set('situation', 'n', [no.length && `does not hold ${names(no)}`, old.length && `has ${names(old)} too late`, bad.length && `has ${names(bad)} in doubt`].filter(Boolean).map((t, i) => i ? t : `${N(p)} ${t}`).join('; ') + '.');
+        else set('situation', 'y', `${N(p)} holds ${names(Q.filter(n => !opt1.includes(n.what)).map(n => n.what))}${opt1.length ? `, though not ${names(opt1)}, which is not essential` : ''}.`);
+        // 3 time: from the agent acting to the person's change reaching it
+        const u = U[p], busy = u > 100 ? `They are predicted to be busy ${Math.round(u)}% of the time.` : u > lim ? ` They are predicted to be busy ${Math.round(u)}% of the time, above the limit of ${lim}%.` : '';
+        const T = can.filter(x => x.window != null && x.decideTime != null), made1 = yl.filter(y => y.work === w), lateBy = made1.map(y => H.get(p + '|' + y.what)), see = Math.max(0, ...lateBy.map(h => h ? h.age : 0)), act = go.length ? go[0].delay : 0;
+        if (u > 100) set('time', 'n', busy);
+        else if (!can.length || !T.length) set('time', 'u', 'The time available and the time to decide are not both given.');
+        else if (!made1.length) set('time', 'u', 'It cannot be worked out: the model does not say what the work produces, so nothing tells them when to act.');
+        else if (lateBy.some(h => !h)) set('time', 'u', 'It cannot be worked out: they are not shown what the work produces.');
+        else {
+          const best = T.map(x => [see + x.decideTime + act, x.window]).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0], sum = `${secs(best[0])} is needed (${secs(see) || '0 s'} to reach them, ${secs(best[0] - see - act)} to decide, ${secs(act)} to act) and ${secs(best[1])} is available.`;
+          set('time', best[0] <= best[1] ? 'y' : 'n', sum + busy);
+        }
+        // 5 system
+        const K5 = ofKind(m, 'knowledge').filter(k => k.aboutAgent === a), have = K5.filter(k => { const h = H.get(p + '|' + k.id); return h && !h.un; });
+        if (have.length) set('system', 'y', `${N(p)} holds ${have.map(k => k.name).join(', ')}.`);
+        else if (K5.length) set('system', 'n', `${N(p)} does not hold ${K5.map(k => k.name).join(', ')}${K5.some(k => H.has(p + '|' + k.id)) ? ' on sound grounds' : ''}.`);
+        else set('system', 'u', `No knowledge in the model is about ${N(a)}: its mode, rationale or limits.`);
+        // evidence from other methods
+        for (const k of Object.keys(DIMENSIONS)) {
+          const all = E.filter(x => x.agent === p && x.work === w && x.dimension === k), ev = all.filter(x => x.method.trim()), d = D[k]; if (all.length) d.evidence = all.map(x => x.id); if (!ev.length) continue;   // not used until its method is named
+          const said = l => [...new Set(l.map(x => x.method))].join(', '), neg = ev.filter(x => x.result === 'notMet'), pos = ev.filter(x => x.result === 'met');
+          if (d.r === 'n') { if (pos.length) d.text += ` ${said(pos)} found it met, so either the model or the evidence is wrong.`; if (neg.length) d.text += ` Also found by ${said(neg)}.`; }
+          else if (neg.length) D[k] = { ...d, r: 'n', by: 'evidence', text: `Found not met by ${said(neg)}.${pos.length ? ` ${said(pos)} found it met.` : ''}${d.r === 'y' ? ` From the model alone it would be met: ${d.text}` : ''}` };
+          else if (d.r === 'u') D[k] = { ...d, r: 'y', by: 'evidence', text: `Found met by ${said(pos)}. The model itself does not show it.` };
+          else d.text += ` Supported by ${said(pos)}.`;
+        }
+        const dims = Object.keys(DIMENSIONS).map(k => D[k]); out.push({ cfg, person: p, agent: a, work: w, dims, verdict: verdict(dims) });
+      }
+      if (!who.length) out.push({ cfg, person: null, agent: a, work: w, dims: [], verdict: 'n' });
+    }
+    return out;
+  }
+  /* One line for each piece of automated work: control is a property of the whole arrangement, not of one operator. `split` means
+     no one person has all five dimensions but between them they do, so control rests on their coordination, which is not tested. */
+  function control(m, opt = {}) {
+    return (opt.cfg !== undefined ? [opt.cfg] : configs(m)).flatMap(cfg => {
+      const L = controlLinks(m, cfg, opt.lost || [], opt), by = new Map(); for (const l of L) { const q = l.agent + '|' + l.work; if (!by.has(q)) by.set(q, []); by.get(q).push(l); }
+      return [...by.values()].map(ls => {
+        const v = ls.map(l => l.verdict), real = ls.filter(l => l.person), met = Object.keys(DIMENSIONS).every(k => real.some(l => l.dims.some(d => d.k === k && d.r === 'y')));
+        return { cfg, agent: ls[0].agent, work: ls[0].work, links: real, verdict: v.includes('y') ? 'y' : v.includes('u') ? 'u' : met ? 'split' : 'n' };
+      });
+    });
+  }
+  function controlText(m, c) {
+    if (!c.links.length) return `No person is linked to ${nm(m, c.work)}, which ${nm(m, c.agent)} does.`;
+    const best = l => l.map(x => nm(m, x.person)).join(', ');
+    if (c.verdict === 'y') return `Held by ${best(c.links.filter(l => l.verdict === 'y'))}.`;
+    if (c.verdict === 'u') return `Nothing shows that ${best(c.links.filter(l => l.verdict === 'u'))} lacks control, and not every dimension is shown.`;
+    if (c.verdict === 'split') return `No one person has all five dimensions, but ${best(c.links)} have them between them. Control rests on their coordination, which is not tested.`;
+    return `No linked person has all five dimensions: ${best(c.links)}.`;
+  }
+
   /* ---------------- problems: is the model well formed? ---------------- */
   function validate(doc, m) {
     const P = [], add = (sev, msg, o = {}) => P.push({ sev, msg, ...o }), used = new Set(), names = new Map(), N = id => nm(m, id);
@@ -2959,7 +3078,7 @@ const HFE_DWL = (() => {
       if (r.type === 'informs' && r.delay == null) add('info', `${sentence(m, r)}: no delay is given, so it is taken as none.`, { rel: r.id });
     }
     const dup = new Set(); for (const r of m.rels) { const k = [r.type, ...refKeys(r).map(x => r[x]), r.right, r.role, r.within.join()].join('|'); if (dup.has(k)) add('warning', `Stated twice: ${sentence(m, r)}.`, { rel: r.id }); dup.add(k); }
-    for (const e of m.elements) { if (e.team) used.add(e.team); if (e.by) used.add(e.by); if (e.about) used.add(e.about); }
+    for (const e of m.elements) { if (e.team) used.add(e.team); if (e.by) used.add(e.by); if (e.about) used.add(e.about); if (e.aboutAgent) used.add(e.aboutAgent); }
     for (const e of m.elements) {
       const K = KINDS[e.kind];
       if (!e.name.trim()) add('error', `A ${K.name.toLowerCase()} has no name.`, { el: e.id });
@@ -2985,6 +3104,13 @@ const HFE_DWL = (() => {
       if (extra.length) add('info', `${N(a.id)} is told ${extra.map(N).join(', ')}, and no work of theirs needs it. A need or a piece of work may be missing.`, { el: a.id });
     }
     const O = origins(m); for (const q of O) { const [a, k] = q.split('|'), e = el(m, a); if (e && e.kind !== 'system') add('info', `${N(a)} is taken as the origin of ${N(k)}: nobody tells them it and it has no other source.`, { el: a }); }
+    for (const r of m.rels) {
+      if (r.type === 'assessed') {
+        if (!r.method) add('warning', `${sentence(m, r)}: not used until its method is named. Give the reference in Notes.`, { rel: r.id });
+        if (!rels(m, 'performs').some(p => p.work === r.work && p.role === 'performs' && (el(m, p.agent) || {}).kind === 'automation')) add('warning', `${N(r.work)} is not done by an automated agent, so evidence of control over it is not used.`, { rel: r.id });
+      }
+      if (r.type === 'authority' && (r.window == null) !== (r.decideTime == null)) add('info', `${sentence(m, r)}: the ${r.window == null ? 'time available' : 'time to decide'} is not given, so the human control check cannot test the time.`, { rel: r.id });
+    }
     const un = rels(m, 'needs').filter(r => !r.req).length, all = rels(m, 'needs').length;
     if (un) add('info', `${un} of ${all} needs have no requirement reference, so findings about them cannot be traced to one.`);
     const o = { error: 0, warning: 1, info: 2 }; return P.sort((a, b) => o[a.sev] - o[b.sev]);
@@ -2998,7 +3124,7 @@ const HFE_DWL = (() => {
   function keyer(m, by) { return by === 'name' ? id => { const e = el(m, id); return e ? e.kind + ':' + norm(e.name) : '?'; } : id => id; }
   function compare(a, b, by = 'id', opt = {}) {
     const KA = keyer(a, by), KB = keyer(b, by);
-    const relKey = (m, K, r) => [r.type, ...refKeys(r).map(k => K(r[k])), r.type === 'authority' ? r.right : r.type === 'performs' ? r.role : '', r.within.map(K).sort().join('+')].join('|');
+    const relKey = (m, K, r) => [r.type, ...refKeys(r).map(k => K(r[k])), r.type === 'authority' ? r.right : r.type === 'performs' ? r.role : r.type === 'assessed' ? r.dimension + r.result : '', r.within.map(K).sort().join('+')].join('|');
     const set = (list, key, text) => { const M = new Map(); for (const x of list) M.set(key(x), text(x)); return M; };
     // a finding's key holds ids; swap each for its comparison key
     const fk = (m, K) => f => [f.check, f.cfg ? K(f.cfg) : '', f.sev, ...f.els.map(K), ...(f.check === 'evidence' ? [f.text.includes('alone') ? 'alone' : ''] : [])].join('|');
@@ -3027,6 +3153,8 @@ const HFE_DWL = (() => {
     enum def Role { enum performs; enum supports; enum monitors; }
     enum def Right { enum decides; enum consents; enum vetoes; enum overrides; enum answersFor; }
     enum def Level { enum perception; enum comprehension; enum projection; }
+    enum def Dimension { enum choice; enum ability; enum time; enum situation; enum system; }
+    enum def Result { enum met; enum notMet; }
     enum def Basis { enum assumed; enum estimated; enum measured; }
     metadata def Placed { attribute id : String; attribute x : Real; attribute y : Real; }
     metadata def Linked { attribute format : String; attribute title : String; attribute hash : String; attribute id : String; attribute label : String; attribute area : String; }
@@ -3037,7 +3165,7 @@ const HFE_DWL = (() => {
     part def Team :> Agent;
     part def System { attribute number : Integer; attribute groupSize : Integer; }
     part def Channel;
-    item def Knowledge { attribute aboutPerson : Boolean; attribute aboutConfig : Boolean; }
+    item def Knowledge { attribute aboutPerson : Boolean; attribute aboutConfig : Boolean; ref part aboutAgent : Automation [0..1]; }
     item def Concern { attribute raisedBy : String; attribute regarding : String; }
     action def Work { attribute rate : Real; attribute duration : Real; attribute span : Span; attribute basis : Basis; }
     state def Configuration;
@@ -3059,7 +3187,7 @@ const HFE_DWL = (() => {
     }
     connection def Yields :> Relation { end action work : Work; end item what : Knowledge; attribute confidence : Real; }
     connection def Performs :> Relation { end part agent : Agent; end action work : Work; attribute role : Role; attribute share : Real; }
-    connection def Authority :> Relation { end part agent : Agent; end action work : Work; attribute right : Right; attribute share : Real; }
+    connection def Authority :> Relation { end part agent : Agent; end action work : Work; attribute right : Right; attribute share : Real; attribute window : Real; attribute decideTime : Real; }
     connection def Commands :> Relation {
         end part sender : Agent; end part receiver; end part medium : Channel; end action work : Work;
         attribute span : Span;
@@ -3070,12 +3198,13 @@ const HFE_DWL = (() => {
         ref item corroboration : Knowledge [0..1];
         attribute threshold : Real; attribute dwell : Real; attribute point : String; attribute forced : Boolean;
     }
+    connection def Assessed :> Relation { end part agent : Person; end action work : Work; attribute dimension : Dimension; attribute result : Result; attribute method : String; }
 }
 `;
   const SY_KIND = { person: ['part', 'Person'], automation: ['part', 'Automation'], team: ['part', 'Team'], system: ['part', 'System'], channel: ['part', 'Channel'], knowledge: ['item', 'Knowledge'], work: ['perform action', 'Work'], config: ['exhibit state', 'Configuration'], concern: ['item', 'Concern'] };
-  const SY_REL = Object.fromEntries(REL_ORDER.map(t => [t, RELS[t].name]));
+  const SY_REL = Object.fromEntries(REL_ORDER.map(t => [t, t === 'assessed' ? 'Assessed' : RELS[t].name]));
   const q1 = s => "'" + str(s).replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'", q2 = s => '"' + str(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ') + '"';
-  const ENUM_NAME = new Map([[SPANS, 'Span'], [ROLES, 'Role'], [RIGHTS, 'Right'], [LEVELS, 'Level'], [BASES, 'Basis']]);
+  const ENUM_NAME = new Map([[SPANS, 'Span'], [ROLES, 'Role'], [RIGHTS, 'Right'], [LEVELS, 'Level'], [BASES, 'Basis'], [DIMENSIONS, 'Dimension'], [RESULTS, 'Result']]);
   function toSysml(doc, m) {
     // names must be unique among siblings: a clash, or an empty name, gets the id added
     const seen = new Set(), name = {}; for (const e of m.elements) { let n = e.name.trim() || e.id; if (seen.has(n)) n += ` (${e.id})`; seen.add(n); name[e.id] = n; }
@@ -3088,7 +3217,8 @@ const HFE_DWL = (() => {
       for (const [k, , t] of KINDS[e.kind].fields) {
         if (k === 'team') continue;
         if (e.kind === 'concern') { if (e[k]) b.push(`attribute :>> ${k === 'by' ? 'raisedBy' : 'regarding'} = ${q2(nm(m, e[k]))};`); continue; }
-        if (e[k] !== '' && e[k] != null && e[k] !== false) b.push(`attribute :>> ${k} = ${val(e[k], t)};`);
+        if (e[k] && /^el:/.test(t)) b.push(`ref part :>> ${k} = ${ref(e[k])};`);
+        else if (e[k] !== '' && e[k] != null && e[k] !== false) b.push(`attribute :>> ${k} = ${val(e[k], t)};`);
       }
       if (e.task) b.push(linked(e.task.src, e.task.id));
       if (e.notes) b.unshift(`doc /* ${e.notes.replace(/\*\//g, '* /')} */`);
@@ -3142,7 +3272,7 @@ const HFE_DWL = (() => {
       const P = e.meta.find(x => x.typeRef && x.typeRef.qn === 'DSys::Placed'), f = P ? P.fields : {}, num = v => typeof v === 'string' ? +v.replace(/\s/g, '') : v;
       let k = str(f.id); if (!/^n\d+$/.test(k) || taken.has(k)) k = 'n' + (1000 + i); taken.add(k); id.set(e, k);
       const kind = kindOf[T(e)], v = vals(e), o = { id: k, kind, name: e.name, notes: e.doc ? e.doc.trim() : '', x: f.x != null ? num(f.x) : 60 + (i % 4) * 280, y: f.y != null ? num(f.y) : 60 + Math.floor(i / 4) * 240 };
-      for (const [key, , t] of KINDS[kind].fields) if (kind === 'concern') o[key] = get(v[key === 'by' ? 'raisedBy' : 'regarding'], 'text'); else if (key !== 'team') o[key] = get(v[key], t);
+      for (const [key, , t] of KINDS[kind].fields) if (kind === 'concern') o[key] = get(v[key === 'by' ? 'raisedBy' : 'regarding'], 'text'); else if (key === 'aboutAgent') { if (v[key]) o[key] = { el: e, text: v[key].text }; } else if (key !== 'team') o[key] = get(v[key], t);
       if (e.owner && kindOf[T(e.owner)] === 'team') o.team = e.owner;   // set to its id below
       if (kind === 'work') { const [l] = links(e); if (l) o.task = { src: l.src, id: l.id, ...splitTask(l.label), time: '' }; }
       m.elements.push(o);
@@ -3152,6 +3282,7 @@ const HFE_DWL = (() => {
       if (e.kind === 'concern') for (const k of ['by', 'about']) if (e[k]) { const h = es.find(x => x.name === e[k]); e[k] = h ? id.get(h) : ''; }
     }
     const find = (e, txt) => { const want = txt.trim(), n = x => (kindOf[T(x.owner || {})] === 'team' ? q1(x.owner.name) + '.' : '') + q1(x.name); const hit = es.find(x => n(x) === want || (kindOf[T(x.owner || {})] === 'team' ? x.owner.name + '.' : '') + x.name === want); return hit ? id.get(hit) : ''; };
+    for (const e of m.elements) if (e.aboutAgent) e.aboutAgent = find(e.aboutAgent.el, e.aboutAgent.text);
     const split = s => { const out = []; let cur = '', q = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === '\\' && q) { cur += c + s[++i]; continue; } if (c === "'") q = !q; if (c === ',' && !q) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; };
     const rtaken = new Set();
     rs.forEach((e, i) => {
@@ -3219,6 +3350,13 @@ const HFE_DWL = (() => {
     return rows;
   }
   function findingTable(m, opt) { return [['Rating', 'Check', 'Configuration', 'Finding', 'Requirement', 'Concept'], ...findings(m, opt).map(f => [SEV[f.sev], CHECKS[f.check].name, f.cfg ? nm(m, f.cfg) : 'All', f.text, f.req || 'None given', CHECKS[f.check].concept])]; }
+  function controlTable(m, opt = {}) {
+    return [['Configuration', 'Automated work', 'Done by', 'Person', 'Control', ...Object.values(DIMENSIONS).map(d => d.name)], ...control(m, opt).flatMap(c => {
+      const h = [cfgName(m, c.cfg), nm(m, c.work), nm(m, c.agent)];
+      return [[...h, 'Overall', VERDICT[c.verdict], controlText(m, c), '', '', '', ''], ...c.links.map(l => [...h, nm(m, l.person), VERDICT[l.verdict], ...l.dims.map(d => `${RATE[d.r]}. ${d.text}`)])];
+    })];
+  }
+  const dimensionTable = () => [['Dimension', 'Question', 'What the model can show', 'Ways to gather the rest'], ...Object.values(DIMENSIONS).map(d => [d.name, d.asks, d.model, d.methods.join(', ')])];
   function lossTable(m) { return [['Configuration', 'Element lost', 'Needs lost', 'What goes'], ...configs(m).flatMap(c => losses(m, c).map(l => [cfgName(m, c), l.name, String(l.gaps.length), l.gaps.map(g => `${nm(m, g.agent)}: ${nm(m, g.what)} for ${nm(m, g.work)}`).join('; ')]))]; }
   function utilTable(m) { return [['Person', ...configs(m).map(c => cfgName(m, c))], ...ofKind(m, 'person').map(p => [p.name, ...configs(m).map(c => { const u = utilisation(m, c)[p.id]; return u == null ? 'No timed work' : Math.round(u) + '%'; })])]; }
   const checkTable = () => [['Check', 'Question', 'Concept', 'Source'], ...Object.values(CHECKS).map(c => [c.name, c.asks, c.concept, c.source])];
@@ -3232,13 +3370,15 @@ const HFE_DWL = (() => {
     for (const c of C) { const g = gaps(m, c), l = losses(m, c)[0]; L.push(`${cfgName(m, c)}: ${g.length ? `${g.length} knowledge need${g.length > 1 ? 's are' : ' is'} not met with nothing lost` : 'every stated need is met with nothing lost'}.${l ? ` The most is lost with ${l.name}: ${l.gaps.length} more.` : ''}`); }
     return L;
   }
+  const hasAuto = m => rels(m, 'performs').some(p => p.role === 'performs' && (el(m, p.agent) || {}).kind === 'automation');
   const csvOf = rows => '\ufeff' + rows.map(r => r.map(v => { v = str(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n') + '\r\n';
   const csv = (doc, id) => csvOf(findingTable(design(doc, id), doc.settings));
   const sheet = s => s.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
   function xlsx(doc, info = {}) {
-    const m = design(doc, info.design), FT = findingTable(m, doc.settings), cn = ofKind(m, 'person', 'automation').map(() => 16);
+    const m = design(doc, info.design), FT = findingTable(m, doc.settings), CT = controlTable(m, doc.settings), cn = ofKind(m, 'person', 'automation').map(() => 16);
     return OF.workbook({ marking: doc.marking, footer: stampLine(doc, info), sheets: [
       { name: 'Findings', data: FT, widths: [9, 22, 24, 90, 18, 34], highlight: ri => FT[ri][0] === 'Red' },
+      ...(hasAuto(m) ? [{ name: 'Human control', data: CT, widths: [24, 24, 20, 18, 12, 44, 44, 44, 44, 44], highlight: ri => CT[ri][4] === 'Lost' }] : []),
       { name: 'Needs', data: needsTable(m), widths: [28, 28, 14, 12, 16, 10, 28, 18, 12, 30] },
       ...configs(m).map((c, i) => ({ name: sheet(`Holds ${i + 1} ${c ? nm(m, c) : ''}`.trim()), data: holdTable(m, c), widths: [28, ...cn] })),
       ...configs(m).map((c, i) => ({ name: sheet(`Authority ${i + 1} ${c ? nm(m, c) : ''}`.trim()), data: authorityTable(m, c), widths: [28, ...cn] })),
@@ -3257,8 +3397,13 @@ const HFE_DWL = (() => {
     cs.forEach((c, i) => { S.push({ h: `5.${i + 1} Who holds what: ${cfgName(m, c)}`, ps: ['Times are the worst-case age on receipt. Own is worked out by the agent.'], t: holdTable(m, c) }); S.push({ h: `5.${i + 1} Who may decide: ${cfgName(m, c)}`, ps: [], t: authorityTable(m, c) }); });
     S.push({ h: '6 What one loss takes away', ps: [], t: lossTable(m), w: [2600, 2600, 1100, 8800] });
     S.push({ h: '7 Predicted utilisation', ps: ['Rate × duration × units covered. Vigilance, communication and interruption are not counted.'], t: utilTable(m) });
-    const o = doc.designs.filter(d => d.id !== m.id);
-    o.forEach((d, i) => { const C = compare(m, d, 'id', doc.settings); S.push({ h: `8.${i + 1} Compared with ${d.name}`, ps: [`${C.findings.onlyA.length} findings are in ${m.name} only, ${C.findings.onlyB.length} in ${d.name} only, and ${C.findings.both} in both.`], t: [['Finding', 'In'], ...C.findings.onlyA.map(x => [x, m.name]), ...C.findings.onlyB.map(x => [x, d.name])], w: [12100, 3000] }); });
+    if (hasAuto(m)) {
+      const co = control(m, doc.settings), n = v => co.filter(c => c.verdict === v).length;
+      S.push({ h: '8 Human control of automated work', ps: [CONTROL_NOTE, `Of ${co.length} piece${co.length === 1 ? '' : 's'} of automated work, counted in each configuration, control is supported in ${n('y')}, not shown in ${n('u')}, split between people in ${n('split')} and lost in ${n('n')}.`], t: controlTable(m, doc.settings), w: [1500, 1500, 1300, 1200, 1000, 1720, 1720, 1720, 1720, 1720] });
+      S.push({ h: 'How each dimension is tested', ps: [], t: dimensionTable(), w: [2400, 4200, 5000, 3500] });
+    }
+    const o = doc.designs.filter(d => d.id !== m.id), nc = hasAuto(m) ? 9 : 8;
+    o.forEach((d, i) => { const C = compare(m, d, 'id', doc.settings); S.push({ h: `${nc}.${i + 1} Compared with ${d.name}`, ps: [`${C.findings.onlyA.length} findings are in ${m.name} only, ${C.findings.onlyB.length} in ${d.name} only, and ${C.findings.both} in both.`], t: [['Finding', 'In'], ...C.findings.onlyA.map(x => [x, m.name]), ...C.findings.onlyB.map(x => [x, d.name])], w: [12100, 3000] }); });
     S.push({ h: 'Annex A Needs', ps: [], t: needsTable(m), w: [2100, 2100, 1100, 1100, 1300, 900, 2000, 1500, 1000, 2000] }); S.push({ h: 'Annex B Elements', ps: [], t: elementTable(m), w: [2000, 3300, 6000, 3800] }); S.push({ h: 'Annex C Relationships', ps: [], t: relTable(m), w: [1400, 4700, 3600, 1800, 1200, 1000, 1400] });
     S.push({ h: 'Annex D Checks and their sources', ps: [], t: checkTable(), w: [2200, 4800, 3300, 4800] });
     if (doc.sources) S.push({ h: 'Annex E Links to the task analysis, displays and panels', ps: ['Work comes from the tasks; displays and panels present the knowledge. An item used for nothing here is not wrong: it may serve another task.'], t: linkTable(doc, m), w: [3600, 5500, 6000] });
@@ -3375,8 +3520,8 @@ ${doc.marking ? `<p class="mark">${X(doc.marking)}</p>` : ''}<p class="small">${
   /* ---------------- building a design from short notation (examples, tests, case studies) ----------------
      els: { kind: { Name: { fields } } }; rels: [type, 'end', 'end', …, { fields, within: ['Config'] }] by name. */
   function build(doc, m, els, rs) {
-    const id = {}; for (const [k, list] of Object.entries(els)) for (const [n, f] of Object.entries(list)) id[n] = addElement(doc, m, { kind: k, name: n, ...f, team: '', by: '', about: '' }).id;
-    for (const list of Object.values(els)) for (const [n, f] of Object.entries(list)) for (const k of ['team', 'by', 'about']) if (f[k]) el(m, id[n])[k] = id[f[k]];
+    const id = {}; for (const [k, list] of Object.entries(els)) for (const [n, f] of Object.entries(list)) id[n] = addElement(doc, m, { kind: k, name: n, ...f, team: '', by: '', about: '', aboutAgent: '' }).id;
+    for (const list of Object.values(els)) for (const [n, f] of Object.entries(list)) for (const k of ['team', 'by', 'about', 'aboutAgent']) if (f[k]) el(m, id[n])[k] = id[f[k]];
     for (const x of rs) {
       const t = x[0], f = typeof x[x.length - 1] === 'object' ? { ...x[x.length - 1] } : {}, ends = x.slice(1).filter(v => typeof v === 'string'), r = { type: t };
       RELS[t].ends.forEach(([k], i) => { if (!id[ends[i]]) throw new Error(`No element called ${ends[i]} (${t})`); r[k] = id[ends[i]]; });
@@ -3396,7 +3541,7 @@ ${doc.marking ? `<p class="mark">${X(doc.marking)}</p>` : ''}<p class="small">${
       automation: { 'Planner': { x: 890, y: 260 }, 'Invocation logic': { x: 1130, y: 480 }, 'State estimator': { x: 1130, y: 740 } },
       system: { 'Fleet': { number: 12, groupSize: 4, x: 440, y: 860 }, 'Airspace': { x: 0, y: 860 } },
       channel: { 'Fleet display': {}, 'Alert queue': {}, 'Plan display': {}, 'Mode annunciator': {}, 'Voice loop': {}, 'Telephone': {}, 'Defect portal': {}, 'Wearable sensors': {}, 'Data bus': {} },
-      knowledge: { 'Aircraft state': {}, 'Exceptions': {}, 'Restriction': {}, 'Proposed plan': {}, 'Plan rationale': {}, 'Routes in force': {}, 'Inspection priority': {}, 'Defects': {}, 'LOA in force': { aboutConfig: true }, 'Task load': {}, 'Physiology': { aboutPerson: true }, 'Pilot functional state': { aboutPerson: true } },
+      knowledge: { 'Aircraft state': {}, 'Exceptions': {}, 'Restriction': {}, 'Proposed plan': {}, 'Plan rationale': { aboutAgent: 'Planner' }, 'Routes in force': {}, 'Inspection priority': {}, 'Defects': {}, 'LOA in force': { aboutConfig: true, aboutAgent: 'Invocation logic' }, 'Task load': {}, 'Physiology': { aboutPerson: true }, 'Pilot functional state': { aboutPerson: true } },
       work: { 'Monitor fleet': { rate: 12, duration: 15, span: 'group', ...as }, 'Resolve exception': { rate: 1.5, duration: 45, span: 'each', ...as }, 'Replan group': { rate: 6, duration: 100, span: 'group', ...as }, 'Propose plan': {}, 'Approve plan': { rate: 12, duration: 40, span: 'goal', ...as }, 'Clear airspace': { rate: 2, duration: 120, span: 'goal', ...as }, 'Set priorities': {}, 'Dispatch repair': {}, 'Separate traffic': {}, 'Estimate state': {}, 'Select configuration': {} },
       config: { 'Management by group': {}, 'Management by consent': {} },
       concern: { 'Will I notice if the planner gets it wrong?': { by: 'Pilot A', about: 'Planner', x: 660, y: 270 } }
@@ -3411,8 +3556,8 @@ ${doc.marking ? `<p class="mark">${X(doc.marking)}</p>` : ''}<p class="small">${
       ['performs', 'Pilot A', 'Monitor fleet'], ['performs', 'Pilot B', 'Monitor fleet'], ['performs', 'Pilot A', 'Resolve exception'], ['performs', 'Pilot B', 'Resolve exception'], ['performs', 'Coordinator', 'Clear airspace'], ['performs', 'Network engineer', 'Set priorities'], ['performs', 'Network engineer', 'Dispatch repair'], ['performs', 'Air traffic unit', 'Separate traffic'], ['performs', 'State estimator', 'Estimate state'], ['performs', 'Invocation logic', 'Select configuration'],
       ['performs', 'Pilot A', 'Replan group', G], ['performs', 'Pilot B', 'Replan group', G], ['performs', 'Planner', 'Propose plan', S], ['performs', 'Pilot A', 'Approve plan', S],
       ['authority', 'Coordinator', 'Clear airspace'], ['authority', 'Network engineer', 'Set priorities'], ['authority', 'Network engineer', 'Dispatch repair'], ['authority', 'Air traffic unit', 'Separate traffic'], ['authority', 'Pilot A', 'Resolve exception', half], ['authority', 'Pilot B', 'Resolve exception', half],
-      ['authority', 'State estimator', 'Estimate state'], ['authority', 'Invocation logic', 'Select configuration'], ['authority', 'Coordinator', 'Estimate state', { right: 'answersFor' }], ['authority', 'Coordinator', 'Select configuration', { right: 'answersFor' }], ['authority', 'Pilot A', 'Select configuration', { right: 'overrides' }],
-      ['authority', 'Pilot A', 'Replan group', { ...half, ...G }], ['authority', 'Pilot B', 'Replan group', { ...half, ...G }], ['authority', 'Planner', 'Propose plan', S], ['authority', 'Coordinator', 'Propose plan', { right: 'answersFor', ...S }], ['authority', 'Pilot A', 'Approve plan', S],
+      ['authority', 'State estimator', 'Estimate state'], ['authority', 'Invocation logic', 'Select configuration'], ['authority', 'Coordinator', 'Estimate state', { right: 'answersFor' }], ['authority', 'Coordinator', 'Select configuration', { right: 'answersFor' }], ['authority', 'Pilot A', 'Select configuration', { right: 'overrides', window: 60, decideTime: 15 }],
+      ['authority', 'Pilot A', 'Replan group', { ...half, ...G }], ['authority', 'Pilot B', 'Replan group', { ...half, ...G }], ['authority', 'Planner', 'Propose plan', S], ['authority', 'Coordinator', 'Propose plan', { right: 'answersFor', ...S }], ['authority', 'Pilot A', 'Approve plan', { ...S, window: 60, decideTime: 40 }],
       ['informs', 'Fleet', 'Pilot A', 'Fleet display', 'Aircraft state', I(3)], ['informs', 'Fleet', 'Pilot B', 'Fleet display', 'Aircraft state', I(3)], ['informs', 'Fleet', 'Pilot A', 'Alert queue', 'Exceptions', I(5)], ['informs', 'Fleet', 'Pilot B', 'Alert queue', 'Exceptions', I(5)],
       ['informs', 'Fleet', 'Planner', 'Data bus', 'Aircraft state', I(1)], ['informs', 'Fleet', 'Network engineer', 'Defect portal', 'Defects', I(600)], ['informs', 'Airspace', 'Air traffic unit', 'Data bus', 'Restriction', I(10)], ['informs', 'Air traffic unit', 'Coordinator', 'Telephone', 'Restriction', I(60)],
       ['informs', 'Coordinator', 'Pilot A', 'Voice loop', 'Restriction', I(20)], ['informs', 'Coordinator', 'Pilot B', 'Voice loop', 'Restriction', I(20)], ['informs', 'Coordinator', 'Planner', 'Plan display', 'Restriction', I(60)], ['informs', 'Network engineer', 'Coordinator', 'Defect portal', 'Inspection priority', I(600)],
@@ -3429,7 +3574,7 @@ ${doc.marking ? `<p class="mark">${X(doc.marking)}</p>` : ''}<p class="small">${
     r.note = 'Five added links and three added rights.';
     R('informs', { from: n['Planner'], to: n['Pilot A'], via: n['Plan display'], what: n['Plan rationale'] }, { delay: 5 }); R('informs', { from: n['Airspace'], to: n['Planner'], via: n['Data bus'], what: n['Restriction'] }, { delay: 10 }); R('informs', { from: n['Pilot A'], to: n['Pilot B'], via: n['Plan display'], what: n['Routes in force'] }, { delay: 5, within: cc });
     R('informs', { from: n['Invocation logic'], to: n['Pilot B'], via: n['Mode annunciator'], what: n['LOA in force'] }, { delay: 1 }); R('informs', { from: n['Invocation logic'], to: n['Coordinator'], via: n['Mode annunciator'], what: n['LOA in force'] }, { delay: 1 });
-    R('authority', { agent: n['Coordinator'], work: n['Select configuration'] }, { right: 'overrides' }); R('authority', { agent: n['Coordinator'], work: n['Estimate state'] }, { right: 'overrides' }); R('authority', { agent: n['Coordinator'], work: n['Propose plan'] }, { right: 'vetoes', within: cc });
+    R('authority', { agent: n['Coordinator'], work: n['Select configuration'] }, { right: 'overrides', window: 60, decideTime: 15 }); R('authority', { agent: n['Coordinator'], work: n['Estimate state'] }, { right: 'overrides' }); R('authority', { agent: n['Coordinator'], work: n['Propose plan'] }, { right: 'vetoes', within: cc, window: 60, decideTime: 30 });
     r.bends[n['Airspace'] + '>' + n['Planner']] = [-60, 90]; r.bends[n['Invocation logic'] + '>' + n['Pilot B']] = [0, 160]; r.bends[n['Invocation logic'] + '>' + n['Coordinator']] = [40, 20];
     return normalise(doc);
   }
@@ -3437,7 +3582,7 @@ ${doc.marking ? `<p class="mark">${X(doc.marking)}</p>` : ''}<p class="small">${
   return { FORMAT, VERSION, KINDS, KIND_ORDER, RELS, REL_ORDER, SPANS, RIGHTS, ROLES, LEVELS, BASES, REVIEW, CHECKS, REFERENCES, METHOD, VALIDATION, KEYTEXT, LIBRARY, MARK, SEV,
     newDoc, normalise, normElement, normRel, design, el, rel, ofKind, nm, addElement, addRel, removeElement, duplicateDesign, sentence, isVocab, secs,
     SOURCES, linkSource, matchSource, sourceOf, sourceItems, sourceUse, removeSource, setShown, brokenLinks, shownText, shownFor, fromHta, keyWork, linkTable,
-    rels, configs, cfgName, members, origins, holds, gaps, units, utilisation, losses, findings, validate, compare, toSysml, fromSysml,
+    rels, configs, cfgName, members, origins, holds, gaps, units, utilisation, losses, findings, LATE, DIMENSIONS, RESULTS, RATE, VERDICT, CONTROL_NOTE, control, controlLinks, controlText, controlTable, dimensionTable, hasAuto, validate, compare, toSysml, fromSysml,
     inputsHash, stamp, stampLine, summary, headline, holdTable, needsTable, authorityTable, relTable, elementTable, findingTable, lossTable, utilTable, checkTable, agreeTable, csv, csvOf, xlsx, docx, reportHtml, cards, bounds, svg, build, example };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_DWL;
@@ -3536,7 +3681,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = 'decfee20c17d', K = HFE_DWL, H = HFE_HTA;
+const BUILD = '8f46e3639fe4', K = HFE_DWL, H = HFE_HTA;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
@@ -3579,7 +3724,7 @@ function changed(except) {
   if (except !== 'sel') renderSel();
   if (except !== 'doc') renderDocPanel();
   if (except !== 'tab') renderTables();
-  renderFind(); renderCompare(); renderProblems(); renderStatus();
+  renderFind(); renderControl(); renderCompare(); renderProblems(); renderStatus();
   clearTimeout(saveT); saveT = setTimeout(() => store.set('hfe-dwl.draft', JSON.stringify({ doc: A.doc, fname: A.fname })), 300);
 }
 function select(sel, view) {
@@ -3735,11 +3880,12 @@ function addForm(e, can) {
   return `<h4 style="margin:0 0 6px">New: ${K.RELS[A.add.type].name.toLowerCase()}</h4><div class="form">${ends(A.add)}</div>${K.ofKind(M(), 'config').length > 1 && !K.RELS[A.add.type].everywhere ? `<label class="muted" style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" id="add-only"${A.add.only ? ' checked' : ''}> only in ${esc(K.cfgName(M(), A.cfg))}</label>` : ''}<div class="row"><button class="btn primary" data-act="add-rel">Add</button><button class="btn" data-act="add-no">Cancel</button></div>`;
 }
 const PS = $('#p-sel');
+const unset = (o, k) => { if (K.LATE.has(k) && (o[k] === '' || o[k] == null)) delete o[k]; };   // cleared again: as if never set
 // a need of work that came from the HTA traces to its task until the analyst gives a requirement
 const taskRef = o => { const w = o.type === 'needs' && K.el(M(), o.work); return w && w.task && w.task.num ? 'HTA ' + w.task.num : ''; };
 PS.addEventListener('input', ev => {
   const t = ev.target, o = curRel() || curEl(); if (!o || !t.dataset.k || t.tagName === 'SELECT' || t.type === 'checkbox') return;
-  snap(); o[t.dataset.k] = 'num' in t.dataset ? (t.value === '' || !isFinite(+t.value) ? null : +t.value) : t.value; changed('sel');
+  snap(); o[t.dataset.k] = 'num' in t.dataset ? (t.value === '' || !isFinite(+t.value) ? null : +t.value) : t.value; unset(o, t.dataset.k); changed('sel');
   if (curEl()) $('#el-more').innerHTML = elMore(o, M().rels.filter(x => [...K.RELS[x.type].ends.map(z => x[z[0]]), ...x.within, x.corroboration].includes(o.id)));
   if (t.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
 });
@@ -3755,7 +3901,7 @@ PS.addEventListener('change', ev => {
     if (!on.length) { t.checked = true; return toast('It must hold in at least one configuration. Delete it to remove it.'); }
     snap(true); r.within = on.length === C.length ? [] : on; changed(); return;
   }
-  if (t.dataset.k && (t.tagName === 'SELECT' || t.type === 'checkbox')) { snap(true); (r || e)[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; changed(); }
+  if (t.dataset.k && (t.tagName === 'SELECT' || t.type === 'checkbox')) { snap(true); (r || e)[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.value; unset(r || e, t.dataset.k); changed(); }
 });
 PS.addEventListener('click', ev => {
   const b = ev.target.closest('[data-act],[data-r],[data-f],[data-unshow]'); if (!b) return;
@@ -3814,6 +3960,25 @@ function renderFind() {
 $('#view-find').addEventListener('click', e => { const f = e.target.closest('[data-f]'), l = e.target.closest('[data-lose]'); if (f) openFinding(+f.dataset.f); if (l) { A.cfg = l.dataset.c || null; A.lost = l.dataset.lose; changed(); setView('pic'); } });
 $('#view-find').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.lose) e.target.click(); });
 
+/* ---------------- human control: five dimensions for each person and piece of automated work ---------------- */
+function renderControl() {
+  const m = M(), V = $('#view-ctl'); if (!m.elements.length) { V.innerHTML = EMPTY; return; }
+  const CO = K.control(m, { cfg: A.cfg, lost: lost(), utilLimit: opts().utilLimit }), D = Object.entries(K.DIMENSIONS), n = v => CO.filter(c => c.verdict === v).length, at = c => `data-p="${c.person}" data-w="${c.work}"`;
+  const cell = (l, d) => `<td class="d ${d.r}"><b>${K.RATE[d.r]}${d.by === 'evidence' ? ' (evidence)' : ''}</b>${esc(d.text)}${(d.evidence || []).map(id => `<button class="mini" data-r="${id}" title="Open the evidence">${esc(K.rel(m, id).method || 'Name the method')}</button>`).join(' ')}${d.r === 'u' && !d.evidence ? `<button class="mini" data-ev="${d.k}" ${at(l)} title="Record what another method found">Add evidence</button>` : ''}</td>`;
+  V.innerHTML = `<div class="ctools" style="margin:-14px -14px 12px"><label class="muted">Configuration <select data-cfg>${$('#cfg').innerHTML}</select></label><label class="muted">Lose <select data-lost>${$('#lost').innerHTML}</select></label></div><div class="wrap2" style="max-width:none">
+    ${CO.length ? `<div class="cards">${[['n', 'where control is lost'], ['split', 'where it is split between people'], ['u', 'where it is not shown'], ['y', 'where it is supported']].map(([v, t]) => `<div class="kpi${v === 'n' && n(v) ? ' bad' : ''}"><b>${n(v)}</b><span>${t}</span></div>`).join('')}</div>
+    <h4>Control of each piece of automated work</h4><div class="sheet" style="overflow:auto"><table class="ht ctl"><thead><tr><th>Person</th>${D.map(([, d]) => `<th title="${esc(d.asks)}">${d.name}</th>`).join('')}</tr></thead><tbody>${CO.map(c => `<tr class="wk" data-e="${c.work}"><td colspan="6"><b>${esc(K.nm(m, c.work))}</b>, done by ${esc(K.nm(m, c.agent))}. <span class="vd ${c.verdict}">${K.VERDICT[c.verdict]}.</span> ${esc(K.controlText(m, c))}</td></tr>${c.links.map(l => `<tr><td>${esc(K.nm(m, l.person))}<br><span class="vd ${l.verdict}">${K.VERDICT[l.verdict]}</span></td>${l.dims.map(d => cell(l, d)).join('')}</tr>`).join('')}`).join('')}</tbody></table></div>` : '<p class="muted">No automated agent performs any work in this configuration.</p>'}
+    <p class="caveat">One dimension not met means control is lost: the five are not averaged. ${esc(K.CONTROL_NOTE)}</p>
+    <h4>How each dimension is tested</h4>${table(K.dimensionTable())}<p class="caveat">To complete a rating: give an Authority relationship its time available and time to decide; mark the knowledge that explains an agent as being about it; add Control evidence from another method. ${esc(K.VALIDATION)}</p></div>`;
+}
+$('#view-ctl').addEventListener('change', e => { const t = e.target; if ('cfg' in t.dataset) A.cfg = t.value || null; else if ('lost' in t.dataset) A.lost = t.value; else return; changed(); });
+$('#view-ctl').addEventListener('click', e => {
+  const b = e.target.closest('[data-ev],[data-r],tr[data-e]'); if (!b) return;
+  if (b.dataset.r) return select({ rel: b.dataset.r }); if (b.dataset.e) return select({ el: b.dataset.e });
+  snap(true); const r = K.addRel(A.doc, M(), { type: 'assessed', agent: b.dataset.p, work: b.dataset.w, dimension: b.dataset.ev, result: 'notMet', within: A.cfg && K.configs(M()).length > 1 ? [A.cfg] : [] });
+  A.sel = { rel: r.id }; A.add = null; changed(); tab('sel'); const f = $('#f-result'); if (f) f.focus(); toast('Set the result and name the method. It is not used until the method is named.', true);
+});
+
 /* ---------------- comparing two designs, or two analysts ---------------- */
 let PICK_OTHER = false;
 function renderCompare() {
@@ -3832,8 +3997,8 @@ $('#view-cmp').addEventListener('change', e => { if (e.target.id === 'cmp-to') {
 $('#view-cmp').addEventListener('click', e => { if (e.target.closest('[data-act="other"]')) { PICK_OTHER = true; $('#file').click(); } });
 
 /* ---------------- views, details, problems, status ---------------- */
-function setView(v) { A.view = v; store.set('hfe-dwl.view', v); for (const k of ['pic', 'tab', 'find', 'cmp']) { $('#v-' + k).setAttribute('aria-pressed', k === v); $('#view-' + k).hidden = k !== v; } if (v === 'pic') requestAnimationFrame(renderCanvas); }
-for (const k of ['pic', 'tab', 'find', 'cmp']) $('#v-' + k).onclick = () => setView(k);
+function setView(v) { A.view = v; store.set('hfe-dwl.view', v); for (const k of ['pic', 'tab', 'find', 'ctl', 'cmp']) { $('#v-' + k).setAttribute('aria-pressed', k === v); $('#view-' + k).hidden = k !== v; } if (v === 'pic') requestAnimationFrame(renderCanvas); }
+for (const k of ['pic', 'tab', 'find', 'ctl', 'cmp']) $('#v-' + k).onclick = () => setView(k);
 const stampRows = () => K.stamp(A.doc, { build: BUILD, design: A.des }).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
 function renderDocPanel() {
   const d = A.doc, m = M();
@@ -4000,16 +4165,17 @@ HFE_GUIDE.mount({ tool: 'dwl', button: '#help', guide: {
     { title: 'Give out the authority', text: 'Who decides, consents, vetoes, overrides and answers for each piece of work. A person has to answer for automated work.', where: 'Add Authority in the Element tab; check it in the Tables view.', target: '#v-tab' },
     { title: 'Add the configurations', text: 'Levels of automation and degraded modes, what triggers each change, and on what evidence. Say which relationships hold only in some.', where: 'Add a configuration on the left; choose it above the picture.', target: '#cfg' },
     { title: 'Read the findings, then lose things', text: 'Needs that are not met, people who answer for work they cannot influence, and what one lost channel takes away.', where: 'Findings view; Lose, above the picture.', target: '#v-find' },
+    { title: 'Check human control', text: 'For each piece of automated work, whether a person keeps control of it: freedom of choice, ability to affect the system, time to decide and act, situation understanding and system understanding. One that is not met means control is lost. What the model cannot show, settle with another method, such as a workload assessment, and record it.', where: 'Human control view.', target: '#v-ctl' },
     { title: 'Change the design and compare', text: 'Copy the design, change it, and see which findings clear. Then have a colleague model the same operation and see how far the two agree.', where: 'Copy design, then the Compare view.', target: '#v-cmp' }],
   practice: ['Take needs from the task, not from the screens, or the model will only confirm the design.', 'Mark every rate and duration as assumed, estimated or measured.', 'Walk the picture through with the people who do the work: a channel on paper is not always used.', 'A need that is met on paper says nothing about whether it was noticed or understood. Test that with people.'],
-  outputs: ['Findings, each with its requirement reference and the concept behind it.', 'Who holds and decides what, in each configuration.', 'What one loss takes away.', 'Word, Excel and web reports, and SysML v2 for the systems model.'],
+  outputs: ['Findings, each with its requirement reference and the concept behind it.', 'Who holds and decides what, in each configuration.', 'What one loss takes away.', 'Human control of each piece of automated work, on five dimensions.', 'Word, Excel and web reports, and SysML v2 for the systems model.'],
   references: K.REFERENCES }, actions: [{ label: 'Open the example', run: () => $('#f-example').click() }] });
 {
   const q = new URLSearchParams(location.search); let d = null; try { d = JSON.parse(store.get('hfe-dwl.draft') || 'null'); } catch { d = null; }
   let ok = false; if (!q.has('example') && d && d.doc) { try { setDoc(d.doc, d.fname); ok = true; } catch { ok = false; } }
   if (!ok) setDoc(K.example(), 'power-line-inspection.dsys.json');
   if (q.get('from') === 'hta') takeHandoff();
-  const v = store.get('hfe-dwl.view'); setView(!q.has('example') && ['pic', 'tab', 'find', 'cmp'].includes(v) ? v : 'pic'); requestAnimationFrame(fit);
+  const v = store.get('hfe-dwl.view'); setView(!q.has('example') && ['pic', 'tab', 'find', 'ctl', 'cmp'].includes(v) ? v : 'pic'); requestAnimationFrame(fit);
 }
 window.__dwlApp = { A, K, M, select, changed, setView, openText, fit, showLinks, linkDoc, takeHandoff };
 if (window.HFE_SPLASH) HFE_SPLASH.done();
