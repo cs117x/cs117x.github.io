@@ -530,8 +530,8 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
-    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', incident: 'Incident Analysis', cwa: 'Cognitive Work Analysis', manual: 'Manual Tasks', fatigue: 'Fatigue Analysis', tna: 'Training Needs Analysis', elicit: 'Knowledge Elicitation', envsurvey: 'Environment Survey', links: 'Link Analysis',
+    qsort: 'Q-Sort', trials: 'User Trials', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
 #hfe-prj{display:inline-flex;align-items:center;gap:5px;max-width:230px;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -792,7 +792,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.cwa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 40a10178226b</span></footer>
+  <footer class="status"><span id="sb-file">untitled.cwa.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build f0eceb804288</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="xmenu" hidden role="menu">
@@ -2302,7 +2302,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '40a10178226b';
+const BUILD = 'f0eceb804288';
 const S = HFE_CWA, H = HFE_HTA;
 const HTA_URL = (document.querySelector('meta[name="hfe-hta"]') || {}).content || 'https://hfe-lab.dev/hta/';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];

@@ -655,8 +655,8 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
-    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', incident: 'Incident Analysis', cwa: 'Cognitive Work Analysis', manual: 'Manual Tasks', fatigue: 'Fatigue Analysis', tna: 'Training Needs Analysis', elicit: 'Knowledge Elicitation', envsurvey: 'Environment Survey', links: 'Link Analysis',
+    qsort: 'Q-Sort', trials: 'User Trials', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
 #hfe-prj{display:inline-flex;align-items:center;gap:5px;max-width:230px;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -949,7 +949,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp probs" id="p-probs" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 1b0207589b5e</span></footer>
+  <footer class="status"><span id="sb-file">untitled.links.json</span><span id="sb-cov"></span><span id="sb-hash"></span><span class="sp"></span><span id="sb-build">Build 258f5aa1f4c2</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="sendmenu" hidden role="menu">
@@ -4841,7 +4841,7 @@ const HFE_GUIDE = (() => {
   return { mount };
 })();
 
-const BUILD = '1b0207589b5e', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
+const BUILD = '258f5aa1f4c2', WORKSPACE_URL = document.querySelector('meta[name="hfe-workspace"]').content;
 const K = HFE_LINKS;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

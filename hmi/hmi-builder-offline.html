@@ -465,8 +465,8 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
-    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', incident: 'Incident Analysis', cwa: 'Cognitive Work Analysis', manual: 'Manual Tasks', fatigue: 'Fatigue Analysis', tna: 'Training Needs Analysis', elicit: 'Knowledge Elicitation', envsurvey: 'Environment Survey', links: 'Link Analysis',
+    qsort: 'Q-Sort', trials: 'User Trials', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
 #hfe-prj{display:inline-flex;align-items:center;gap:5px;max-width:230px;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -734,7 +734,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-p" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build 5cc109070010</span></footer>
+  <footer class="status"><span id="sb-file">untitled.hmi.json</span><span id="sb-scr"></span><span id="sb-mode">Design</span><span class="sp"></span><span id="sb-build">Build 029b04c354cc</span></footer>
 </div>
 
 <div id="show" hidden role="dialog" aria-modal="true" aria-label="Present">
@@ -6808,7 +6808,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HFE_ENV;
    (core/hmi_station.js) with its displays and panels. A frame is one page on one display of a set; frames that share a
    display (slot) are its pages. Both live in doc.canvas; the screens themselves are the prototype's own (core/hmi.js).
    The page's script is one scope, in this order: canvas.js, library.js, inspector.js, panes.js, present.js. */
-const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = '5cc109070010';
+const S = HFE_STATION, H = HFE_HMI, P = HFE_PANEL, SY = HFE_SYMBOLOGY, L0 = HFE_HMI_LAYOUTS, NAME = 'Interface Studio', BUILD = '029b04c354cc';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r = Math.round, r1 = v => String(Math.round(v * 10) / 10), copy = o => JSON.parse(JSON.stringify(o)), GL = { ok: '✓', warn: '!', bad: '✕' }, DPR = () => Math.min(2, devicePixelRatio || 1);

@@ -517,8 +517,8 @@ const HFE_PROJECT_UI = (() => {
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let prj = P.load(store), cfg = { tool: '', name: '', onChange: null }, btn = null, dlg = null, note = '';
-  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', cwa: 'Cognitive Work Analysis', links: 'Link Analysis',
-    qsort: 'Q-Sort', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
+  const TOOLS = { hta: 'HTA Editor', sherpa: 'SHERPA', heart: 'HEART', bowtie: 'Bowtie', fram: 'FRAM', stpa: 'STPA', hazop: 'Human HAZOP', incident: 'Incident Analysis', cwa: 'Cognitive Work Analysis', manual: 'Manual Tasks', fatigue: 'Fatigue Analysis', tna: 'Training Needs Analysis', elicit: 'Knowledge Elicitation', envsurvey: 'Environment Survey', links: 'Link Analysis',
+    qsort: 'Q-Sort', trials: 'User Trials', floorplan: 'Floor Plan Builder', dwl: 'Distributed Systems Modeller', hmi: 'Interface Studio', panel: 'Panel Builder', sysml: 'SysML v2 Editor', workspace: 'Workspace Visualiser' };
 
   const CSS = `
 #hfe-prj{display:inline-flex;align-items:center;gap:5px;max-width:230px;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -793,7 +793,7 @@ const HFE_PROJECT_UI = (() => {
       <div class="tp" id="p-s" role="tabpanel" hidden></div>
     </section>
   </div>
-  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build 063c99e3afde</span></footer>
+  <footer class="status"><span id="sb-file">untitled.panel.json</span><span id="sb-size"></span><span id="sb-sum"></span><span class="sp"></span><span id="sb-build">Build 7766d268b75c</span></footer>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -6715,7 +6715,7 @@ const HFE_EVIDENCE = (() => {
 if (typeof module !== 'undefined' && module.exports) module.exports = HFE_EVIDENCE;
 
 HFE_PROJECT_UI.init({ tool: 'panel', name: 'Panel Builder' });   // the shared project's button (core/project.js, apps/common/project_ui.js)
-const BUILD = '063c99e3afde';
+const BUILD = '7766d268b75c';
 const P = HFE_PANEL;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
